@@ -17,7 +17,8 @@
         "backgroundColor": "#2266b1",
         "foregroundImage": "./assets/icon.png"
       },
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": true,
+      "versionCode": 1
     },
     "web": {
       "output": "single",
@@ -35,13 +36,28 @@
       ],
       "expo-secure-store",
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#2266b1"
+        }
+      ]
     ],
     "extra": {
-      "apiUrl": "https://thexcel360.com"
+      "apiUrl": "https://thexcel360.com",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "dcc69af8-0738-460d-9fc3-0a277d1ee6fa"
+      }
     },
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "owner": "rexpect001"
   }
 }
