@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 </script></body></html>`
 
   const res = new NextResponse(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
-  const cookie = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: COOKIE_PATH, maxAge: 600 }
+  const cookie = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: COOKIE_PATH, maxAge: 600 }
   res.cookies.set(CHALLENGE_COOKIE, challenge, cookie)
   res.cookies.set(REDIRECT_COOKIE, redirect, cookie)
   return res
