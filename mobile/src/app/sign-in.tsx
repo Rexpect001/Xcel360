@@ -5,6 +5,7 @@ import { AuthLayout } from '@/components/auth-layout'
 import { Button, Field, Text, type InputRef } from '@/components/ui'
 import { fonts, space, useColors } from '@/constants/theme'
 import { useAuth } from '@/providers/auth-provider'
+import { GoogleButton } from '@/components/google-button'
 
 export default function SignIn() {
   const c = useColors()
@@ -30,7 +31,8 @@ export default function SignIn() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in with your Xcel360 email and password.">
+    <AuthLayout title="Welcome back" subtitle="Sign in with Google, or your Xcel360 email and password.">
+      <GoogleButton onError={setError} />
       <Field label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address"
         textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} placeholder="you@email.com" />
       <Field ref={passwordRef} label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password"

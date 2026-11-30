@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, post } from '@/lib/api'
+import * as Crypto from 'expo-crypto'
+import * as Linking from 'expo-linking'
+import * as WebBrowser from 'expo-web-browser'
+import { API_URL, api, post } from '@/lib/api'
 import { clearStoredSession, getStoredSession, onSessionCleared, storeSession } from '@/lib/storage'
 import { unregisterPush } from '@/lib/push'
 import type { Session, SessionUser } from '@/lib/types'
@@ -12,6 +15,8 @@ interface AuthValue {
   user: SessionUser | null
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<void>
+  /** Resolves true when signed in, false when the student closed the Google window. */
+  signInWithGoogle: () => Promise<boolean>
   signOut: () => Promise<void>
 }
 
@@ -56,6 +61,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await start(await api<Session>('/auth/register', post({ name, email, password }), { auth: false }))
   }, [start])
 
+  // Google: website sign-in in a browser sheet, then a one-time code (PKCE) back to the app.
+  // See src/lib/mobile/google.ts on the website.
+  const signInWithGoogle = useCallback(async () => {
+    const toUrl = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const verifier = toUrl(btoa(String.fromCharCode(...Crypto.getRandomBytes(32))))
+    const challenge = toUrl(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }))
+    const redirect = Linking.createURL('auth')
+    const startUrl = `${API_URL}/api/mobile/v1/auth/google/start?${new URLSearchParams({ challenge, redirect })}`
+
+    const result = await WebBrowser.openAuthSessionAsync(startUrl, redirect, { preferEphemeralSession: true })
+    if (result.type !== 'success') return false
+    const params = new URL(result.url.replace(/^[\w+.-]+:\/\//, 'https://app/')).searchParams
+    const error = params.get('error')
+    if (error) throw new Error(error)
+    const code = params.get('code')
+    if (!code) throw new Error('Google sign-in did not finish. Please try again.')
+    await start(await api<Session>('/auth/google/exchange', post({ code, verifier }), { auth: false }))
+    return true
+  }, [start])
+
   const signOut = useCallback(async () => {
     const current = await getStoredSession()
     // Stop pushes to this phone first (needs the session), then revoke it.
@@ -65,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearStoredSession()
   }, [])
 
-  const value = useMemo(() => ({ status, user, signIn, signUp, signOut }), [status, user, signIn, signUp, signOut])
+  const value = useMemo(() => ({ status, user, signIn, signUp, signInWithGoogle, signOut }), [status, user, signIn, signUp, signInWithGoogle, signOut])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

@@ -5,6 +5,7 @@ import { AuthLayout } from '@/components/auth-layout'
 import { Button, Field, Text, type InputRef } from '@/components/ui'
 import { fonts, space, useColors } from '@/constants/theme'
 import { useAuth } from '@/providers/auth-provider'
+import { GoogleButton } from '@/components/google-button'
 
 export default function SignUp() {
   const c = useColors()
@@ -36,6 +37,7 @@ export default function SignUp() {
 
   return (
     <AuthLayout title="Create your account" subtitle="Free forever. Includes 100 AI credits for your CV and SOP.">
+      <GoogleButton onError={setError} />
       <Field label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={100}
         returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} placeholder="Ada Obi" />
       <Field ref={emailRef} label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email"
