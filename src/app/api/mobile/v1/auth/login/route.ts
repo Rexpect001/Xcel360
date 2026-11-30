@@ -4,6 +4,7 @@ import { rateLimitMiddleware } from '@/lib/security/rate-limiter'
 import { checkCredentials } from '@/lib/accounts'
 import { createMobileSession } from '@/lib/mobile/auth'
 import { fail, ok, preflight, readJson } from '@/lib/mobile/http'
+import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
 
@@ -18,6 +19,10 @@ export async function POST(req: NextRequest) {
   if (!email.trim() || !password) return fail('Enter your email and password.')
 
   const result = await checkCredentials(email, password)
-  if (!result.ok) return fail(result.error, 401)
+  if (!result.ok) {
+    trackActivity({ userEmail: email.trim().toLowerCase(), action: 'LOGIN_FAILED', resource: 'user', details: 'Failed sign-in in the mobile app', req })
+    return fail(result.error, 401)
+  }
+  trackActivity({ userId: result.user.id, userEmail: result.user.email, userRole: result.user.role, action: 'LOGIN', resource: 'user', resourceId: result.user.id, resourceName: result.user.email, details: 'Signed in on the mobile app', req })
   return ok(await createMobileSession(result.user))
 }

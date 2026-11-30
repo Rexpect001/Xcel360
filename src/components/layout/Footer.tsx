@@ -13,6 +13,7 @@ const footerLinks = {
     { label: 'How to search', href: '/how-to-search' },
   ],
   Platform: [
+    { label: 'Get the app', href: '/app' },
     { label: 'Resources', href: '/resources' },
     { label: 'Events & Programs', href: '/events' },
     { label: 'News', href: '/news' },

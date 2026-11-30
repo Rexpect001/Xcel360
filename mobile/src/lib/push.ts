@@ -4,6 +4,7 @@ import * as Device from 'expo-device'
 import Constants from 'expo-constants'
 import { api, post } from '@/lib/api'
 import { getPref, setPref } from '@/lib/storage'
+import type { ReminderAnswer } from '@/lib/types'
 
 /**
  * Push notifications: deadline reminders, admin notices and other alerts arrive
@@ -15,6 +16,46 @@ import { getPref, setPref } from '@/lib/storage'
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
 })
+
+/**
+ * Answer buttons on reminders. The server sends categoryId "deadline_reminder" or
+ * "profile_reminder" (src/lib/push.ts on the website); the phone shows these buttons.
+ * Android shows at most three.
+ */
+export const ANSWER_LABELS: Record<ReminderAnswer, string> = {
+  APPLIED: 'I have applied',
+  GATHERING_DOCS: 'Still gathering my documents',
+  REMIND_LATER: 'Remind me later',
+  COMPLETE_PROFILE: 'Complete my profile',
+}
+
+const ANSWER_IDS = Object.keys(ANSWER_LABELS) as ReminderAnswer[]
+
+let categoriesReady: Promise<unknown> | null = null
+export function registerReminderButtons() {
+  if (Platform.OS === 'web') return Promise.resolve()
+  categoriesReady ??= Promise.all([
+    Notifications.setNotificationCategoryAsync('deadline_reminder', (['APPLIED', 'GATHERING_DOCS', 'REMIND_LATER'] as const).map((id) => ({
+      identifier: id,
+      buttonTitle: ANSWER_LABELS[id],
+      options: { opensAppToForeground: true },
+    }))),
+    Notifications.setNotificationCategoryAsync('profile_reminder', (['COMPLETE_PROFILE', 'REMIND_LATER'] as const).map((id) => ({
+      identifier: id,
+      buttonTitle: ANSWER_LABELS[id],
+      options: { opensAppToForeground: true },
+    }))),
+  ]).catch((e) => console.warn('[push] categories failed', e))
+  return categoriesReady
+}
+
+/** The answer button the student pressed on a reminder, if any. */
+export function answerFrom(response: Notifications.NotificationResponse): { id: string; answer: ReminderAnswer } | null {
+  const action = response.actionIdentifier as ReminderAnswer
+  const id = response.notification.request.content.data?.notificationId
+  if (!ANSWER_IDS.includes(action) || typeof id !== 'string') return null
+  return { id, answer: action }
+}
 
 export type PushStatus = 'registered' | 'denied' | 'unsupported' | 'not-configured' | 'error'
 
@@ -43,6 +84,7 @@ export async function registerForPush(): Promise<PushStatus> {
   try {
     if (Platform.OS === 'web' || !Device.isDevice) return 'unsupported'
     await ensureChannel()
+    await registerReminderButtons()
     const current = await Notifications.getPermissionsAsync()
     let granted = current.granted
     if (!granted && current.canAskAgain) granted = (await Notifications.requestPermissionsAsync()).granted

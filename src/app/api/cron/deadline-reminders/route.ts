@@ -10,6 +10,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  await sendDeadlineReminders()
-  return NextResponse.json({ ok: true, timestamp: new Date().toISOString() })
+  const result = await sendDeadlineReminders()
+  return NextResponse.json({ ok: true, ...result, timestamp: new Date().toISOString() })
 }

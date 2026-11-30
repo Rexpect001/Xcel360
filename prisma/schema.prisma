@@ -195,7 +195,23 @@ model Notification {
   link      String?
   createdAt DateTime         @default(now())
 
+  /// Smart reminders: "deadline" (applied / gathering documents / remind me later)
+  /// or "profile" (complete profile / remind me later). Null = plain notice.
+  kind          String?
+  opportunityId String?
+  matchScore    Int?
+  /// Stops the daily job sending the same reminder twice (e.g. "deadline:<user>:<opp>:7").
+  dedupeKey     String?   @unique
+  /// The student's answer: REMIND_LATER | APPLIED | GATHERING_DOCS | COMPLETE_PROFILE
+  response      String?
+  respondedAt   DateTime?
+  /// Set by "Remind me later"; the daily job re-sends once this passes.
+  snoozeUntil   DateTime?
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+  @@index([snoozeUntil])
 }
 
 /// A phone that receives push notifications (Expo push token from the mobile app).
@@ -433,11 +449,14 @@ model ActivityLog {
   details      String?  @db.Text
   ipAddress    String?
   userAgent    String?
+  /// Where it happened: "web" | "app" | "system"
+  source       String?
   createdAt    DateTime @default(now())
 
   @@index([userId])
   @@index([action])
   @@index([resource])
+  @@index([source])
   @@index([createdAt])
 }
 

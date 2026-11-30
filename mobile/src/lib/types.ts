@@ -95,7 +95,14 @@ export interface NotificationItem {
   link: string | null
   read: boolean
   createdAt: string
+  /** Reminders the student can answer: "deadline" or "profile". */
+  kind?: 'deadline' | 'profile' | null
+  opportunityId?: string | null
+  matchScore?: number | null
+  response?: ReminderAnswer | null
 }
+
+export type ReminderAnswer = 'APPLIED' | 'GATHERING_DOCS' | 'REMIND_LATER' | 'COMPLETE_PROFILE'
 
 export interface Profile {
   level: 'Undergrad' | 'Masters' | 'PhD' | 'Postdoc' | null
@@ -111,7 +118,7 @@ export interface Profile {
   completeness: number
 }
 
-export interface Referral { code: string; link: string; perFriend: number; max: number; rewards: number; credits: number; remaining: number }
+export interface Referral { code: string; link: string; appLink?: string; perFriend: number; max: number; rewards: number; credits: number; remaining: number }
 
 export interface ToolField {
   id: string

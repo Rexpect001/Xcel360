@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { DEFAULT_CHECKLIST_ITEMS } from '@/types'
 import { ApplicationStatus } from '@prisma/client'
+import { trackActivity } from '@/lib/activity-logger'
 
 export async function GET() {
   try {
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
       include: { opportunity: true, checklist: true },
     })
 
+    trackActivity({ userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'APPLY', resource: 'opportunity', resourceId: opportunityId, resourceName: app.opportunity.title, details: 'Started tracking an application (Preparing)', req })
     return NextResponse.json(app, { status: 201 })
   } catch (err: any) {
     if (err?.code === 'P2002') {

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { scheduleDeadlineReminders } from '@/lib/notifications'
+import { trackActivity } from '@/lib/activity-logger'
 
 export async function GET() {
   try {
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest) {
 
     const saved = await prisma.savedOpportunity.create({
       data: { userId: session.user.id, opportunityId },
+      include: { opportunity: { select: { title: true } } },
     })
+    trackActivity({ userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'SAVE_OPPORTUNITY', resource: 'opportunity', resourceId: opportunityId, resourceName: saved.opportunity.title, req })
 
     // Schedule deadline reminders (non-blocking)
     scheduleDeadlineReminders(session.user.id, opportunityId).catch(console.error)
@@ -49,6 +52,7 @@ export async function DELETE(req: NextRequest) {
     await prisma.savedOpportunity.delete({
       where: { userId_opportunityId: { userId: session.user.id, opportunityId } },
     })
+    trackActivity({ userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'UNSAVE_OPPORTUNITY', resource: 'opportunity', resourceId: opportunityId, req })
 
     return NextResponse.json({ ok: true })
   } catch {

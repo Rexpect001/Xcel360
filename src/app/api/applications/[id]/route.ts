@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { ApplicationStatus } from '@prisma/client'
+import { trackActivity } from '@/lib/activity-logger'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -21,16 +22,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       include: { opportunity: true, checklist: true },
     })
 
+    trackActivity({
+      userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'APPLICATION_STATUS', resource: 'opportunity', resourceId: app.opportunityId, resourceName: app.opportunity.title,
+      details: [status && `Status: ${status}`, notes !== undefined && 'Notes updated'].filter(Boolean).join(' · ') || undefined, req,
+    })
     return NextResponse.json(app)
   } catch {
     return NextResponse.json({ error: 'Error' }, { status: 400 })
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await requireAuth()
-    await prisma.application.delete({ where: { id: params.id, userId: session.user.id } })
+    const removed = await prisma.application.delete({ where: { id: params.id, userId: session.user.id }, include: { opportunity: { select: { title: true } } } })
+    trackActivity({ userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'APPLICATION_STATUS', resource: 'opportunity', resourceId: removed.opportunityId, resourceName: removed.opportunity.title, details: 'Stopped tracking this application', req })
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ error: 'Error' }, { status: 400 })

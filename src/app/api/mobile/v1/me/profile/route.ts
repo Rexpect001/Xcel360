@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
 import { profileUpdateSchema } from '@/lib/security/validation'
 import { profileCompleteness } from '@/lib/matching'
+import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
 
@@ -36,6 +37,11 @@ export async function PATCH(req: Request) {
       prisma.profile.upsert({ where: { userId: user.id }, update: data, create: { userId: user.id, ...data }, select }),
       name !== undefined ? prisma.user.update({ where: { id: user.id }, data: { name } }) : Promise.resolve(null),
     ])
+    const changed = [...Object.keys(data), ...(name !== undefined ? ['name'] : [])]
+    trackActivity({
+      userId: user.id, userEmail: user.email, userRole: user.role, action: 'PROFILE_UPDATE', resource: 'profile', resourceId: user.id,
+      resourceName: `${profileCompleteness(profile as never)}% complete`, details: `Updated: ${changed.join(', ') || 'nothing'}`, req,
+    })
     return ok({ ...profile, completeness: profileCompleteness(profile as never) })
   })
 }

@@ -5,6 +5,8 @@ import { NextRequest } from 'next/server'
 import { rateLimitMiddleware } from '@/lib/security/rate-limiter'
 import { profileUpdateSchema, validateInput } from '@/lib/security/validation'
 import { createSecureResponse, handlePreflight } from '@/lib/security/headers'
+import { trackActivity } from '@/lib/activity-logger'
+import { profileCompleteness } from '@/lib/matching'
 
 export async function OPTIONS(req: NextRequest) {
   return handlePreflight(req) || createSecureResponse({}, 200, req)
@@ -106,6 +108,11 @@ export async function PATCH(req: NextRequest) {
       },
     })
 
+    trackActivity({
+      userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role, action: 'PROFILE_UPDATE', resource: 'profile', resourceId: session.user.id,
+      resourceName: `${profileCompleteness(profile)}% complete`,
+      details: `Updated: ${Object.keys(validation.data).filter((k) => (validation.data as Record<string, unknown>)[k] !== undefined).join(', ') || 'nothing'}`, req,
+    })
     return createSecureResponse(profile, 200, req)
   } catch (error) {
     console.error('[PROFILE PATCH ERROR]', error)

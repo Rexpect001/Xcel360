@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
+import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
 
@@ -14,6 +15,10 @@ export async function POST(req: Request) {
     const platform = body?.platform === 'ios' || body?.platform === 'android' ? body.platform : null
     if (!EXPO_TOKEN.test(token) || !platform) return fail('Invalid push token.')
     // A phone belongs to whoever signed in on it last
+    const known = await prisma.pushToken.findUnique({ where: { token }, select: { userId: true } })
+    if (known?.userId !== user.id) {
+      trackActivity({ userId: user.id, userEmail: user.email, userRole: user.role, action: 'PUSH_ENABLED', resource: 'device', resourceName: platform === 'ios' ? 'iPhone' : 'Android phone', details: 'Phone notifications switched on', req })
+    }
     await prisma.pushToken.upsert({
       where: { token },
       update: { userId: user.id, platform, lastSeenAt: new Date() },
@@ -27,7 +32,10 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   return withUser(req, async (user) => {
     const token = new URL(req.url).searchParams.get('token') ?? ''
-    if (token) await prisma.pushToken.deleteMany({ where: { token, userId: user.id } })
+    if (token) {
+      const { count } = await prisma.pushToken.deleteMany({ where: { token, userId: user.id } })
+      if (count) trackActivity({ userId: user.id, userEmail: user.email, userRole: user.role, action: 'PUSH_DISABLED', resource: 'device', details: 'Signed out on the phone', req })
+    }
     return ok({ registered: false })
   })
 }

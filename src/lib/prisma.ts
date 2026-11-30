@@ -28,7 +28,7 @@ function tunedDatabaseUrl(): string | undefined {
   }
 }
 
-type NotificationRow = { userId?: unknown; title?: unknown; message?: unknown; link?: unknown }
+type NotificationRow = { id?: unknown; userId?: unknown; title?: unknown; message?: unknown; link?: unknown; dedupeKey?: unknown; kind?: unknown; opportunityId?: unknown }
 
 /**
  * Every in-app notification is also pushed to the user's phones (mobile app),
@@ -37,12 +37,18 @@ type NotificationRow = { userId?: unknown; title?: unknown; message?: unknown; l
  */
 function pushNotifications(data: NotificationRow | NotificationRow[]) {
   const rows = (Array.isArray(data) ? data : [data]).filter(
-    (r): r is { userId: string; title: string; message: string; link?: string | null } =>
-      typeof r.userId === 'string' && typeof r.title === 'string' && typeof r.message === 'string',
+    (r): r is { id?: string; userId: string; title: string; message: string; link?: string | null; kind?: string | null; opportunityId?: string | null } =>
+      typeof r.userId === 'string' && typeof r.title === 'string' && typeof r.message === 'string' &&
+      // Reminders from the daily job (they carry a dedupeKey) are pushed by src/lib/reminders.ts
+      !r.dedupeKey,
   )
   if (!rows.length) return
+  const kindOf = (k?: string | null) => (k === 'deadline' || k === 'profile' ? k : null)
   import('@/lib/push')
-    .then(({ sendPush }) => sendPush(rows.map((r) => ({ userId: r.userId, title: r.title, body: r.message, link: r.link }))))
+    .then(({ sendPush }) => sendPush(rows.map((r) => ({
+      userId: r.userId, title: r.title, body: r.message, link: r.link,
+      notificationId: typeof r.id === 'string' ? r.id : undefined, kind: kindOf(r.kind), opportunityId: r.opportunityId,
+    }))))
     .catch((e) => console.error('[push] hook failed', e))
 }
 
@@ -55,7 +61,8 @@ function createClient() {
   client.$use(async (params, next) => {
     const result = await next(params)
     if (params.model === 'Notification' && (params.action === 'create' || params.action === 'createMany')) {
-      pushNotifications(params.args?.data ?? [])
+      // A single create returns the row (with its id, so answer buttons can reply to it)
+      pushNotifications(params.action === 'create' && result ? { ...params.args?.data, ...result } : params.args?.data ?? [])
     }
     return result
   })

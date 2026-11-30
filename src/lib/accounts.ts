@@ -60,6 +60,7 @@ export async function createAccount(input: RegisterInput, opts: { referral?: str
       resourceId: user.id,
       resourceName: user.email,
       details: opts.via === 'mobile' ? 'New account created in the mobile app' : 'New account created via credentials',
+      source: opts.via === 'mobile' ? 'app' : 'web',
     },
   }).catch(() => {})
 

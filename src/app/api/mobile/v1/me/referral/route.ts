@@ -10,6 +10,7 @@ export async function GET(req: Request) {
   return withUser(req, async (user) => {
     const code = await getOrCreateReferralCode(user.id)
     const stats = await referralStats(user.id)
-    return ok({ code, link: referralLink(code), perFriend: REFERRAL_CREDITS, max: REFERRAL_MAX_REWARDS, ...stats })
+    const appLink = `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'}/app?ref=${code}`
+    return ok({ code, link: referralLink(code), appLink, perFriend: REFERRAL_CREDITS, max: REFERRAL_MAX_REWARDS, ...stats })
   })
 }

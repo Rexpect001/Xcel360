@@ -1,11 +1,31 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { Bell, BellOff, CheckCheck, Calendar, Sparkles, Info } from 'lucide-react'
+import { BellOff, CheckCheck, Calendar, Sparkles, Info, CheckCircle2, FolderOpen, Clock, UserRound } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { Notification, NotificationType } from '@prisma/client'
 import { formatRelativeDate } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import { NOTIFICATIONS_EVENT } from '@/components/dashboard/useUnreadNotifications'
+
+/** Answers a student can give to a reminder (kept in step with src/lib/reminders.ts). */
+const ANSWERS: Record<string, { value: string; label: string; icon: React.ElementType }[]> = {
+  deadline: [
+    { value: 'APPLIED', label: 'I have applied', icon: CheckCircle2 },
+    { value: 'GATHERING_DOCS', label: 'Still gathering my documents', icon: FolderOpen },
+    { value: 'REMIND_LATER', label: 'Remind me later', icon: Clock },
+  ],
+  profile: [
+    { value: 'COMPLETE_PROFILE', label: 'Complete my profile', icon: UserRound },
+    { value: 'REMIND_LATER', label: 'Remind me later', icon: Clock },
+  ],
+}
+const ANSWERED: Record<string, string> = {
+  APPLIED: 'You said you have applied',
+  GATHERING_DOCS: 'You are gathering your documents',
+  REMIND_LATER: "We'll remind you again",
+  COMPLETE_PROFILE: 'You chose to complete your profile',
+}
 
 const typeConfig: Record<NotificationType, { icon: React.ElementType; color: string }> = {
   DEADLINE_REMINDER: { icon: Calendar, color: 'bg-orange-100 text-orange-600' },
@@ -17,6 +37,29 @@ const typeConfig: Record<NotificationType, { icon: React.ElementType; color: str
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState<string | null>(null)
+  const router = useRouter()
+
+  const answer = async (n: Notification, value: string) => {
+    setBusy(n.id)
+    try {
+      const res = await fetch('/api/notifications/respond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: n.id, response: value }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.error ?? 'Could not save your answer')
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true, response: value } : x)))
+      window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
+      toast.success(data.message)
+      if (value === 'COMPLETE_PROFILE') router.push('/dashboard/profile')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not save your answer')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   useEffect(() => {
     fetch('/api/notifications')
@@ -111,6 +154,27 @@ export default function NotificationsPage() {
                     )}
                   </div>
                   <p className="text-sm text-ink-600 mt-0.5">{notif.message}</p>
+                  {notif.kind && ANSWERS[notif.kind] && (
+                    notif.response ? (
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-full px-2.5 py-1">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> {ANSWERED[notif.response] ?? 'Answered'}
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {ANSWERS[notif.kind].map((a) => (
+                          <button
+                            key={a.value}
+                            type="button"
+                            disabled={busy === notif.id}
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); void answer(notif, a.value) }}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium rounded-full border border-brand-200 bg-white px-3 py-1.5 text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+                          >
+                            <a.icon className="h-3.5 w-3.5" /> {a.label}
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  )}
                   <p className="text-xs text-ink-400 mt-1">{formatRelativeDate(notif.createdAt)}</p>
                 </div>
               </div>

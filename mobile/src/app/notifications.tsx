@@ -1,16 +1,76 @@
 import { useEffect, useState } from 'react'
-import { FlatList, Linking, Platform, Pressable, RefreshControl, View } from 'react-native'
-import { Stack } from 'expo-router'
+import { Alert, FlatList, Linking, Platform, Pressable, RefreshControl, View } from 'react-native'
+import { Stack, router } from 'expo-router'
 import * as Notifications from 'expo-notifications'
 import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Loading, Message, Text } from '@/components/ui'
 import { SignInPrompt } from '@/components/sign-in-prompt'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { openLink } from '@/lib/links'
-import { useMarkRead, useNotifications } from '@/lib/queries'
-import { registerForPush } from '@/lib/push'
+import { useAnswerReminder, useMarkRead, useNotifications } from '@/lib/queries'
+import { ANSWER_LABELS, registerForPush } from '@/lib/push'
 import { useAuth } from '@/providers/auth-provider'
-import type { NotificationItem } from '@/lib/types'
+import type { NotificationItem, ReminderAnswer } from '@/lib/types'
+
+const ANSWERS: Record<'deadline' | 'profile', { id: ReminderAnswer; icon: keyof typeof Ionicons.glyphMap }[]> = {
+  deadline: [
+    { id: 'APPLIED', icon: 'checkmark-circle-outline' },
+    { id: 'GATHERING_DOCS', icon: 'folder-open-outline' },
+    { id: 'REMIND_LATER', icon: 'time-outline' },
+  ],
+  profile: [
+    { id: 'COMPLETE_PROFILE', icon: 'person-circle-outline' },
+    { id: 'REMIND_LATER', icon: 'time-outline' },
+  ],
+}
+
+const ANSWERED: Record<ReminderAnswer, string> = {
+  APPLIED: 'You have applied. Good luck!',
+  GATHERING_DOCS: 'Gathering documents. We will keep reminding you.',
+  REMIND_LATER: "We'll remind you again.",
+  COMPLETE_PROFILE: 'You chose to complete your profile.',
+}
+
+/** "I have applied" / "Still gathering my documents" / "Remind me later" under a reminder. */
+function Answers({ n }: { n: NotificationItem }) {
+  const c = useColors()
+  const answer = useAnswerReminder()
+  if (!n.kind || !ANSWERS[n.kind]) return null
+  if (n.response) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+        <Ionicons name="checkmark-circle" size={16} color={c.ok} />
+        <Text variant="caption" color={c.ok} style={{ fontFamily: fonts.display }}>{ANSWERED[n.response]}</Text>
+      </View>
+    )
+  }
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 6 }}>
+      {ANSWERS[n.kind].map((a) => (
+        <Pressable
+          key={a.id}
+          accessibilityRole="button"
+          disabled={answer.isPending}
+          onPress={() => answer.mutate({ id: n.id, response: a.id }, {
+            onSuccess: (res) => {
+              if (a.id === 'COMPLETE_PROFILE') router.push('/me' as never)
+              else Alert.alert('Thanks', res.message)
+            },
+            onError: (e) => Alert.alert("Couldn't save your answer", e instanceof Error ? e.message : 'Please try again.'),
+          })}
+          style={({ pressed }) => ({
+            flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md,
+            borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.tint : c.surface,
+            opacity: answer.isPending ? 0.6 : 1,
+          })}
+        >
+          <Ionicons name={a.icon} size={15} color={c.link} />
+          <Text style={{ fontFamily: fonts.display, fontSize: 12.5 }} color={c.link}>{ANSWER_LABELS[a.id]}</Text>
+        </Pressable>
+      ))}
+    </View>
+  )
+}
 
 const ICON: Record<NotificationItem['type'], keyof typeof Ionicons.glyphMap> = {
   DEADLINE_REMINDER: 'alarm-outline',
@@ -101,6 +161,7 @@ export default function NotificationsScreen() {
                 {!n.read && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.brand }} />}
               </View>
               <Text variant="small">{n.message}</Text>
+              <Answers n={n} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: 2 }}>
                 <Text variant="caption" muted>{ago(n.createdAt)}</Text>
                 {n.link ? <Text style={{ fontFamily: fonts.display, fontSize: 12.5 }} color={c.link}>Open →</Text> : null}

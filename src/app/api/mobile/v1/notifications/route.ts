@@ -12,7 +12,7 @@ export async function GET(req: Request) {
         where: { userId: user.id },
         orderBy: { createdAt: 'desc' },
         take: 50,
-        select: { id: true, type: true, title: true, message: true, link: true, read: true, createdAt: true },
+        select: { id: true, type: true, title: true, message: true, link: true, read: true, createdAt: true, kind: true, opportunityId: true, matchScore: true, response: true },
       }),
       prisma.notification.count({ where: { userId: user.id, read: false } }),
     ])

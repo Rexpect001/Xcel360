@@ -166,6 +166,14 @@ function InviteCard() {
         <Text variant="caption" muted>{r.rewards} of {r.max} friends joined · {r.credits} credits earned</Text>
       </View>
       <Button label="Share invite" icon="share-social-outline" onPress={() => Share.share({ message: `I use Xcel360 to find fully funded scholarships. Join with my link and we both get ${r.perFriend} free AI credits: ${r.link}` }).catch(() => {})} />
+      {r.appLink ? (
+        <Button
+          label="Share the app"
+          kind="secondary"
+          icon="phone-portrait-outline"
+          onPress={() => Share.share({ message: `I get scholarship deadline reminders on my phone with the Xcel360 app. Get it here (and we both get ${r.perFriend} free AI credits when you sign up): ${r.appLink}` }).catch(() => {})}
+        />
+      ) : null}
     </Card>
   )
 }

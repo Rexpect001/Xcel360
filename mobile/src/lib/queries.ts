@@ -6,7 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, apiBody, post } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
 import type {
-  DraftSummary, HomeData, LegalDoc, ListingDetail, ListingPage, Me, NotificationItem, Profile, Referral, SavedItem,
+  DraftSummary, HomeData, LegalDoc, ListingDetail, ListingPage, Me, NotificationItem, Profile, Referral, ReminderAnswer, SavedItem,
   ToolForm, ToolSummary, TopicDetail, TopicSummary,
 } from '@/lib/types'
 import { setBadge } from '@/lib/push'
@@ -40,6 +40,24 @@ export function useMarkRead() {
       setBadge(res.unread)
       qc.setQueryData<Me>(['me'], (m) => (m ? { ...m, unreadNotifications: res.unread } : m))
       qc.invalidateQueries({ queryKey: ['me', 'home'] })
+    },
+  })
+}
+
+/** Answer a reminder ("I have applied", "Still gathering my documents", "Remind me later"...). */
+export function useAnswerReminder() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (arg: { id: string; response: ReminderAnswer }) =>
+      api<{ message: string; response: ReminderAnswer }>('/notifications/respond', { method: 'POST', body: JSON.stringify(arg) }),
+    onSuccess: (_res, arg) => {
+      qc.setQueryData<{ data: NotificationItem[]; unread: number }>(['notifications'], (prev) => {
+        if (!prev) return prev
+        const data = prev.data.map((n) => (n.id === arg.id ? { ...n, read: true, response: arg.response } : n))
+        return { data, unread: data.filter((n) => !n.read).length }
+      })
+      // Answers update the application tracker and saved list on the server
+      for (const k of ['me', 'home', 'saved']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }

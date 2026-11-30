@@ -25,10 +25,9 @@ export async function GET(req: Request) {
 
   const results: Record<string, unknown> = {}
 
-  // 1. Deadline reminders for saved/tracked opportunities
+  // 1. Smart reminders: saved/tracked deadlines, 90%/50% match tiers, profile nudges, snoozes
   try {
-    await sendDeadlineReminders()
-    results.deadlineReminders = { ok: true }
+    results.deadlineReminders = { ok: true, ...(await sendDeadlineReminders()) }
   } catch (err) {
     console.error('[cron/daily] deadline-reminders failed', err)
     results.deadlineReminders = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }

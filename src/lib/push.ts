@@ -16,11 +16,16 @@ export interface PushMessage {
   body: string
   /** Where tapping the notification should go (a site path or https link). */
   link?: string | null
+  /** Set for reminders the student can answer from the lock screen. */
+  notificationId?: string
+  kind?: 'deadline' | 'profile' | null
+  opportunityId?: string | null
 }
 
 /** Absolute path in the app for a site link, so a tap opens the right screen. */
 function appRoute(link?: string | null): string {
   if (!link) return '/notifications'
+  if (/^\/dashboard\/profile/.test(link)) return '/me'
   const m = link.match(/^\/(opportunities|jobs|internships)\/([a-z0-9]+)/i)
   if (m) return `/opportunity/${m[2]}`
   const t = link.match(/^\/scholarships\/([a-z0-9-]+)/i)
@@ -51,7 +56,14 @@ export async function sendPush(messages: PushMessage[]): Promise<void> {
         priority: 'high',
         channelId: 'updates',
         badge: badge.get(m.userId) ?? 1,
-        data: { route: appRoute(m.link) },
+        // The app registers these categories, which add the answer buttons
+        ...(m.kind && m.notificationId && { categoryId: m.kind === 'deadline' ? 'deadline_reminder' : 'profile_reminder' }),
+        data: {
+          route: appRoute(m.link),
+          ...(m.notificationId && { notificationId: m.notificationId }),
+          ...(m.kind && { kind: m.kind }),
+          ...(m.opportunityId && { opportunityId: m.opportunityId }),
+        },
       })),
     )
 

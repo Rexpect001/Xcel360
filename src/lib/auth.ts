@@ -152,6 +152,7 @@ export const authOptions: NextAuthOptions = {
           resourceId: user.id,
           resourceName: user.email ?? undefined,
           details: `Signed in via ${account?.provider ?? 'credentials'}`,
+          source: 'web',
         },
       }).catch(() => {})
     },
@@ -175,6 +176,7 @@ export const authOptions: NextAuthOptions = {
           resourceId: user.id,
           resourceName: user.email ?? undefined,
           details: 'New account created via OAuth',
+          source: 'web',
         },
       }).catch(() => {})
     },
