@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "804933931490",
+    "project_id": "xcel360-7402e",
+    "storage_bucket": "xcel360-7402e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:804933931490:android:93b964d99ba85c44a6a9bb",
+        "android_client_info": {
+          "package_name": "com.thexcel360.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDgUs_jbb4MN6h9VdRKlRq19dWzt34N6r8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
