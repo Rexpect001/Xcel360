@@ -73,14 +73,25 @@ export async function loadAdSettings(): Promise<AdSettings> {
   }
 }
 
+/** Xcel360's live AdMob units (publisher pub-7270136170155691). Not secret: they ship inside the app. */
+const LIVE_UNITS: Partial<Record<'android' | 'ios', { banner: string; interstitial: string; rewarded: string }>> = {
+  android: {
+    banner: 'ca-app-pub-7270136170155691/7835731059',
+    interstitial: 'ca-app-pub-7270136170155691/2905296014',
+    rewarded: 'ca-app-pub-7270136170155691/2867309553',
+  },
+}
+
+/** Live units where they exist (env vars override), Google's test units otherwise (e.g. iOS for now). */
 function adUnits(platform: 'android' | 'ios') {
   const env = (k: string) => process.env[`ADMOB_${platform.toUpperCase()}_${k}`]
+  const live = LIVE_UNITS[platform]
   const t = TEST_UNITS[platform]
   return {
-    banner: env('BANNER') || t.banner,
-    interstitial: env('INTERSTITIAL') || t.interstitial,
-    rewarded: env('REWARDED') || t.rewarded,
-    test: !env('BANNER'),
+    banner: env('BANNER') || live?.banner || t.banner,
+    interstitial: env('INTERSTITIAL') || live?.interstitial || t.interstitial,
+    rewarded: env('REWARDED') || live?.rewarded || t.rewarded,
+    test: !live && !env('BANNER'),
   }
 }
 

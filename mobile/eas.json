@@ -10,7 +10,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_BILLING": "paystack"
+        "EXPO_PUBLIC_BILLING": "paystack",
+        "EXPO_PUBLIC_ADS_TEST": "true"
       }
     },
     "production": {

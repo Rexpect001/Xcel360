@@ -20,11 +20,23 @@ export interface AdConfig {
   rewarded: { enabled: boolean; credits: number; perDay: number; remainingToday: number }
 }
 
+/**
+ * Google's test units. The side-loaded APK (EXPO_PUBLIC_ADS_TEST=true in eas.json "preview") always
+ * uses these, so testing never counts as clicks on our own live ads (AdMob suspends for that).
+ */
+const TEST_UNITS = Platform.OS === 'ios'
+  ? { banner: 'ca-app-pub-3940256099942544/2435281174', interstitial: 'ca-app-pub-3940256099942544/4411468910', rewarded: 'ca-app-pub-3940256099942544/1712485313' }
+  : { banner: 'ca-app-pub-3940256099942544/9214589741', interstitial: 'ca-app-pub-3940256099942544/1033173712', rewarded: 'ca-app-pub-3940256099942544/5224354917' }
+const FORCE_TEST_ADS = process.env.EXPO_PUBLIC_ADS_TEST === 'true' || __DEV__
+
 export function useAdConfig() {
   const { status } = useAuth()
   return useQuery({
     queryKey: ['ads', status],
-    queryFn: () => api<AdConfig>(`/ads/config?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}`, {}, { auth: status === 'authenticated' }),
+    queryFn: async () => {
+      const cfg = await api<AdConfig>(`/ads/config?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}`, {}, { auth: status === 'authenticated' })
+      return FORCE_TEST_ADS ? { ...cfg, units: { ...TEST_UNITS, test: true } } : cfg
+    },
     enabled: Platform.OS !== 'web' && status !== 'loading',
     staleTime: 10 * 60_000,
   })
