@@ -13,6 +13,7 @@ import { api, apiBody } from '@/lib/api'
 import { useMe, useProfile, useReferral } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
 import type { Profile } from '@/lib/types'
+import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/theme-pref'
 
 const WHATSAPP = 'https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30'
 const LEVELS: NonNullable<Profile['level']>[] = ['Undergrad', 'Masters', 'PhD', 'Postdoc']
@@ -65,6 +66,41 @@ function HelpCard() {
       <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/info/privacy')} />
       <Row icon="document-text-outline" label="Terms of service" onPress={() => router.push('/info/terms')} last={status !== 'authenticated'} />
       {status === 'authenticated' ? <Row icon="trash-outline" label="Delete account" onPress={confirmDelete} last /> : null}
+    </Card>
+  )
+}
+
+/** Light / Dark / Automatic (follows the phone). */
+function AppearanceCard() {
+  const c = useColors()
+  const [pref, setPrefState] = useState<ThemePref>('system')
+  useEffect(() => { void loadThemePref().then(setPrefState) }, [])
+  const options: { id: ThemePref; label: string; icon: IconName }[] = [
+    { id: 'system', label: 'Automatic', icon: 'phone-portrait-outline' },
+    { id: 'light', label: 'Light', icon: 'sunny-outline' },
+    { id: 'dark', label: 'Dark', icon: 'moon-outline' },
+  ]
+  return (
+    <Card style={{ gap: space.md }}>
+      <Text variant="title">Appearance</Text>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {options.map((o) => {
+          const active = pref === o.id
+          return (
+            <Pressable
+              key={o.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => { setPrefState(o.id); void saveThemePref(o.id) }}
+              style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: space.md, borderRadius: radius.lg, borderWidth: active ? 2 : 1, borderColor: active ? c.brand : c.line, backgroundColor: active ? c.tint : c.surface }}
+            >
+              <Ionicons name={o.icon} size={20} color={active ? c.link : c.muted} />
+              <Text style={{ fontFamily: fonts.display, fontSize: 13 }} color={active ? c.link : c.text}>{o.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+      <Text variant="caption" muted>Automatic matches your phone's light or dark setting.</Text>
     </Card>
   )
 }
@@ -217,6 +253,7 @@ export default function Me() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
           <SignInPrompt title="Your Xcel360 account" text="Sign in with the same account you use on thexcel360.com, or create one for free." />
           <WhatsAppCard />
+          <AppearanceCard />
           <HelpCard />
           <Text variant="caption" muted style={{ textAlign: 'center' }}>Xcel360 {version}</Text>
         </ScrollView>
@@ -260,6 +297,7 @@ export default function Me() {
 
         <View style={{ gap: space.md }}>
           <SectionHeader title="Help" />
+          <AppearanceCard />
           <HelpCard />
         </View>
 

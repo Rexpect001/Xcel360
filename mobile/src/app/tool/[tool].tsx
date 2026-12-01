@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { CreditsSheet } from '@/components/credits-sheet'
+import { shareDraftFile } from '@/lib/draft-files'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
 import { useQueryClient } from '@tanstack/react-query'
@@ -104,6 +105,24 @@ export default function ToolScreen() {
       setError(e instanceof Error ? e.message : 'Could not save your edits.')
     } finally {
       setBusy(null)
+    }
+  }
+
+  // Real Word / PDF files from the server; unsaved edits are saved first so the file matches the screen
+  const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null)
+  const exportFile = async (format: 'pdf' | 'docx') => {
+    if (!draftId) return
+    setExporting(format); setError('')
+    try {
+      if (output !== savedOutput) {
+        await api(`/drafts/${draftId}`, { method: 'PATCH', body: JSON.stringify({ output }) })
+        setSavedOutput(output)
+      }
+      await shareDraftFile(draftId, `${f.name} draft`, format)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not create the file.')
+    } finally {
+      setExporting(null)
     }
   }
 
@@ -215,6 +234,8 @@ export default function ToolScreen() {
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
               {dirty && <Chip label={busy === 'save' ? 'Saving…' : 'Save edits'} icon="checkmark" active onPress={save} />}
               <Chip label={copied ? 'Copied' : 'Copy'} icon="copy-outline" onPress={copy} />
+              {draftId ? <Chip label={exporting === 'docx' ? 'Preparing…' : 'Word'} icon="document-text-outline" onPress={() => { if (!exporting) void exportFile('docx') }} /> : null}
+              {draftId ? <Chip label={exporting === 'pdf' ? 'Preparing…' : 'PDF'} icon="document-outline" onPress={() => { if (!exporting) void exportFile('pdf') }} /> : null}
               <Chip label="Share" icon="share-outline" onPress={() => Share.share({ message: output }).catch(() => {})} />
               {draftId ? <Chip label="Report" icon="flag-outline" onPress={() => reportDraft(draftId)} /> : null}
               {!showForm && <Chip label="Edit answers" icon="create-outline" onPress={() => setShowForm(true)} />}

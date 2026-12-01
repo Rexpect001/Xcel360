@@ -275,24 +275,21 @@ export default function WritingToolForm({
     }
   }
 
-  const download = (kind: 'txt' | 'doc') => {
+  const download = async (kind: 'txt' | 'docx' | 'pdf') => {
+    // Word and PDF are built on the server from the saved draft (real .docx / .pdf files)
+    if (kind !== 'txt' && draftId) {
+      await saveNow(output)
+      window.location.href = `/api/pro/drafts/${draftId}/export?format=${kind}`
+      return
+    }
     const base = `${tool.name.replace(/\s+/g, '-').toLowerCase()}-draft`
-    const blob =
-      kind === 'txt'
-        ? new Blob([output], { type: 'text/plain;charset=utf-8' })
-        : new Blob(
-            [`<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial;font-size:11pt;line-height:1.5">${output
-              .split('\n')
-              .map((l) => (l.trim() ? `<p style="margin:0 0 6pt">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '<br/>'))
-              .join('')}</body></html>`],
-            { type: 'application/msword' }
-          )
-    const url = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(new Blob([output], { type: 'text/plain;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${base}.${kind}`
+    a.download = `${base}.txt`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+    if (kind !== 'txt') toast('This draft is not saved yet, so it downloaded as text. Try again in a moment for Word or PDF.')
   }
 
   const canRestore = (draftId && hasPrevious) || localPrevious !== null
@@ -422,8 +419,9 @@ export default function WritingToolForm({
             {output && (
               <div className="flex items-center gap-1">
                 <button type="button" onClick={copy} className="p-2 rounded-lg text-ink-500 hover:bg-surface-100 hover:text-ink-900" aria-label="Copy draft" title="Copy"><Copy className="h-4 w-4" /></button>
-                <button type="button" onClick={() => download('doc')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-ink-600 hover:bg-surface-100" aria-label="Download for Word"><Download className="h-3.5 w-3.5" /> Word</button>
-                <button type="button" onClick={() => download('txt')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-ink-600 hover:bg-surface-100" aria-label="Download as text"><FileText className="h-3.5 w-3.5" /> .txt</button>
+                <button type="button" onClick={() => void download('docx')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-ink-600 hover:bg-surface-100" aria-label="Download as Word document"><Download className="h-3.5 w-3.5" /> Word</button>
+                <button type="button" onClick={() => void download('pdf')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-ink-600 hover:bg-surface-100" aria-label="Download as PDF"><Download className="h-3.5 w-3.5" /> PDF</button>
+                <button type="button" onClick={() => void download('txt')} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-ink-600 hover:bg-surface-100" aria-label="Download as text"><FileText className="h-3.5 w-3.5" /> .txt</button>
                 {canRestore && (
                   <button type="button" onClick={restorePrevious} disabled={!!loading} className="p-2 rounded-lg text-ink-500 hover:bg-surface-100 hover:text-ink-900" aria-label="Restore previous version" title="Restore previous version"><RotateCcw className="h-4 w-4" /></button>
                 )}

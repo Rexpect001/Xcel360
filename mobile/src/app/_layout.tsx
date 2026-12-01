@@ -1,5 +1,8 @@
 // Must load first: reports fatal errors to the server before the app closes
 import '@/lib/crash-report'
+import { loadThemePref } from '@/lib/theme-pref'
+// Apply the saved Light/Dark choice as early as possible
+void loadThemePref()
 import { useEffect, useState } from 'react'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
