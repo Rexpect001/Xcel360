@@ -84,10 +84,16 @@ export async function checkCredentials(email: string, password: string): Promise
     where: { email: { equals: email.trim().toLowerCase(), mode: 'insensitive' } },
     select: { id: true, email: true, name: true, role: true, password: true, status: true },
   })
-  const user = candidates.find((u) => u.password) ?? candidates[0] ?? null
+  // Some people have two accounts whose emails differ only in capitals (e.g. one from Google,
+  // one with a password). Accept the password if it matches any of them, admin/oldest first.
+  const withPassword = candidates.filter((u) => u.password)
+  let user: (typeof candidates)[number] | null = null
+  for (const u of withPassword) {
+    if (await bcrypt.compare(password, u.password as string)) { user = u; break }
+  }
   // Compare against a dummy hash when there is no user, so timing doesn't reveal which emails exist.
-  const valid = await bcrypt.compare(password, user?.password ?? dummyHash())
-  if (!user || !user.password || !valid) return { ok: false, error: 'Incorrect email or password.' }
+  if (!withPassword.length) await bcrypt.compare(password, dummyHash())
+  if (!user || !user.password) return { ok: false, error: 'Incorrect email or password.' }
   if (user.status === 'SUSPENDED') return { ok: false, error: 'Your account has been suspended. Please contact support.' }
   if (user.status === 'DISABLED') return { ok: false, error: 'Your account has been disabled. Please contact support.' }
   prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {})
