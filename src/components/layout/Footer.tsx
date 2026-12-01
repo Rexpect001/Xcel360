@@ -24,6 +24,7 @@ const footerLinks = {
     { label: 'Contact', href: '/contact' },
     { label: 'Privacy policy', href: '/privacy' },
     { label: 'Terms of service', href: '/terms' },
+    { label: 'Delete account', href: '/delete-account' },
   ],
 }
 

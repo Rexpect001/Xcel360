@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
-import { ok, preflight, withUser } from '@/lib/mobile/http'
+import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
+import { deleteOwnAccount } from '@/lib/account-deletion'
 import { getBalance, hasUnlimitedCredits } from '@/lib/credits'
 import { profileCompleteness } from '@/lib/matching'
 
@@ -28,5 +29,16 @@ export async function GET(req: Request) {
       credits,
       unreadNotifications: unread,
     })
+  })
+}
+
+/** DELETE { confirm: "DELETE" } -> permanently deletes the signed-in student's account (Play policy). */
+export async function DELETE(req: Request) {
+  return withUser(req, async (user) => {
+    const body = await readJson(req)
+    if (body?.confirm !== 'DELETE') return fail('Type DELETE to confirm.')
+    const r = await deleteOwnAccount(user.id, 'app', req)
+    if (!r.ok) return fail(r.error, r.status)
+    return ok({ deleted: true })
   })
 }

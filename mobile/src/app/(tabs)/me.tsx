@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native'
 import { router } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
@@ -9,7 +9,7 @@ import { TabScreen } from '@/components/screen'
 import { SignInPrompt } from '@/components/sign-in-prompt'
 import { Avatar, Button, Card, Chip, Field, Loading, ProgressRing, SectionHeader, Text, Toggle } from '@/components/ui'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
-import { apiBody } from '@/lib/api'
+import { api, apiBody } from '@/lib/api'
 import { useMe, useProfile, useReferral } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
 import type { Profile } from '@/lib/types'
@@ -35,11 +35,36 @@ function Row({ icon, label, onPress, last }: { icon: IconName; label: string; on
 }
 
 function HelpCard() {
+  const { status, signOut } = useAuth()
+  // Google Play requires in-app account deletion. Two confirmations, then gone.
+  const confirmDelete = () => {
+    Alert.alert('Delete your account?', 'This permanently deletes your profile, saved scholarships, drafts, credits and notifications. It cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Are you sure?', 'Your account will be deleted now.', [
+          { text: 'Keep my account', style: 'cancel' },
+          {
+            text: 'Yes, delete it', style: 'destructive', onPress: async () => {
+              try {
+                await api('/me', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) })
+                await signOut()
+                router.replace('/welcome')
+                Alert.alert('Account deleted', 'Your Xcel360 account and data have been deleted.')
+              } catch (e) {
+                Alert.alert('Could not delete', e instanceof Error ? e.message : 'Please try again.')
+              }
+            },
+          },
+        ]),
+      },
+    ])
+  }
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <Row icon="chatbubble-ellipses-outline" label="Contact us" onPress={() => router.push('/info/contact')} />
       <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/info/privacy')} />
-      <Row icon="document-text-outline" label="Terms of service" onPress={() => router.push('/info/terms')} last />
+      <Row icon="document-text-outline" label="Terms of service" onPress={() => router.push('/info/terms')} last={status !== 'authenticated'} />
+      {status === 'authenticated' ? <Row icon="trash-outline" label="Delete account" onPress={confirmDelete} last /> : null}
     </Card>
   )
 }
