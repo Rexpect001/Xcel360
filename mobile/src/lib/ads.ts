@@ -1,0 +1,103 @@
+import { Platform } from 'react-native'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, post } from '@/lib/api'
+import { getPref, setPref } from '@/lib/storage'
+import { useAuth } from '@/providers/auth-provider'
+import { showInterstitial, showRewarded } from '@/lib/ad-sdk'
+
+/**
+ * When and where ads appear. The rules live on the server (src/lib/monetization.ts) so they
+ * can change without an app update; this file applies them on the phone.
+ */
+export interface AdConfig {
+  enabled: boolean
+  showAds: boolean
+  adFreeUntil: string | null
+  reason: 'purchase' | 'new-user' | null
+  units: { banner: string; interstitial: string; rewarded: string; test: boolean }
+  feed: { first: number; every: number; minList: number }
+  interstitial: { enabled: boolean; baseCooldownSec: number; growth: number; maxPerDay: number; minViews: number }
+  rewarded: { enabled: boolean; credits: number; perDay: number; remainingToday: number }
+}
+
+export function useAdConfig() {
+  const { status } = useAuth()
+  return useQuery({
+    queryKey: ['ads', status],
+    queryFn: () => api<AdConfig>(`/ads/config?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}`, {}, { auth: status === 'authenticated' }),
+    enabled: Platform.OS !== 'web' && status !== 'loading',
+    staleTime: 10 * 60_000,
+  })
+}
+
+export type FeedRow<T> = { kind: 'item'; item: T; key: string } | { kind: 'ad'; key: string }
+
+/** Mix ad slots into a list: after item `first`, then every `every` items; none in short lists. */
+export function withFeedAds<T extends { id: string }>(items: T[], cfg: AdConfig | undefined): FeedRow<T>[] {
+  const rows: FeedRow<T>[] = items.map((item) => ({ kind: 'item', item, key: item.id }))
+  if (!cfg?.showAds || items.length < cfg.feed.minList) return rows
+  const out: FeedRow<T>[] = []
+  rows.forEach((row, i) => {
+    out.push(row)
+    const n = i + 1
+    if (n >= cfg.feed.first && (n - cfg.feed.first) % cfg.feed.every === 0) out.push({ kind: 'ad', key: `ad-${n}` })
+  })
+  return out
+}
+
+// ── Full-screen ads at natural breaks ──
+
+let sessionViews = 0
+const COUNTER = 'adsInterstitial'
+
+/** Count a scholarship page view this session (full-screen ads wait for a few). */
+export function noteListingView() {
+  sessionViews++
+}
+
+/**
+ * Show a full-screen ad when leaving a scholarship page, if allowed:
+ * enough views this session, under the daily cap, and past the cooldown, which grows
+ * with each ad seen today: base x (1 + seenToday x growth).
+ */
+export async function maybeShowInterstitial(cfg: AdConfig | undefined) {
+  try {
+    if (Platform.OS === 'web' || !cfg?.showAds || !cfg.interstitial.enabled) return
+    const rule = cfg.interstitial
+    if (sessionViews < rule.minViews) return
+    const today = new Date().toDateString()
+    const saved = JSON.parse((await getPref(COUNTER)) || '{}') as { day?: string; count?: number; last?: number }
+    const count = saved.day === today ? saved.count ?? 0 : 0
+    if (count >= rule.maxPerDay) return
+    const cooldownMs = rule.baseCooldownSec * (1 + count * rule.growth) * 1000
+    if (saved.last && Date.now() - saved.last < cooldownMs) return
+    // Claim the slot before showing, so two quick exits can't both show one
+    await setPref(COUNTER, JSON.stringify({ day: today, count: count + 1, last: Date.now() }))
+    const shown = await showInterstitial(cfg.units.interstitial)
+    if (!shown) await setPref(COUNTER, JSON.stringify({ day: today, count, last: saved.last ?? 0 }))
+  } catch {
+    // Ads must never break the app
+  }
+}
+
+// ── Rewarded ads: watch one, earn credits ──
+
+export function useWatchForCredits() {
+  const qc = useQueryClient()
+  const { user } = useAuth()
+  return async (cfg: AdConfig | undefined): Promise<{ ok: true; credits: number } | { ok: false; message: string }> => {
+    if (!user || !cfg?.rewarded.enabled) return { ok: false, message: 'Sign in to earn credits.' }
+    if (cfg.rewarded.remainingToday <= 0) return { ok: false, message: `You've earned today's ${cfg.rewarded.perDay} ad rewards. Come back tomorrow.` }
+    try {
+      const { ticket } = await api<{ ticket: string }>('/ads/reward/start', post({}))
+      const result = await showRewarded(cfg.units.rewarded, user.id, ticket)
+      if (result === 'error') return { ok: false, message: 'No ad is available right now. Please try again in a minute.' }
+      if (result === 'closed') return { ok: false, message: 'Watch the ad to the end to earn the credits.' }
+      const r = await api<{ credits: number }>('/ads/reward/claim', post({ ticket }))
+      for (const k of ['me', 'ads', 'billing']) qc.invalidateQueries({ queryKey: [k] })
+      return { ok: true, credits: r.credits }
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : 'Could not add your credits. Please try again.' }
+    }
+  }
+}

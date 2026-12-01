@@ -2,6 +2,8 @@ import { FlatList, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { ListingCard } from '@/components/listing-card'
+import { AdBanner } from '@/components/ad-banner'
+import { useAdConfig, withFeedAds } from '@/lib/ads'
 import { Button, Card, Chip, Loading, Message, Text } from '@/components/ui'
 import { space, useColors } from '@/constants/theme'
 import { deadlineInfo } from '@/lib/format'
@@ -11,6 +13,7 @@ import { useTopic } from '@/lib/queries'
 export default function TopicScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const c = useColors()
+  const ads = useAdConfig()
   const q = useTopic(slug)
   const t = q.data
 
@@ -55,10 +58,10 @@ export default function TopicScreen() {
     <>
       <Stack.Screen options={{ title: 'Scholarships' }} />
       <FlatList
-        data={t.listings}
-        keyExtractor={(l) => l.id}
+        data={withFeedAds(t.listings, ads.data)}
+        keyExtractor={(row) => row.key}
         ListHeaderComponent={header}
-        renderItem={({ item }) => <ListingCard item={item} />}
+        renderItem={({ item: row }) => row.kind === 'ad' ? <AdBanner unitId={ads.data!.units.banner} /> : <ListingCard item={row.item} />}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         ListEmptyComponent={<Message title="Nothing open right now" text="New scholarships are added every week." />}
         ListFooterComponent={t.related.length ? (

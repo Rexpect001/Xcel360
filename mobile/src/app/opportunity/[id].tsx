@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Pressable, ScrollView, Share, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -7,6 +8,7 @@ import { Button, Card, Chip, Loading, Message, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { deadlineInfo, levels, urgencyColors } from '@/lib/format'
 import { useListing, useSaveToggle } from '@/lib/queries'
+import { maybeShowInterstitial, noteListingView, useAdConfig } from '@/lib/ads'
 
 /** Listing text is hand-written with markdown-ish bullets; show it as clean lines. */
 const tidy = (s: string) => s.replace(/\*\*/g, '').replace(/^\s*[*•]\s+/gm, '• ').replace(/^#+\s*/gm, '').trim()
@@ -25,6 +27,14 @@ export default function OpportunityScreen() {
   const insets = useSafeAreaInsets()
   const q = useListing(id)
   const save = useSaveToggle(id)
+  const ads = useAdConfig()
+  const adsRef = useRef(ads.data)
+  adsRef.current = ads.data
+  // A natural break for a full-screen ad is leaving a scholarship page (rules in lib/ads.ts)
+  useEffect(() => {
+    noteListingView()
+    return () => { void maybeShowInterstitial(adsRef.current) }
+  }, [id])
   const o = q.data
 
   if (q.isPending) return <><Stack.Screen options={{ title: '' }} /><Loading /></>

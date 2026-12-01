@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { RefreshControl, ScrollView, View } from 'react-native'
+import { CreditsSheet } from '@/components/credits-sheet'
 import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { TabScreen } from '@/components/screen'
 import { SignInPrompt } from '@/components/sign-in-prompt'
-import { Card, Loading, SectionHeader, Text } from '@/components/ui'
+import { Button, Card, Loading, SectionHeader, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { useDrafts, useMe, useToolList } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
@@ -40,6 +42,7 @@ export default function Tools() {
   const me = useMe()
   const tools = useToolList()
   const drafts = useDrafts()
+  const [sheet, setSheet] = useState(false)
 
   if (status !== 'authenticated') {
     return (
@@ -51,6 +54,8 @@ export default function Tools() {
 
   const credits = me.data?.credits
   return (
+    <>
+    <CreditsSheet visible={sheet} onClose={() => setSheet(false)} />
     <TabScreen title="Writing tools" subtitle="Drafts written from your own details. Edit them in your voice.">
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.md }}
@@ -59,7 +64,10 @@ export default function Tools() {
         <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="label" color={c.onHeroMuted}>AI credits</Text>
-            <Text variant="small" color={c.onHeroMuted}>Invite a friend from your profile and you both get 50 more.</Text>
+            <Text variant="small" color={c.onHeroMuted}>Buy a pack, watch an ad for 10, or invite a friend for 50.</Text>
+            {credits !== null ? (
+              <Button label="Get credits" kind="light" icon="add-circle-outline" onPress={() => setSheet(true)} style={{ minHeight: 40, alignSelf: 'flex-start', marginTop: space.sm }} />
+            ) : null}
           </View>
           <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 34, lineHeight: 40 }} color="#ffffff" accessibilityLabel={`${credits ?? 0} credits`}>
             {credits === undefined ? '–' : credits === null ? '∞' : credits}
@@ -97,5 +105,6 @@ export default function Tools() {
         </View>
       </ScrollView>
     </TabScreen>
+    </>
   )
 }

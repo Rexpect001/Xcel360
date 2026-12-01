@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/space-grotesk'
 import { AuthProvider } from '@/providers/auth-provider'
 import { PushProvider } from '@/providers/push-provider'
+import { BillingProvider } from '@/providers/billing-provider'
 import { fonts, useColors } from '@/constants/theme'
 
 // Hold the splash until the brand fonts are ready, so text never jumps.
@@ -39,6 +40,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <PushProvider />
+            <BillingProvider />
             <Navigator />
           </AuthProvider>
         </QueryClientProvider>

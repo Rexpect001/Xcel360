@@ -1,0 +1,330 @@
+import { createHash, createSign, createVerify, randomBytes } from 'crypto'
+import { Prisma } from '@prisma/client'
+import { SignJWT, jwtVerify } from 'jose'
+import prisma from '@/lib/prisma'
+import { CREDIT_PACKS, CREDITS_PER_USE, type CreditPack } from '@/lib/billing'
+import { ensureWallet, getBalance } from '@/lib/credits'
+import { logActivity } from '@/lib/activity-logger'
+
+/**
+ * Ads and payments for the mobile app.
+ *
+ * ADS
+ *  - Never on sign-in/up, Notifications, while a draft is generating, or in a student's first 2 days.
+ *  - In-feed banners: after card 4, then every 8 cards; none in lists shorter than 6.
+ *  - Full-screen ads only at a natural break (leaving a scholarship page):
+ *      cooldown = base x (1 + adsSeenToday x growth), max per day, only after N views this session.
+ *  - Credit buyers see no banners or full-screen ads for 7 days after a purchase.
+ *  - Rewarded ads: watch one, get 10 credits, at most 3 a day (opt-in, also for buyers).
+ *  Settings can be overridden without an app update via SiteSetting "mobile_ads" (JSON).
+ *
+ * PAYMENTS
+ *  - Play Store app: Google Play Billing (required for in-app digital goods), verified on the server.
+ *  - Website and side-loaded APK: Paystack (verified by webhook / re-check).
+ *  - Every credit grant is keyed by a unique reference, so retries never pay out twice.
+ */
+
+export const AD_REWARD_CREDITS = 10
+export const AD_REWARDS_PER_DAY = 3
+export const AD_FREE_DAYS_AFTER_PURCHASE = 7
+const DAY = 864e5
+
+/** Google's public test units: safe to ship until the real AdMob units exist. */
+const TEST_UNITS = {
+  android: {
+    banner: 'ca-app-pub-3940256099942544/9214589741',
+    interstitial: 'ca-app-pub-3940256099942544/1033173712',
+    rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  },
+  ios: {
+    banner: 'ca-app-pub-3940256099942544/2435281174',
+    interstitial: 'ca-app-pub-3940256099942544/4411468910',
+    rewarded: 'ca-app-pub-3940256099942544/1712485313',
+  },
+}
+
+export interface AdSettings {
+  enabled: boolean
+  feed: { first: number; every: number; minList: number }
+  interstitial: { enabled: boolean; baseCooldownSec: number; growth: number; maxPerDay: number; minViews: number }
+  graceDays: number
+}
+
+export const DEFAULT_AD_SETTINGS: AdSettings = {
+  enabled: true,
+  feed: { first: 4, every: 8, minList: 6 },
+  interstitial: { enabled: true, baseCooldownSec: 180, growth: 0.5, maxPerDay: 4, minViews: 3 },
+  graceDays: 2,
+}
+
+export async function loadAdSettings(): Promise<AdSettings> {
+  try {
+    const row = await prisma.siteSetting.findUnique({ where: { key: 'mobile_ads' } })
+    if (!row) return DEFAULT_AD_SETTINGS
+    const o = JSON.parse(row.value) as Partial<AdSettings>
+    return {
+      ...DEFAULT_AD_SETTINGS,
+      ...o,
+      feed: { ...DEFAULT_AD_SETTINGS.feed, ...o.feed },
+      interstitial: { ...DEFAULT_AD_SETTINGS.interstitial, ...o.interstitial },
+    }
+  } catch {
+    return DEFAULT_AD_SETTINGS
+  }
+}
+
+function adUnits(platform: 'android' | 'ios') {
+  const env = (k: string) => process.env[`ADMOB_${platform.toUpperCase()}_${k}`]
+  const t = TEST_UNITS[platform]
+  return {
+    banner: env('BANNER') || t.banner,
+    interstitial: env('INTERSTITIAL') || t.interstitial,
+    rewarded: env('REWARDED') || t.rewarded,
+    test: !env('BANNER'),
+  }
+}
+
+/** Start of today in Lagos time (WAT, UTC+1), for daily caps. */
+function startOfDayWAT(now = new Date()) {
+  const wat = new Date(now.getTime() + 3600e3)
+  return new Date(Date.UTC(wat.getUTCFullYear(), wat.getUTCMonth(), wat.getUTCDate()) - 3600e3)
+}
+
+export async function adFreeUntil(userId: string): Promise<Date | null> {
+  const last = await prisma.payment.findFirst({
+    where: { userId, status: 'SUCCESS' },
+    orderBy: { paidAt: 'desc' },
+    select: { paidAt: true, createdAt: true },
+  })
+  if (!last) return null
+  const until = new Date((last.paidAt ?? last.createdAt).getTime() + AD_FREE_DAYS_AFTER_PURCHASE * DAY)
+  return until > new Date() ? until : null
+}
+
+export async function rewardsToday(userId: string) {
+  return prisma.creditEntry.count({ where: { userId, reason: 'AD_REWARD', createdAt: { gte: startOfDayWAT() } } })
+}
+
+/** Everything the app needs to decide where ads go. Guests get ads without the new-user grace. */
+export async function adConfigFor(user: { id: string; createdAt: Date } | null, platform: 'android' | 'ios') {
+  const settings = await loadAdSettings()
+  const [freeUntil, used] = user ? await Promise.all([adFreeUntil(user.id), rewardsToday(user.id)]) : [null, 0]
+  const inGrace = !!user && Date.now() - user.createdAt.getTime() < settings.graceDays * DAY
+  return {
+    enabled: settings.enabled,
+    units: adUnits(platform),
+    // Banners and full-screen ads; rewarded ads stay available (the student chooses them)
+    showAds: settings.enabled && !freeUntil && !inGrace,
+    adFreeUntil: freeUntil?.toISOString() ?? null,
+    reason: freeUntil ? 'purchase' : inGrace ? 'new-user' : null,
+    feed: settings.feed,
+    interstitial: settings.interstitial,
+    rewarded: {
+      enabled: settings.enabled && !!user,
+      credits: AD_REWARD_CREDITS,
+      perDay: AD_REWARDS_PER_DAY,
+      remainingToday: Math.max(0, AD_REWARDS_PER_DAY - used),
+    },
+  }
+}
+
+// ── Rewarded ads ────────────────────────────────────────────────────────────
+
+const secret = () => new TextEncoder().encode(process.env.NEXTAUTH_SECRET ?? '')
+
+/** Before showing a rewarded ad: a 15-minute ticket the reward is claimed against (also sent to AdMob as custom data). */
+export async function startReward(userId: string): Promise<{ ticket: string; nonce: string } | { error: string }> {
+  if ((await rewardsToday(userId)) >= AD_REWARDS_PER_DAY) return { error: `You've earned today's ${AD_REWARDS_PER_DAY} ad rewards. Come back tomorrow.` }
+  const nonce = randomBytes(12).toString('base64url')
+  const ticket = await new SignJWT({ kind: 'ad_reward', nonce })
+    .setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuer('xcel360-mobile').setIssuedAt().setExpirationTime('15m')
+    .sign(secret())
+  return { ticket, nonce }
+}
+
+/**
+ * Add the reward credits once per ticket, within the daily cap. Called by the app after
+ * EARNED_REWARD, or by AdMob's server-side verification callback; whichever comes first wins.
+ */
+export async function grantAdReward(userId: string, nonce: string, via: 'app' | 'ssv'): Promise<{ ok: true; credits: number; balance: number } | { ok: false; error: string }> {
+  await ensureWallet(userId)
+  const reference = `adreward:${nonce}`
+  try {
+    const granted = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'adreward:' + userId}, 0))::text AS locked`
+      if (await tx.creditEntry.findUnique({ where: { reference }, select: { id: true } })) return 'already' as const
+      const used = await tx.creditEntry.count({ where: { userId, reason: 'AD_REWARD', createdAt: { gte: startOfDayWAT() } } })
+      if (used >= AD_REWARDS_PER_DAY) return 'cap' as const
+      await tx.creditEntry.create({ data: { userId, delta: AD_REWARD_CREDITS, reason: 'AD_REWARD', reference, note: `Watched an ad (${via})` } })
+      return 'granted' as const
+    })
+    if (granted === 'cap') return { ok: false, error: `You've earned today's ${AD_REWARDS_PER_DAY} ad rewards. Come back tomorrow.` }
+    if (granted === 'granted') {
+      await logActivity({ userId, action: 'AD_REWARD', resource: 'credits', resourceName: `+${AD_REWARD_CREDITS} credits`, details: `Rewarded ad (${via === 'ssv' ? 'verified by AdMob' : 'app'})`, source: 'app' })
+    }
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
+  }
+  return { ok: true, credits: AD_REWARD_CREDITS, balance: await getBalance(userId) }
+}
+
+export async function readRewardTicket(ticket: string, userId: string): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(ticket, secret(), { issuer: 'xcel360-mobile' })
+    return payload.kind === 'ad_reward' && payload.sub === userId && typeof payload.nonce === 'string' ? payload.nonce : null
+  } catch {
+    return null
+  }
+}
+
+/** When true, only AdMob's server callback may grant rewards (turn on once SSV is set up in AdMob). */
+export const requireAdmobSsv = () => process.env.ADMOB_REQUIRE_SSV === 'true'
+
+let ssvKeys: { at: number; keys: Map<string, string> } | null = null
+async function admobKeys() {
+  if (ssvKeys && Date.now() - ssvKeys.at < 12 * 3600e3) return ssvKeys.keys
+  const res = await fetch('https://www.gstatic.com/admob/reward/verifier-keys.json')
+  const json = (await res.json()) as { keys: { keyId: number | string; pem: string }[] }
+  ssvKeys = { at: Date.now(), keys: new Map(json.keys.map((k) => [String(k.keyId), k.pem])) }
+  return ssvKeys.keys
+}
+
+/** Verify AdMob's server-side verification callback (ECDSA over the query string before &signature=). */
+export async function verifyAdmobSsv(rawQuery: string): Promise<URLSearchParams | null> {
+  const query = rawQuery.replace(/^\?/, '')
+  const sigAt = query.indexOf('&signature=')
+  if (sigAt < 0) return null
+  const message = query.slice(0, sigAt)
+  const params = new URLSearchParams(query)
+  const signature = params.get('signature')
+  const keyId = params.get('key_id')
+  if (!signature || !keyId) return null
+  const pem = (await admobKeys()).get(keyId)
+  if (!pem) return null
+  const verifier = createVerify('SHA256')
+  verifier.update(message)
+  return verifier.verify(pem, Buffer.from(signature, 'base64url')) ? params : null
+}
+
+// ── Pack suggestion ─────────────────────────────────────────────────────────
+
+/**
+ * Suggest the pack that covers the next month: max(average daily spend x 30, one draft per
+ * saved deadline in the next 14 days), cheapest pack that covers it. Also says whether to nudge.
+ */
+export async function suggestPack(userId: string) {
+  const since = new Date(Date.now() - 14 * DAY)
+  const [spent, upcoming, balance] = await Promise.all([
+    prisma.creditEntry.aggregate({ where: { userId, delta: { lt: 0 }, createdAt: { gte: since } }, _sum: { delta: true } }),
+    prisma.savedOpportunity.findMany({
+      where: { userId, opportunity: { status: 'OPEN', deadline: { gt: new Date(), lte: new Date(Date.now() + 14 * DAY) } } },
+      select: { opportunity: { select: { title: true, deadline: true } } },
+      orderBy: { opportunity: { deadline: 'asc' } },
+    }),
+    getBalance(userId),
+  ])
+  const dailyUse = Math.abs(spent._sum.delta ?? 0) / 14
+  const target = Math.max(Math.round(dailyUse * 30), upcoming.length * CREDITS_PER_USE)
+  const packs = [...CREDIT_PACKS].sort((a, b) => a.credits - b.credits)
+  const pack: CreditPack = packs.find((p) => p.credits >= target - balance) ?? packs[packs.length - 1]
+  const soonest = upcoming[0]?.opportunity
+  const low = balance < CREDITS_PER_USE * 2
+  const days = soonest?.deadline ? Math.max(1, Math.ceil((soonest.deadline.getTime() - Date.now()) / DAY)) : null
+  return {
+    packId: pack.id,
+    balance,
+    nudge: low && !!soonest
+      ? `You have ${Math.floor(balance / CREDITS_PER_USE)} draft${balance >= 2 * CREDITS_PER_USE || balance < CREDITS_PER_USE ? 's' : ''} left and "${soonest.title}" closes in ${days} day${days === 1 ? '' : 's'}.`
+      : low ? 'You are running low on credits.' : null,
+  }
+}
+
+// ── Google Play Billing ─────────────────────────────────────────────────────
+
+/** Play Console in-app product ids (consumable). Create these exactly in Play Console. */
+export const PLAY_PRODUCTS: Record<string, string> = {
+  starter: 'credits_starter_200',
+  season: 'credits_season_500',
+}
+const PACKAGE_NAME = 'com.thexcel360.app'
+
+/** The account id sent with a Play purchase, so a purchase can't be claimed by another user. */
+export const playAccountId = (userId: string) => createHash('sha256').update(`xcel360:${userId}`).digest('hex').slice(0, 64)
+
+let playToken: { token: string; exp: number } | null = null
+async function googlePlayAccessToken(): Promise<string | null> {
+  const raw = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+  if (!raw) return null
+  if (playToken && playToken.exp > Date.now() + 60e3) return playToken.token
+  const sa = JSON.parse(raw) as { client_email: string; private_key: string; token_uri?: string }
+  const now = Math.floor(Date.now() / 1000)
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: sa.token_uri ?? 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  })}`
+  const signer = createSign('RSA-SHA256')
+  signer.update(unsigned)
+  const assertion = `${unsigned}.${signer.sign(sa.private_key).toString('base64url')}`
+  const res = await fetch(sa.token_uri ?? 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+  })
+  const json = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number } | null
+  if (!json?.access_token) return null
+  playToken = { token: json.access_token, exp: Date.now() + (json.expires_in ?? 3600) * 1000 }
+  return playToken.token
+}
+
+export type PlayVerifyResult =
+  | { ok: true; status: 'credited' | 'already'; credits: number; balance: number }
+  | { ok: false; status: 'pending' | 'invalid' | 'not-configured' | 'error'; error: string }
+
+/**
+ * Check a Play purchase with Google before adding credits: it must be purchased (not pending
+ * or refunded), for one of our products, and made by this user (obfuscated account id).
+ */
+export async function verifyPlayPurchase(userId: string, productId: string, purchaseToken: string): Promise<PlayVerifyResult> {
+  const packId = Object.keys(PLAY_PRODUCTS).find((k) => PLAY_PRODUCTS[k] === productId)
+  const pack = CREDIT_PACKS.find((p) => p.id === packId)
+  if (!pack) return { ok: false, status: 'invalid', error: 'Unknown product.' }
+  const token = await googlePlayAccessToken()
+  if (!token) return { ok: false, status: 'not-configured', error: 'Payments are not set up yet. Please try again later.' }
+
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+  if (res.status === 404 || res.status === 400) return { ok: false, status: 'invalid', error: 'This purchase could not be found.' }
+  if (!res.ok) return { ok: false, status: 'error', error: 'Could not reach Google Play. Your purchase is safe; we will retry.' }
+  const p = (await res.json()) as { purchaseState?: number; orderId?: string; obfuscatedExternalAccountId?: string; purchaseTimeMillis?: string; regionCode?: string }
+
+  if (p.purchaseState === 2) return { ok: false, status: 'pending', error: 'Your payment is still pending. Credits arrive when it completes.' }
+  if (p.purchaseState !== 0) return { ok: false, status: 'invalid', error: 'This purchase was cancelled or refunded.' }
+  if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== playAccountId(userId)) {
+    return { ok: false, status: 'invalid', error: 'This purchase belongs to another account.' }
+  }
+
+  const orderId = p.orderId ?? createHash('sha256').update(purchaseToken).digest('hex').slice(0, 40)
+  const reference = `play:${orderId}`
+  await ensureWallet(userId)
+  const existing = await prisma.payment.findUnique({ where: { reference }, select: { id: true } })
+  if (!existing) {
+    try {
+      await prisma.$transaction([
+        prisma.payment.create({
+          data: {
+            userId, provider: 'google_play', reference, packId: pack.id, credits: pack.credits,
+            amount: pack.priceNaira * 100, currency: 'NGN', status: 'SUCCESS', channel: 'google_play',
+            paidAt: p.purchaseTimeMillis ? new Date(Number(p.purchaseTimeMillis)) : new Date(),
+          },
+        }),
+        prisma.creditEntry.create({ data: { userId, delta: pack.credits, reason: 'PURCHASE', reference, note: `${pack.credits} credits (${pack.id}, Google Play)` } }),
+      ])
+      await logActivity({ userId, action: 'PURCHASE', resource: 'credits', resourceName: `${pack.name} (${pack.credits} credits)`, details: `Google Play order ${orderId}`, source: 'app' })
+      return { ok: true, status: 'credited', credits: pack.credits, balance: await getBalance(userId) }
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
+    }
+  }
+  return { ok: true, status: 'already', credits: pack.credits, balance: await getBalance(userId) }
+}

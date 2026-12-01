@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { CreditsSheet } from '@/components/credits-sheet'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
 import { useQueryClient } from '@tanstack/react-query'
@@ -37,6 +38,7 @@ export default function ToolScreen() {
   const [busy, setBusy] = useState<null | 'generate' | 'fix' | 'save'>(null)
   const [error, setError] = useState('')
   const [noCredits, setNoCredits] = useState(false)
+  const [sheet, setSheet] = useState(false)
   const [confirmRegenerate, setConfirmRegenerate] = useState(false)
   const [copied, setCopied] = useState(false)
   // Checks run when a draft is generated; a reopened draft has none to show
@@ -102,6 +104,7 @@ export default function ToolScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: f.name }} />
+      <CreditsSheet visible={sheet} onClose={() => setSheet(false)} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 4 }}>
           <Text variant="display" accessibilityRole="header">{f.name}</Text>
@@ -158,8 +161,9 @@ export default function ToolScreen() {
         {noCredits && (
           <Card style={{ backgroundColor: c.warnSoft, gap: space.sm }}>
             <Text variant="title" color={c.warn}>You need more credits</Text>
-            <Text variant="small">Invite a friend from your profile and you both get 50 credits. Editing and fixing issues stay free.</Text>
-            <Button label="Invite a friend" onPress={() => router.push('/me')} style={{ minHeight: 46 }} />
+            <Text variant="small">Buy a pack, watch a short ad for 10 credits, or invite a friend for 50. Editing and fixing issues stay free.</Text>
+            <Button label="Get credits" onPress={() => setSheet(true)} style={{ minHeight: 46 }} />
+            <Button label="Invite a friend" kind="secondary" onPress={() => router.push('/me')} style={{ minHeight: 46 }} />
           </Card>
         )}
 

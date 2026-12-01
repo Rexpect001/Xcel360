@@ -4,6 +4,8 @@ import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
+import { AdBanner } from '@/components/ad-banner'
+import { useAdConfig, withFeedAds } from '@/lib/ads'
 import { Button, Chip, Loading, Message, Text } from '@/components/ui'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
 import { useListings, useTopics, type ListingQuery } from '@/lib/queries'
@@ -22,6 +24,7 @@ const LEVELS = [
 
 export default function Explore() {
   const c = useColors()
+  const ads = useAdConfig()
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]['key']>('SCHOLARSHIP')
@@ -98,12 +101,12 @@ export default function Explore() {
   return (
     <TabScreen title="Explore" subtitle="Scholarships, internships and jobs, all open now.">
       <FlatList
-        data={items}
-        keyExtractor={(m) => m.id}
+        data={withFeedAds(items, ads.data)}
+        keyExtractor={(row) => row.key}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) => <ListingCard item={item} />}
+        renderItem={({ item: row }) => row.kind === 'ad' ? <AdBanner unitId={ads.data!.units.banner} /> : <ListingCard item={row.item} />}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage() }}

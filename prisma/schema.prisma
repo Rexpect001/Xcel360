@@ -605,7 +605,7 @@ model CreditEntry {
   id        String   @id @default(cuid())
   userId    String
   delta     Int
-  reason    String   // FREE_GRANT, PURCHASE, DRAFT, REFUND, ADMIN
+  reason    String   // FREE_GRANT, PURCHASE, DRAFT, REFUND, ADMIN, REFERRAL, AD_REWARD
   reference String   @unique
   note      String?
   createdAt DateTime @default(now())

@@ -6,5 +6,8 @@
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
   const isAuthReturn = /(^|\/)auth\/?(\?|$)/.test(path.replace(/^[\w+.-]+:\/\/(\/--\/)?/, '').replace(/^[^/?]*\/--\//, '')) && /[?&](code|error)=/.test(path)
   if (isAuthReturn) return initial ? '/' : (null as unknown as string)
+  // Paystack returns to xcel360://billing?status=...; the checkout sheet handles it
+  const isBillingReturn = /(^|\/)billing\/?(\?|$)/.test(path.replace(/^[\w+.-]+:\/\//, '')) && /[?&]status=/.test(path)
+  if (isBillingReturn) return initial ? '/' : (null as unknown as string)
   return path
 }
