@@ -20,7 +20,7 @@
         "backgroundColor": "#2266b1"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 5,
+      "versionCode": 6,
       "googleServicesFile": "./google-services.json"
     },
     "web": {
@@ -54,7 +54,15 @@
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager (pulled in by Google Mobile Ads) creates its Room database by reflection.\n# Without these, R8 strips WorkDatabase_Impl and the app crashes at launch.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-dontwarn androidx.work.**\n# Google Play Billing (expo-iap / openiap)\n-keep class com.android.billingclient.** { *; }\n-keep class dev.hyo.openiap.** { *; }\n# Google Mobile Ads\n-keep class com.google.android.gms.ads.** { *; }"
+          }
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "https://thexcel360.com",
