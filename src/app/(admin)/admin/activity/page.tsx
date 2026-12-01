@@ -110,6 +110,7 @@ export default async function ActivityLogPage({ searchParams }: { searchParams: 
       AND: [{
         OR: [
           { userEmail: { contains: q, mode: 'insensitive' } },
+          { resource: { contains: q, mode: 'insensitive' } },
           { resourceName: { contains: q, mode: 'insensitive' } },
           { details: { contains: q, mode: 'insensitive' } },
         ],

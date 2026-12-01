@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { CreditsSheet } from '@/components/credits-sheet'
 import * as Clipboard from 'expo-clipboard'
@@ -41,6 +41,18 @@ export default function ToolScreen() {
   const [sheet, setSheet] = useState(false)
   const [confirmRegenerate, setConfirmRegenerate] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Google Play AI-content policy: let students flag offensive or wrong AI output
+  const reportDraft = (id: string) => {
+    const send = (reason: string) => api(`/drafts/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) })
+      .then(() => Alert.alert('Thanks for telling us', 'Our team will review this draft. You can edit or regenerate it any time.'))
+      .catch((e) => Alert.alert('Could not send the report', e instanceof Error ? e.message : 'Please try again.'))
+    Alert.alert('Report this draft', 'What is wrong with the AI-written text?', [
+      { text: 'Offensive or harmful', onPress: () => void send('offensive') },
+      { text: 'Wrong or misleading', onPress: () => void send('misleading') },
+      { text: 'Other problem', onPress: () => void send('other') },
+      { text: 'Cancel', style: 'cancel' },
+    ])
+  }
   // Checks run when a draft is generated; a reopened draft has none to show
   const [checked, setChecked] = useState(false)
 
@@ -204,6 +216,7 @@ export default function ToolScreen() {
               {dirty && <Chip label={busy === 'save' ? 'Saving…' : 'Save edits'} icon="checkmark" active onPress={save} />}
               <Chip label={copied ? 'Copied' : 'Copy'} icon="copy-outline" onPress={copy} />
               <Chip label="Share" icon="share-outline" onPress={() => Share.share({ message: output }).catch(() => {})} />
+              {draftId ? <Chip label="Report" icon="flag-outline" onPress={() => reportDraft(draftId)} /> : null}
               {!showForm && <Chip label="Edit answers" icon="create-outline" onPress={() => setShowForm(true)} />}
             </View>
 
