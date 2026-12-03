@@ -6,6 +6,8 @@ import {
   Settings2, Mail, Save, Eye, BadgePercent,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import AdSettingsPanel from '@/components/admin/AdSettingsPanel'
+import AppHighlightsPanel from '@/components/admin/AppHighlightsPanel'
 
 export default function SiteSettingsPage() {
   const [loading, setLoading] = useState(true)
@@ -506,6 +508,10 @@ export default function SiteSettingsPage() {
             )}
           </button>
         </section>
+
+        <AppHighlightsPanel />
+
+        <AdSettingsPanel />
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
 import Constants from 'expo-constants'
@@ -36,7 +36,23 @@ function Row({ icon, label, onPress, last }: { icon: IconName; label: string; on
 }
 
 function HelpCard() {
-  const { status, signOut } = useAuth()
+  return (
+    <Card style={{ padding: 0, overflow: 'hidden' }}>
+      <Row icon="chatbubble-ellipses-outline" label="Contact us" onPress={() => router.push('/info/contact')} />
+      <Row icon="shield-checkmark-outline" label="Privacy" onPress={() => router.push('/info/privacy')} />
+      <Row icon="document-text-outline" label="Terms" onPress={() => router.push('/info/terms')} last />
+    </Card>
+  )
+}
+
+/**
+ * Account deletion, one step removed: a quiet "Manage account" link opens this,
+ * then two confirmations. (Google Play requires deletion inside the app.)
+ */
+function ManageAccount() {
+  const c = useColors()
+  const { signOut } = useAuth()
+  const [open, setOpen] = useState(false)
   // Google Play requires in-app account deletion. Two confirmations, then gone.
   const confirmDelete = () => {
     Alert.alert('Delete your account?', 'This permanently deletes your profile, saved scholarships, drafts, credits and notifications. It cannot be undone.', [
@@ -60,12 +76,21 @@ function HelpCard() {
       },
     ])
   }
+  if (!open) {
+    return (
+      <Text variant="small" muted onPress={() => setOpen(true)} accessibilityRole="button" style={{ textAlign: 'center', padding: space.sm }}>
+        Manage account
+      </Text>
+    )
+  }
   return (
-    <Card style={{ padding: 0, overflow: 'hidden' }}>
-      <Row icon="chatbubble-ellipses-outline" label="Contact us" onPress={() => router.push('/info/contact')} />
-      <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/info/privacy')} />
-      <Row icon="document-text-outline" label="Terms of service" onPress={() => router.push('/info/terms')} last={status !== 'authenticated'} />
-      {status === 'authenticated' ? <Row icon="trash-outline" label="Delete account" onPress={confirmDelete} last /> : null}
+    <Card style={{ gap: space.sm }}>
+      <Text variant="title">Delete account</Text>
+      <Text variant="small" muted>Removes your profile, saved scholarships, drafts and credits for good.</Text>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Button label="Cancel" kind="secondary" onPress={() => setOpen(false)} style={{ flex: 1 }} />
+        <Button label="Delete" kind="ghost" icon="trash-outline" onPress={confirmDelete} style={{ flex: 1, borderWidth: 1, borderColor: c.bad }} />
+      </View>
     </Card>
   )
 }
@@ -100,7 +125,6 @@ function AppearanceCard() {
           )
         })}
       </View>
-      <Text variant="caption" muted>Automatic matches your phone's light or dark setting.</Text>
     </Card>
   )
 }
@@ -115,8 +139,8 @@ function WhatsAppCard() {
         <Ionicons name="logo-whatsapp" size={26} color="#ffffff" />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="title" color={c.onHero}>Join our WhatsApp channel</Text>
-        <Text variant="small" color={c.onHeroMuted}>New scholarships and tips, the day we post them.</Text>
+        <Text variant="title" color={c.onHero}>WhatsApp channel</Text>
+        <Text variant="small" color={c.onHeroMuted}>New scholarships, the day we post them.</Text>
       </View>
       <Ionicons name="open-outline" size={18} color={c.onHeroMuted} />
     </Card>
@@ -283,7 +307,7 @@ export default function Me() {
               </ProgressRing>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text variant="title" color={c.onHero}>{m.profileCompleteness >= 80 ? 'Profile looks great' : 'Complete your profile'}</Text>
-                <Text variant="small" color={c.onHeroMuted} numberOfLines={2}>{summary || 'Add your level, field and target countries for better matches.'}</Text>
+                <Text variant="small" color={c.onHeroMuted} numberOfLines={2}>{summary || 'Add your level, field and countries.'}</Text>
               </View>
             </View>
             {!editing && <Button label="Edit profile" kind="light" icon="create-outline" onPress={() => setEditing(true)} style={{ minHeight: 48 }} />}
@@ -296,13 +320,14 @@ export default function Me() {
         <WhatsAppCard />
 
         <View style={{ gap: space.md }}>
-          <SectionHeader title="Help" />
+          <SectionHeader title="Settings" />
           <AppearanceCard />
           <HelpCard />
         </View>
 
         <Button label="Sign out" kind="secondary" icon="log-out-outline" loading={leaving}
           onPress={async () => { setLeaving(true); try { await signOut() } finally { setLeaving(false); router.replace('/welcome') } }} />
+        <ManageAccount />
         <Text variant="caption" muted style={{ textAlign: 'center' }}>Xcel360 {version}</Text>
       </ScrollView>
     </TabScreen>

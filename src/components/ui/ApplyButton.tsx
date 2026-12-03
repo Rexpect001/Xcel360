@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { ExternalLink, X, LogIn, UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import { trackNow } from '@/lib/track'
 
 function sanitizeUrl(href: string | null): string | null {
   if (!href) return null
@@ -16,7 +17,7 @@ function sanitizeUrl(href: string | null): string | null {
   return `https://${url}`
 }
 
-export default function ApplyButton({ href, title }: { href: string | null; title: string }) {
+export default function ApplyButton({ href, title, opportunityId }: { href: string | null; title: string; opportunityId?: string }) {
   const { data: session } = useSession()
   const [showModal, setShowModal] = useState(false)
 
@@ -28,7 +29,10 @@ export default function ApplyButton({ href, title }: { href: string | null; titl
     if (!session) {
       e.preventDefault()
       setShowModal(true)
+      return
     }
+    // The strongest sign of interest: teaches the recommender what this student wants
+    if (opportunityId) trackNow({ type: 'APPLY_CLICK', opportunityId })
     // For signed-in users: let the browser open the link normally in a new tab
   }
 

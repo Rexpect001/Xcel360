@@ -11,7 +11,8 @@ import { logActivity } from '@/lib/activity-logger'
  *
  * ADS
  *  - Never on sign-in/up, Notifications, while a draft is generating, or in a student's first 2 days.
- *  - In-feed banners: after card 4, then every 8 cards; none in lists shorter than 6.
+ *  - In-feed banners (Home matches, Explore, topic lists): after card 4, then every 8 cards; none in lists shorter than 6.
+ *  - One banner on a scholarship page, below the details (never above them).
  *  - Full-screen ads only at a natural break (leaving a scholarship page):
  *      cooldown = base x (1 + adsSeenToday x growth), max per day, only after N views this session.
  *  - Credit buyers see no banners or full-screen ads for 7 days after a purchase.
@@ -48,6 +49,8 @@ export interface AdSettings {
   feed: { first: number; every: number; minList: number }
   interstitial: { enabled: boolean; baseCooldownSec: number; growth: number; maxPerDay: number; minViews: number }
   graceDays: number
+  /** Banner spots in the app, each switchable from Admin > Site Settings. */
+  placements: { homeFeed: boolean; exploreFeed: boolean; detailBanner: boolean }
 }
 
 export const DEFAULT_AD_SETTINGS: AdSettings = {
@@ -55,6 +58,7 @@ export const DEFAULT_AD_SETTINGS: AdSettings = {
   feed: { first: 4, every: 8, minList: 6 },
   interstitial: { enabled: true, baseCooldownSec: 180, growth: 0.5, maxPerDay: 4, minViews: 3 },
   graceDays: 2,
+  placements: { homeFeed: true, exploreFeed: true, detailBanner: true },
 }
 
 export async function loadAdSettings(): Promise<AdSettings> {
@@ -67,6 +71,7 @@ export async function loadAdSettings(): Promise<AdSettings> {
       ...o,
       feed: { ...DEFAULT_AD_SETTINGS.feed, ...o.feed },
       interstitial: { ...DEFAULT_AD_SETTINGS.interstitial, ...o.interstitial },
+      placements: { ...DEFAULT_AD_SETTINGS.placements, ...o.placements },
     }
   } catch {
     return DEFAULT_AD_SETTINGS
@@ -130,6 +135,7 @@ export async function adConfigFor(user: { id: string; createdAt: Date } | null, 
     reason: freeUntil ? 'purchase' : inGrace ? 'new-user' : null,
     feed: settings.feed,
     interstitial: settings.interstitial,
+    placements: settings.placements,
     rewarded: {
       enabled: settings.enabled && !!user,
       credits: AD_REWARD_CREDITS,

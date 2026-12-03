@@ -20,6 +20,7 @@ import ShareButtons from '@/components/ui/ShareButtons'
 import { Calendar, MapPin, BookOpen, FileText, CheckCircle, Briefcase, DollarSign, Wifi, Star } from 'lucide-react'
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
+import TrackView from '@/components/opportunities/TrackView'
 import TailorApplication from '@/components/opportunities/TailorApplication'
 import SaveButton from '@/components/ui/SaveButton'
 import GuestPrompt from '@/components/opportunities/GuestPrompt'
@@ -100,7 +101,8 @@ export default async function InternshipDetailPage({ params }: { params: { id: s
           </div>
 
           <div className="flex flex-wrap gap-3 items-center">
-            <ApplyButton href={job.applicationLink} title={job.title} />
+            <TrackView opportunityId={job.id} />
+            <ApplyButton href={job.applicationLink} title={job.title} opportunityId={job.id} />
             <SaveButton opportunityId={job.id} />
           </div>
 

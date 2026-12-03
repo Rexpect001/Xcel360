@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { AuthLayout } from '@/components/auth-layout'
 import { Button, Card, Field, Text } from '@/components/ui'

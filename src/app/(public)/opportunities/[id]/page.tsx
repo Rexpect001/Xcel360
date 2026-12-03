@@ -70,6 +70,7 @@ import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { shortenCacheAfterDbFailure } from '@/lib/isr'
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
+import TrackView from '@/components/opportunities/TrackView'
 import SaveButton from '@/components/ui/SaveButton'
 import OpportunityMatch from '@/components/opportunities/OpportunityMatch'
 import GuestPrompt from '@/components/opportunities/GuestPrompt'
@@ -294,7 +295,8 @@ export default async function OpportunityDetailPage({ params }: { params: { id: 
                   <span className={`text-xs font-bold px-2 py-1 rounded ${tone.chip}`}>{isClosed ? 'Closed' : tone.label}</span>
                 </div>
                 <div className="grid gap-2.5 [&>*]:w-full [&>*]:justify-center">
-                  <ApplyButton href={opp.applicationLink} title={opp.title} />
+                  <TrackView opportunityId={opp.id} />
+                  <ApplyButton href={opp.applicationLink} title={opp.title} opportunityId={opp.id} />
                   <SaveButton opportunityId={opp.id} />
                   {opp.pdfUrl && (
                     <a

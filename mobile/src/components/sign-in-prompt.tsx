@@ -1,4 +1,4 @@
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Button, Message } from '@/components/ui'
 import { View } from 'react-native'
 import { space } from '@/constants/theme'

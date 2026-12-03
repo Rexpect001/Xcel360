@@ -10,6 +10,9 @@ export const OPTIONS = preflight
 const select = {
   level: true, targetCountries: true, targetFields: true, courseOfStudy: true, degree: true, school: true,
   department: true, graduationYear: true, notifyEmail: true, notifyInApp: true,
+  nationality: true, residenceCountry: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true,
+  englishProof: true, englishScore: true, workYears: true, startYear: true, fundingNeed: true, gender: true,
+  researchInterests: true, skippedQuestions: true,
 } as const
 
 /** GET the matching profile; PATCH updates it with the website's validation rules. */

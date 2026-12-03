@@ -1,8 +1,14 @@
+import { useState } from 'react'
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
+import { QuickQuestion } from '@/components/quick-question'
+import { Highlights } from '@/components/highlights'
+import { AdBanner } from '@/components/ad-banner'
+import { useAdConfig, withFeedAds } from '@/lib/ads'
+import { track } from '@/lib/track'
 import { Button, Card, Chip, IconButton, Loading, Message, ProgressRing, SectionHeader, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { deadlineInfo, urgencyColors } from '@/lib/format'
@@ -33,27 +39,37 @@ function TopicRow({ topics }: { topics: { slug: string; label: string; count: nu
 function SignedInHome() {
   const c = useColors()
   const home = useHome()
+  const ads = useAdConfig()
   const d = home.data
+  // "Not for me": hide now; the server stops suggesting it and ranks similar ones lower
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const matches = (d?.matches ?? []).filter((m) => !hidden.has(m.id))
+  const dismiss = (id: string, position: number) => {
+    setHidden((h) => new Set(h).add(id))
+    track({ type: 'DISMISS', opportunityId: id, surface: 'home', position })
+  }
 
   const header = d ? (
     <View style={{ gap: space.xl, paddingBottom: space.md }}>
-      {/* Matches + profile progress */}
-      <Pressable accessibilityRole="button" onPress={() => router.push('/me')} style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-        <ProgressRing value={d.profileCompleteness} size={78} stroke={8} color="#ffffff" track="rgba(255,255,255,0.22)">
-          <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 18 }} color="#ffffff">{d.profileCompleteness}%</Text>
-        </ProgressRing>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="heading" color={c.onHero} style={{ fontSize: 18 }}>
-            {d.matchCount > 0 ? `${d.matchCount} scholarship${d.matchCount === 1 ? '' : 's'} match you` : 'Get matched to scholarships'}
-          </Text>
-          <Text variant="small" color={c.onHeroMuted}>
-            {d.profileCompleteness < 100 ? 'Complete your profile for sharper matches.' : 'Your profile is complete.'}
-          </Text>
-          {d.profileCompleteness < 100 && <Text style={{ fontFamily: fonts.display, fontSize: 13.5, marginTop: 2 }} color="#ffffff">Finish profile →</Text>}
-        </View>
-      </Pressable>
+      {/* Swipeable highlights: new matches this week, deadlines, notices, promos */}
+      {d.highlights?.length ? <Highlights items={d.highlights} /> : null}
 
-      {d.latestNotice && (
+      {/* Profile card only until the profile is complete */}
+      {d.profileCompleteness < 100 && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/me')} style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: radius.xl, padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+          <ProgressRing value={d.profileCompleteness} size={64} stroke={7}>
+            <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 15 }}>{d.profileCompleteness}%</Text>
+          </ProgressRing>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="title">Finish your profile</Text>
+            <Text variant="small" muted>Sharper matches, fewer you can't apply for.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </Pressable>
+      )}
+
+      {/* Older servers: no highlights, so keep the notice card */}
+      {!d.highlights && d.latestNotice && (
         <Card onPress={() => router.push('/notifications')} accessibilityLabel={`New notice: ${d.latestNotice.title}`} style={{ backgroundColor: c.tint, gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
             <Ionicons name="notifications" size={16} color={c.onTint} />
@@ -87,6 +103,8 @@ function SignedInHome() {
         </View>
       )}
 
+      {d.question ? <QuickQuestion key={d.question.key} question={d.question} /> : null}
+
       <TopicRow topics={d.topics} />
       <SectionHeader title="Best matches for you" action="Explore" onAction={() => router.push('/explore')} />
     </View>
@@ -98,10 +116,17 @@ function SignedInHome() {
         <Message icon="cloud-offline-outline" title="Couldn't load your home" text={home.error.message} action={<Button label="Try again" onPress={() => { void home.refetch() }} />} />
       ) : (
         <FlatList
-          data={d?.matches ?? []}
-          keyExtractor={(m) => m.id}
+          data={withFeedAds(matches, ads.data, 'homeFeed')}
+          keyExtractor={(row) => row.key}
           ListHeaderComponent={header}
-          renderItem={({ item }) => <ListingCard item={item} reason={item.score >= 50 ? `${item.score}% match · ${item.reasons.join(', ')}` : undefined} />}
+          renderItem={({ item: row, index }) => row.kind === 'ad' ? <AdBanner unitId={ads.data!.units.banner} /> : (
+            <ListingCard
+              item={row.item}
+              from="home"
+              onDismiss={() => dismiss(row.item.id, index)}
+              reason={row.item.score >= 50 ? `${row.item.score}% match · ${row.item.reasons.join(', ')}` : undefined}
+            />
+          )}
           ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
           refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => { void home.refetch() }} tintColor={c.brand} />}

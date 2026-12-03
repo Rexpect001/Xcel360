@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { Card, Monogram, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
@@ -17,7 +17,15 @@ function Fact({ label, value, color }: { label: string; value: string; color?: s
 }
 
 /** The web's "scholarship snapshot": the same four facts in the same order. */
-export function ListingCard({ item, saved, reason }: { item: Listing; saved?: boolean; reason?: string }) {
+export function ListingCard({ item, saved, reason, from, onDismiss }: {
+  item: Listing
+  saved?: boolean
+  reason?: string
+  /** Where the card is shown (home, explore...): tells the recommender which list worked. */
+  from?: string
+  /** Shows a "Not for me" button (Home matches). */
+  onDismiss?: () => void
+}) {
   const c = useColors()
   const dl = deadlineInfo(item.deadline)
   const tone = urgencyColors(dl.urgency, c)
@@ -27,7 +35,7 @@ export function ListingCard({ item, saved, reason }: { item: Listing; saved?: bo
   // a button inside a button breaks screen readers (and is invalid on web).
   return (
     <View>
-    <Card onPress={() => router.push(`/opportunity/${item.id}`)} accessibilityLabel={`${item.title}, ${item.org}, ${dl.label}`} style={{ gap: space.sm }}>
+    <Card onPress={() => router.push(from ? `/opportunity/${item.id}?from=${from}` : `/opportunity/${item.id}`)} accessibilityLabel={`${item.title}, ${item.org}, ${dl.label}`} style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Monogram text={item.monogram} size={30} />
         <Text variant="caption" muted numberOfLines={1} style={{ flex: 1 }}>{item.org}</Text>
@@ -47,6 +55,17 @@ export function ListingCard({ item, saved, reason }: { item: Listing; saved?: bo
         </View>
       </View>
     </Card>
+    {onDismiss && (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Not for me: hide ${item.title}`}
+        onPress={onDismiss}
+        hitSlop={10}
+        style={{ position: 'absolute', right: space.md + 48, bottom: space.md, width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}
+      >
+        <Ionicons name="thumbs-down-outline" size={18} color={c.muted} />
+      </Pressable>
+    )}
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={isSaved ? `Remove ${item.title} from saved` : `Save ${item.title}`}

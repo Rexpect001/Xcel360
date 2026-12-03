@@ -6,9 +6,22 @@ import toast from 'react-hot-toast'
 import Link from 'next/link'
 import {
   User, Globe, BookOpen, Bell, Save, Check, Phone, GraduationCap, Building2, CalendarRange, Award,
-  PenLine, X, Mail, Sparkles, ArrowRight,
+  PenLine, X, Mail, Sparkles, ArrowRight, ShieldCheck,
 } from 'lucide-react'
 import { profileCompleteness } from '@/lib/matching'
+import { PICKER_COUNTRIES } from '@/lib/recommender/countries'
+
+const DEGREE_CLASSES = [
+  ['FIRST', 'First Class'], ['SECOND_UPPER', 'Second Class Upper (2:1)'], ['SECOND_LOWER', 'Second Class Lower (2:2)'],
+  ['THIRD', 'Third Class'], ['PASS', 'Pass'],
+] as const
+const ENGLISH = [
+  ['ENGLISH_MEDIUM', 'My degree was taught in English'], ['IELTS', 'IELTS'], ['TOEFL', 'TOEFL'], ['DUOLINGO', 'Duolingo'], ['PTE', 'PTE'], ['NONE', 'Not yet'],
+] as const
+const FUNDING_NEED = [['FULL', 'Fully funded only'], ['PARTIAL_OK', 'Partial funding is fine']] as const
+const GENDERS = [['FEMALE', 'Woman'], ['MALE', 'Man'], ['OTHER', 'Other'], ['PREFER_NOT', 'Prefer not to say']] as const
+const BIRTH_YEARS = Array.from({ length: 55 }, (_, i) => new Date().getFullYear() - 15 - i)
+const labelOf = (list: readonly (readonly [string, string])[], v: string | null) => list.find(([k]) => k === v)?.[1] ?? null
 
 const PROGRAM_LEVELS = ['Undergrad', 'Masters', 'PhD', 'Postdoc']
 
@@ -47,6 +60,16 @@ interface ProfileData {
   department: string | null
   notifyEmail: boolean
   notifyInApp: boolean
+  nationality: string | null
+  residenceCountry: string | null
+  birthYear: number | null
+  degreeClass: string | null
+  cgpa: number | null
+  cgpaScale: number | null
+  englishProof: string | null
+  workYears: number | null
+  fundingNeed: string | null
+  gender: string | null
 }
 
 const EMPTY: ProfileData = {
@@ -62,6 +85,16 @@ const EMPTY: ProfileData = {
   department: null,
   notifyEmail: true,
   notifyInApp: true,
+  nationality: null,
+  residenceCountry: null,
+  birthYear: null,
+  degreeClass: null,
+  cgpa: null,
+  cgpaScale: null,
+  englishProof: null,
+  workYears: null,
+  fundingNeed: null,
+  gender: null,
 }
 
 const inputCls =
@@ -162,6 +195,16 @@ export default function ProfilePage() {
             department: data.department ?? null,
             notifyEmail: data.notifyEmail ?? true,
             notifyInApp: data.notifyInApp ?? true,
+            nationality: data.nationality ?? null,
+            residenceCountry: data.residenceCountry ?? null,
+            birthYear: data.birthYear ?? null,
+            degreeClass: data.degreeClass ?? null,
+            cgpa: data.cgpa ?? null,
+            cgpaScale: data.cgpaScale ?? null,
+            englishProof: data.englishProof ?? null,
+            workYears: data.workYears ?? null,
+            fundingNeed: data.fundingNeed ?? null,
+            gender: data.gender ?? null,
           }
           setForm(loaded)
           setSaved(loaded)
@@ -182,7 +225,8 @@ export default function ProfilePage() {
       const res = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        // A CGPA means nothing without its scale
+        body: JSON.stringify(form.cgpa != null && !form.cgpaScale ? { ...form, cgpa: null } : form),
       })
       if (!res.ok) throw new Error('Failed to save')
       toast.success('Profile saved. Your matches are updated.')
@@ -372,6 +416,37 @@ export default function ProfilePage() {
               </div>
             </Card>
 
+            <Card icon={ShieldCheck} title="Eligibility details" hint="Used only to hide scholarships you can't apply for. All optional." wide>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <SelectField id="nationality" label="Citizenship" value={form.nationality ?? ''} onChange={(v) => set('nationality', v || null)}
+                  options={PICKER_COUNTRIES.map((c) => [c, c] as const)} />
+                <SelectField id="residence" label="Country you live in" value={form.residenceCountry ?? ''} onChange={(v) => set('residenceCountry', v || null)}
+                  options={PICKER_COUNTRIES.map((c) => [c, c] as const)} />
+                <SelectField id="birthyear" label="Year of birth" value={form.birthYear?.toString() ?? ''} onChange={(v) => set('birthYear', v ? parseInt(v, 10) : null)}
+                  options={BIRTH_YEARS.map((y) => [String(y), String(y)] as const)} />
+                <SelectField id="degreeclass" label="Degree class (or expected)" value={form.degreeClass ?? ''} onChange={(v) => set('degreeClass', v || null)} options={DEGREE_CLASSES} />
+                <div>
+                  <label htmlFor="cgpa" className="block text-sm font-medium text-ink-800 mb-1.5">CGPA <Optional /></label>
+                  <div className="flex gap-2">
+                    <input id="cgpa" type="number" inputMode="decimal" step="0.01" min={0} max={100} placeholder="e.g. 4.21"
+                      value={form.cgpa ?? ''} onChange={(e) => set('cgpa', e.target.value ? parseFloat(e.target.value) : null)}
+                      className="w-full text-sm text-ink-900 border border-surface-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white" />
+                    <label htmlFor="cgpascale" className="sr-only">Grading scale</label>
+                    <select id="cgpascale" value={form.cgpaScale ?? ''} onChange={(e) => set('cgpaScale', e.target.value ? parseFloat(e.target.value) : null)}
+                      className="text-sm text-ink-900 border border-surface-200 rounded-xl px-2 py-2.5 bg-white">
+                      <option value="">out of…</option>
+                      {[5, 4, 7, 10, 100].map((n) => <option key={n} value={n}>/ {n}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <SelectField id="english" label="Proof of English" value={form.englishProof ?? ''} onChange={(v) => set('englishProof', v || null)} options={ENGLISH} />
+                <SelectField id="workyears" label="Years of work experience" value={form.workYears?.toString() ?? ''} onChange={(v) => set('workYears', v ? parseInt(v, 10) : null)}
+                  options={[0, 1, 2, 3, 4, 5, 6, 8, 10, 15].map((n) => [String(n), n === 0 ? 'None yet' : `${n}${n >= 10 ? '+' : ''}`] as const)} />
+                <SelectField id="fundingneed" label="Funding you need" value={form.fundingNeed ?? ''} onChange={(v) => set('fundingNeed', v || null)} options={FUNDING_NEED} />
+                <SelectField id="gender" label="Gender (for women-only awards)" value={form.gender ?? ''} onChange={(v) => set('gender', v || null)} options={GENDERS} />
+              </div>
+            </Card>
+
             <Card icon={Bell} title="Notification preferences" wide>
               <div className="grid sm:grid-cols-2 gap-3">
                 {([
@@ -452,6 +527,18 @@ function ProfileView({ data, onEdit }: { data: ProfileData; onEdit: () => void }
       ],
     },
     {
+      title: 'Eligibility', icon: ShieldCheck,
+      rows: [
+        { label: 'Citizenship', value: data.nationality ?? missing },
+        { label: 'Lives in', value: data.residenceCountry ?? missing },
+        { label: 'Year of birth', value: data.birthYear ?? missing },
+        { label: 'Degree class', value: labelOf(DEGREE_CLASSES, data.degreeClass) ?? (data.cgpa != null ? `CGPA ${data.cgpa}${data.cgpaScale ? ` / ${data.cgpaScale}` : ''}` : missing) },
+        { label: 'English', value: labelOf(ENGLISH, data.englishProof) ?? missing },
+        { label: 'Work experience', value: data.workYears != null ? (data.workYears === 0 ? 'None yet' : `${data.workYears} years`) : missing },
+        { label: 'Funding', value: labelOf(FUNDING_NEED, data.fundingNeed) ?? missing },
+      ],
+    },
+    {
       title: 'Contact', icon: Phone,
       rows: [{ label: 'WhatsApp', value: data.whatsappNumber ?? missing }],
     },
@@ -500,6 +587,25 @@ function ProfileView({ data, onEdit }: { data: ProfileData; onEdit: () => void }
           See your matched scholarships <ArrowRight className="h-4 w-4" />
         </Link>
       </section>
+    </div>
+  )
+}
+
+function SelectField({ id, label, value, onChange, options }: {
+  id: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: readonly (readonly [string, string])[]
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-ink-800 mb-1.5">{label} <Optional /></label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
+        className="w-full text-sm text-ink-900 border border-surface-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white">
+        <option value="">Choose…</option>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
     </div>
   )
 }

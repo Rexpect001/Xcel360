@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BrandBackdrop } from '@/components/brand-backdrop'
 import { IconButton, Text } from '@/components/ui'

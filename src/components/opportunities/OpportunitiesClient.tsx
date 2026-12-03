@@ -8,6 +8,7 @@ import GoogleAd from '@/components/ads/GoogleAd'
 import { daysUntilDeadline, cn } from '@/lib/utils'
 import { matchesLevel } from '@/lib/opportunity-display'
 import { tokenizeQuery, searchScore } from '@/lib/opportunitySearch'
+import { track } from '@/lib/track'
 import { PROGRAM_LEVELS, FIELDS, FUNDING_TYPES, COUNTRIES } from '@/types'
 import type { OpportunityListItem } from '@/types/opportunity-list'
 
@@ -103,6 +104,20 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
   useEffect(() => {
     setPage(1)
   }, [search, filters, category, soonDays])
+
+  // What students search for teaches the recommender their interests (sent after they stop typing)
+  const resultCount = filtered.length
+  useEffect(() => {
+    const q = search.trim()
+    const f = {
+      level: filters.programLevel || null, field: filters.field || null, country: filters.country || null,
+      funding: filters.fundingType || null, category: category === 'ALL' ? null : category,
+    }
+    const active = Object.fromEntries(Object.entries(f).filter(([, v]) => v))
+    if (!q && !Object.keys(active).length) return
+    const t = window.setTimeout(() => track({ type: 'SEARCH', surface: 'listing', query: q || undefined, filters: { ...active, results: resultCount } }), 1500)
+    return () => window.clearTimeout(t)
+  }, [search, filters.programLevel, filters.field, filters.country, filters.fundingType, category, resultCount])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const paginated = useMemo(

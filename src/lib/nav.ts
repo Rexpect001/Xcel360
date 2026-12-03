@@ -81,6 +81,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin/certificates',  section: '/certificates',  group: 'Community', label: 'Certificates',       icon: 'badgeCheck' },
   { href: '/admin/users',         section: '/users',         group: 'Insights',  label: 'Users',              icon: 'users' },
   { href: '/admin/analytics',     section: '/analytics',     group: 'Insights',  label: 'Analytics',          icon: 'barChart' },
+  { href: '/admin/recommender',   section: '/recommender',   group: 'Insights',  label: 'Recommender',        icon: 'sparkles' },
   { href: '/admin/activity',      section: '/activity',      group: 'Insights',  label: 'Activity Log',       icon: 'activity' },
   { href: '/admin/contacts',      section: '/contacts',      group: 'System',    label: 'Contacts',           icon: 'contacts' },
   { href: '/admin/notifications', section: '/notifications', group: 'System',    label: 'Notifications',      icon: 'bell' },

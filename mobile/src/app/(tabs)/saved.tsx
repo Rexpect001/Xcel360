@@ -1,5 +1,5 @@
 import { FlatList, RefreshControl, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
 import { SignInPrompt } from '@/components/sign-in-prompt'

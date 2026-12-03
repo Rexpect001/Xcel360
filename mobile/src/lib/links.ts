@@ -1,5 +1,5 @@
 import { Linking } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import * as WebBrowser from 'expo-web-browser'
 import { API_URL } from '@/lib/api'
 

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
 import { AdBanner } from '@/components/ad-banner'
 import { useAdConfig, withFeedAds } from '@/lib/ads'
+import { track } from '@/lib/track'
 import { Button, Chip, Loading, Message, Text } from '@/components/ui'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
 import { useListings, useTopics, type ListingQuery } from '@/lib/queries'
@@ -37,6 +38,16 @@ export default function Explore() {
     const t = setTimeout(() => setQ(text), 350)
     return () => clearTimeout(t)
   }, [text])
+
+  // Searches teach the recommender what the student is looking for (sent once they stop typing)
+  useEffect(() => {
+    const words = q.trim()
+    const active = { level: level ?? null, funded: funded || null, soon: soon || null, category: category === 'SCHOLARSHIP' ? null : category }
+    const set = Object.fromEntries(Object.entries(active).filter(([, v]) => v))
+    if (!words && !Object.keys(set).length) return
+    const t = setTimeout(() => track({ type: 'SEARCH', surface: 'explore', query: words || undefined, filters: set }), 1500)
+    return () => clearTimeout(t)
+  }, [q, level, funded, soon, category])
 
   const filters: ListingQuery = useMemo(() => ({
     q, category, level: category === 'SCHOLARSHIP' ? level : undefined, funded: category === 'SCHOLARSHIP' && funded, soon: soon ? 30 : undefined,
@@ -106,7 +117,7 @@ export default function Explore() {
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item: row }) => row.kind === 'ad' ? <AdBanner unitId={ads.data!.units.banner} /> : <ListingCard item={row.item} />}
+        renderItem={({ item: row }) => row.kind === 'ad' ? <AdBanner unitId={ads.data!.units.banner} /> : <ListingCard item={row.item} from="explore" />}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage() }}

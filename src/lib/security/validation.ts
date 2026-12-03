@@ -45,6 +45,22 @@ export const profileUpdateSchema = z.object({
   notifyEmail: z.boolean().optional(),
   notifyInApp: z.boolean().optional(),
   reminderDays: z.array(z.number().min(1).max(365)).max(10).optional(),
+  // Eligibility facts for the recommender (all optional)
+  nationality: z.string().min(2).max(80).nullable().optional(),
+  residenceCountry: z.string().min(2).max(80).nullable().optional(),
+  birthYear: z.number().int().min(1940).max(new Date().getFullYear() - 12).nullable().optional(),
+  degreeClass: z.enum(['FIRST', 'SECOND_UPPER', 'SECOND_LOWER', 'THIRD', 'PASS']).nullable().optional(),
+  cgpa: z.number().min(0).max(100).nullable().optional(),
+  cgpaScale: z.number().refine((v) => [4, 5, 7, 10, 20, 100].includes(v), 'Unknown grading scale').nullable().optional(),
+  englishProof: z.enum(['IELTS', 'TOEFL', 'DUOLINGO', 'PTE', 'ENGLISH_MEDIUM', 'NONE']).nullable().optional(),
+  englishScore: z.number().min(0).max(200).nullable().optional(),
+  workYears: z.number().int().min(0).max(60).nullable().optional(),
+  startYear: z.number().int().min(new Date().getFullYear() - 1).max(new Date().getFullYear() + 8).nullable().optional(),
+  fundingNeed: z.enum(['FULL', 'PARTIAL_OK']).nullable().optional(),
+  gender: z.enum(['FEMALE', 'MALE', 'OTHER', 'PREFER_NOT']).nullable().optional(),
+  circumstances: z.array(z.enum(['REFUGEE', 'DISABILITY', 'FIRST_GEN', 'LOW_INCOME'])).max(4).optional(),
+  researchInterests: z.array(z.string().min(2).max(80)).max(10).optional(),
+  skippedQuestions: z.array(z.string().max(30)).max(20).optional(),
 })
 
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>

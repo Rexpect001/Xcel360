@@ -81,58 +81,84 @@ model User {
 }
 
 model Profile {
-  id              String   @id @default(cuid())
-  userId          String   @unique
-  level           String?
-  targetCountries String[]
-  targetFields    String[]
-  courseOfStudy   String?  // e.g. "Mechanical Engineering" - what they study/studied
-  degree          String?  // what they graduated with - e.g. "B.Sc", "B.Eng", "M.Sc", "HND"
-  graduationYear  Int?     // year of (expected) graduation - used for recency-based eligibility
-  bio             String?
-  whatsappNumber  String?
-  school          String?
-  department      String?
-  notifyEmail     Boolean  @default(true)
-  notifyInApp     Boolean  @default(true)
-  reminderDays    Int[]    @default([30, 14, 7, 2])
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  level             String?
+  targetCountries   String[]
+  targetFields      String[]
+  courseOfStudy     String? // e.g. "Mechanical Engineering" - what they study/studied
+  degree            String? // what they graduated with - e.g. "B.Sc", "B.Eng", "M.Sc", "HND"
+  graduationYear    Int? // year of (expected) graduation - used for recency-based eligibility
+  bio               String?
+  whatsappNumber    String?
+  school            String?
+  department        String?
+  notifyEmail       Boolean  @default(true)
+  notifyInApp       Boolean  @default(true)
+  reminderDays      Int[]    @default([30, 14, 7, 2])
+  // ── Eligibility facts (recommender phase 2). All optional; asked one at a time. ──
+  nationality       String? // citizenship, e.g. "Nigeria" - most scholarships restrict on this
+  residenceCountry  String? // where they live now
+  birthYear         Int? // for age limits (year only, not full date of birth)
+  degreeClass       String? // FIRST | SECOND_UPPER | SECOND_LOWER | THIRD | PASS
+  cgpa              Float?
+  cgpaScale         Float? // 5, 4, 7, 10 or 100
+  englishProof      String? // IELTS | TOEFL | DUOLINGO | PTE | ENGLISH_MEDIUM | NONE
+  englishScore      Float?
+  workYears         Int?
+  startYear         Int? // when they want to start
+  fundingNeed       String? // FULL | PARTIAL_OK
+  gender            String? // FEMALE | MALE | OTHER | PREFER_NOT
+  circumstances     String[] // REFUGEE | DISABILITY | FIRST_GEN | LOW_INCOME (optional, self-declared)
+  researchInterests String[]
+  skippedQuestions  String[] // quick questions the student chose to skip
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Opportunity {
-  id              String               @id @default(cuid())
-  title           String
-  category        OpportunityCategory  @default(SCHOLARSHIP)
-  programLevel    String[]
-  field           String
-  fieldTags       String[]
-  country         String
-  region          String?
-  hostOrg         String
-  fundingType     String
-  deadline        DateTime?
-  eligibility     String               @db.Text
-  requiredDocs    String[]
-  applicationLink String
-  status          OpportunityStatus    @default(OPEN)
-  featured        Boolean              @default(false)
-  description     String?              @db.Text
-  imageUrl        String?
-  pdfUrl          String?
-  views           Int                  @default(0)
-  postedBy        String?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  id                      String              @id @default(cuid())
+  title                   String
+  category                OpportunityCategory @default(SCHOLARSHIP)
+  programLevel            String[]
+  field                   String
+  fieldTags               String[]
+  country                 String
+  region                  String?
+  hostOrg                 String
+  fundingType             String
+  deadline                DateTime?
+  eligibility             String              @db.Text
+  requiredDocs            String[]
+  applicationLink         String
+  status                  OpportunityStatus   @default(OPEN)
+  featured                Boolean             @default(false)
+  description             String?             @db.Text
+  imageUrl                String?
+  pdfUrl                  String?
+  views                   Int                 @default(0)
+  postedBy                String?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
   // Job/Internship-specific fields
-  jobType         String?
-  salary          String?
-  company         String?
-  remote          Boolean              @default(false)
-  experienceLevel String?
-  skills          String[]
+  jobType                 String?
+  salary                  String?
+  company                 String?
+  remote                  Boolean             @default(false)
+  experienceLevel         String?
+  skills                  String[]
+  // ── Structured eligibility, read from the eligibility text by AI (recommender phase 2) ──
+  eligibleNationalities   String[] // country names or region tokens (AFRICA, COMMONWEALTH...); empty = open or not stated
+  minAge                  Int?
+  maxAge                  Int?
+  minDegreeClass          String? // FIRST | SECOND_UPPER | SECOND_LOWER | THIRD
+  minWorkYears            Int?
+  maxYearsSinceGraduation Int?
+  englishTestRequired     Boolean?
+  genderOnly              String? // FEMALE when women-only
+  eligibilityParsedAt     DateTime?
 
   savedBy      SavedOpportunity[]
   applications Application[]
@@ -148,10 +174,10 @@ model ToolPostActivity {
 }
 
 model SavedOpportunity {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   userId        String
   opportunityId String
-  savedAt       DateTime    @default(now())
+  savedAt       DateTime @default(now())
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
@@ -168,19 +194,19 @@ model Application {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  opportunity Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   checklist   ChecklistItem[]
 
   @@unique([userId, opportunityId])
 }
 
 model ChecklistItem {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   applicationId String
   item          String
-  completed     Boolean     @default(false)
-  createdAt     DateTime    @default(now())
+  completed     Boolean  @default(false)
+  createdAt     DateTime @default(now())
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 }
@@ -219,7 +245,7 @@ model PushToken {
   id         String   @id @default(cuid())
   userId     String
   token      String   @unique
-  platform   String   // "ios" | "android"
+  platform   String // "ios" | "android"
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
 
@@ -229,22 +255,22 @@ model PushToken {
 }
 
 model Event {
-  id            String              @id @default(cuid())
-  title         String
-  description   String?             @db.Text
-  type          String
-  date          DateTime
-  link          String?
-  host          String?
-  coverImage    String?
-  meetingDetails String?            @db.Text // joining info (Zoom link, ID, passcode) emailed to registrants
-  published     Boolean             @default(false)
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  registrations EventRegistration[]
-  questions     EventQuestion[]
-  certificates  Certificate[]
-  certTemplate  CertificateTemplate?
+  id             String               @id @default(cuid())
+  title          String
+  description    String?              @db.Text
+  type           String
+  date           DateTime
+  link           String?
+  host           String?
+  coverImage     String?
+  meetingDetails String?              @db.Text // joining info (Zoom link, ID, passcode) emailed to registrants
+  published      Boolean              @default(false)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  registrations  EventRegistration[]
+  questions      EventQuestion[]
+  certificates   Certificate[]
+  certTemplate   CertificateTemplate?
 }
 
 model EventRegistration {
@@ -317,15 +343,15 @@ model BlogPost {
 }
 
 model SuccessStory {
-  id         String   @id @default(cuid())
-  name       String
+  id          String   @id @default(cuid())
+  name        String
   scholarship String
-  university String
-  quote      String
-  image      String?
-  year       Int?
-  published  Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  university  String
+  quote       String
+  image       String?
+  year        Int?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
 }
 
 model EmailSubscriber {
@@ -350,11 +376,11 @@ model EmailCampaign {
   id               String   @id @default(cuid())
   subject          String
   htmlBody         String   @db.Text
-  textBody         String?  @db.Text          // plain text body  -  used when provider is sendchamp
-  audience         String   // 'users' | 'subscribers' | 'both' | 'none'
+  textBody         String?  @db.Text // plain text body  -  used when provider is sendchamp
+  audience         String // 'users' | 'subscribers' | 'both' | 'none'
   provider         String   @default("resend") // 'resend' | 'sendchamp'
   status           String   @default("DRAFT") // DRAFT | SENDING | COMPLETED | FAILED
-  recipients       String   @db.Text          // JSON array of all To addresses (merged at send time)
+  recipients       String   @db.Text // JSON array of all To addresses (merged at send time)
   manualRecipients String   @default("[]") @db.Text // JSON array  -  raw manual To chips
   ccRecipients     String   @default("[]") @db.Text // JSON array of CC addresses
   bccRecipients    String   @default("[]") @db.Text // JSON array of BCC addresses
@@ -370,7 +396,7 @@ model EmailLog {
   id         String   @id @default(cuid())
   campaignId String
   to         String
-  status     String   // SENT | FAILED
+  status     String // SENT | FAILED
   error      String?
   sentAt     DateTime @default(now())
 
@@ -397,11 +423,11 @@ model Resource {
   id          String   @id @default(cuid())
   title       String
   description String?  @db.Text
-  category    String   // "CV Template", "SOP Template", "Guide", etc.
-  fileUrl     String   // Azure Blob URL or external link
-  filename    String?  // Suggested filename when downloaded
-  fileSize    Int?     // File size in bytes
-  fileType    String?  // MIME type: application/pdf, application/vnd.openxmlformats...
+  category    String // "CV Template", "SOP Template", "Guide", etc.
+  fileUrl     String // Azure Blob URL or external link
+  filename    String? // Suggested filename when downloaded
+  fileSize    Int? // File size in bytes
+  fileType    String? // MIME type: application/pdf, application/vnd.openxmlformats...
   isUploaded  Boolean  @default(false) // true = managed blob storage, false = external link
   downloads   Int      @default(0)
   published   Boolean  @default(true)
@@ -412,17 +438,17 @@ model Resource {
 
 // Cohort mentorship programs run by Xcel360
 model Program {
-  id           String        @id @default(cuid())
-  title        String        // e.g. "Cohort 1  -  Mentorship Program"
-  cohortNumber Int?          // 1, 2, 3 ...
-  description  String        @db.Text
-  focus        String        // e.g. "Scholarship Applications & SOP Writing"
-  startDate    DateTime
-  endDate      DateTime?
-  participants Int           @default(0)
-  published    Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id            String        @id @default(cuid())
+  title         String // e.g. "Cohort 1  -  Mentorship Program"
+  cohortNumber  Int? // 1, 2, 3 ...
+  description   String        @db.Text
+  focus         String // e.g. "Scholarship Applications & SOP Writing"
+  startDate     DateTime
+  endDate       DateTime?
+  participants  Int           @default(0)
+  published     Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   beneficiaries Beneficiary[]
 }
 
@@ -442,8 +468,8 @@ model ActivityLog {
   userId       String?
   userEmail    String?
   userRole     String?
-  action       String   // CREATE, UPDATE, DELETE, PUBLISH, UNPUBLISH, LOGIN, LOGIN_FAILED, SIGNUP, ASSIGN_ROLE, etc.
-  resource     String?  // opportunity, blog, event, user, mentor, program, resource
+  action       String // CREATE, UPDATE, DELETE, PUBLISH, UNPUBLISH, LOGIN, LOGIN_FAILED, SIGNUP, ASSIGN_ROLE, etc.
+  resource     String? // opportunity, blog, event, user, mentor, program, resource
   resourceId   String?
   resourceName String?
   details      String?  @db.Text
@@ -513,22 +539,22 @@ enum CertificateStatus {
 
 // One generated certificate, always linked to the original event + registration.
 model Certificate {
-  id              String            @id @default(cuid())
-  certificateId   String            @unique // human ID, e.g. XCL360-2026-000001
-  eventId         String
-  event           Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  registrationId  String
-  registration    EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  id             String            @id @default(cuid())
+  certificateId  String            @unique // human ID, e.g. XCL360-2026-000001
+  eventId        String
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
 
   // Snapshot of registrant data at issue time (kept for the printed PDF & verification)
-  fullName        String
-  email           String
-  institution     String?
-  course          String?
+  fullName    String
+  email       String
+  institution String?
+  course      String?
 
   certificateType String            @default("Certificate of Participation")
   status          CertificateStatus @default(ISSUED)
-  pdfUrl          String?           // Azure Blob URL of the generated PDF
+  pdfUrl          String? // Azure Blob URL of the generated PDF
   emailSentAt     DateTime?
   issuedAt        DateTime          @default(now())
   revokedAt       DateTime?
@@ -546,11 +572,11 @@ model CertificateTemplate {
   eventId         String?  @unique
   event           Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
   certificateType String   @default("Certificate of Participation")
-  backgroundUrl   String?  // full-page background image (PNG/JPG)
-  logoUrl         String?  // organization logo
-  signatureUrl    String?  // signature image
-  signatureName   String?  // e.g. "Dr. Jane Doe"
-  signatureTitle  String?  // e.g. "Program Director"
+  backgroundUrl   String? // full-page background image (PNG/JPG)
+  logoUrl         String? // organization logo
+  signatureUrl    String? // signature image
+  signatureName   String? // e.g. "Dr. Jane Doe"
+  signatureTitle  String? // e.g. "Program Director"
   bodyText        String?  @db.Text // supports {{FULL_NAME}}, {{EVENT_NAME}}, {{EVENT_DATE}}, {{CERTIFICATE_ID}}, {{ISSUE_DATE}}
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -576,20 +602,20 @@ model CertificateSequence {
 
 // Saved outputs from the AI writing tools (CV, SOP, cover letter, cold email, startup).
 model WritingDraft {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   userId         String
   tool           String
   title          String
   inputs         Json
-  output         String   @db.Text
-  previousOutput String?  @db.Text
+  output         String    @db.Text
+  previousOutput String?   @db.Text
   opportunityId  String?
   promptVersion  String
   checks         Json?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   /// Start of the 30-day active window (creation, or restore from Trash)
-  activeSince    DateTime @default(now())
+  activeSince    DateTime  @default(now())
   /// Set when the draft moves to Trash (day 30, or deleted by the user). Purged 30 days later.
   trashedAt      DateTime?
 
@@ -605,7 +631,7 @@ model CreditEntry {
   id        String   @id @default(cuid())
   userId    String
   delta     Int
-  reason    String   // FREE_GRANT, PURCHASE, DRAFT, REFUND, ADMIN, REFERRAL, AD_REWARD
+  reason    String // FREE_GRANT, PURCHASE, DRAFT, REFUND, ADMIN, REFERRAL, AD_REWARD
   reference String   @unique
   note      String?
   createdAt DateTime @default(now())
@@ -617,21 +643,88 @@ model CreditEntry {
 
 // Paystack checkouts. Credits are added only after Paystack confirms the payment.
 model Payment {
-  id         String    @id @default(cuid())
-  userId     String
-  provider   String    @default("paystack")
-  reference  String    @unique
-  packId     String
-  credits    Int
-  amount     Int       // smallest unit (kobo)
-  currency   String    @default("NGN")
-  status     String    @default("PENDING") // PENDING, SUCCESS, FAILED
-  channel    String?
-  paidAt     DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id        String    @id @default(cuid())
+  userId    String
+  provider  String    @default("paystack")
+  reference String    @unique
+  packId    String
+  credits   Int
+  amount    Int // smallest unit (kobo)
+  currency  String    @default("NGN")
+  status    String    @default("PENDING") // PENDING, SUCCESS, FAILED
+  channel   String?
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// ─── Recommender (self-training scholarship matching) ────────────────────────
+
+/// What students do: views, time on page, Apply clicks, searches, "Not for me".
+/// Saves and applications are read from their own tables.
+model UserEvent {
+  id            String   @id @default(cuid())
+  userId        String?
+  anonId        String? // signed-out visitors (cookie); linked to the user after sign-in
+  type          String // VIEW | DWELL | APPLY_CLICK | SEARCH | DISMISS | SHARE
+  opportunityId String?
+  surface       String? // where it happened: dashboard, home, explore, listing, detail, topic...
+  position      Int?
+  query         String?
+  filters       Json?
+  dwellMs       Int?
+  source        String? // web | app
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([anonId])
+  @@index([opportunityId])
+  @@index([type, createdAt])
+}
+
+/// Each recommendation shown, with the features the model saw - the training data.
+model RecImpression {
+  id            String   @id @default(cuid())
+  requestId     String
+  userId        String
+  opportunityId String
+  surface       String
+  position      Int
+  score         Float
+  features      Float[]
+  modelVersion  Int
+  explore       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([opportunityId])
+}
+
+/// Ranking model versions. The daily job trains a new one and activates it only if it predicts better.
+model RankerModel {
+  id           String   @id @default(cuid())
+  version      Int      @unique
+  weights      Float[]
+  bias         Float
+  featureNames String[]
+  metrics      Json
+  active       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([active])
+}
+
+/// "Students who engaged with this also engaged with..." (rebuilt daily).
+model ItemSimilarity {
+  opportunityId String
+  neighborId    String
+  score         Float
+  updatedAt     DateTime @updatedAt
+
+  @@id([opportunityId, neighborId])
 }

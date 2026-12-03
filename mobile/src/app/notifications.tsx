@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, FlatList, Linking, Platform, Pressable, RefreshControl, View } from 'react-native'
-import { Stack, router } from 'expo-router'
+import { Stack } from 'expo-router'
+import { router } from '@/lib/router'
 import * as Notifications from 'expo-notifications'
 import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Loading, Message, Text } from '@/components/ui'

@@ -1,9 +1,10 @@
 import type { Opportunity, Profile } from '@prisma/client'
+import { checkEligibility, type EligibilityListing } from '@/lib/recommender/eligibility'
 
-export type MatchableProfile = Pick<
+export type MatchableProfile = (Pick<
   Profile,
   'level' | 'targetCountries' | 'targetFields' | 'courseOfStudy' | 'department' | 'degree' | 'graduationYear'
-> | null | undefined
+> & Partial<Pick<Profile, 'nationality' | 'birthYear' | 'degreeClass' | 'cgpa' | 'cgpaScale' | 'workYears' | 'gender' | 'fundingNeed'>>) | null | undefined
 
 export type MatchableOpportunity = Pick<
   Opportunity,
@@ -16,11 +17,15 @@ export type MatchableOpportunity = Pick<
   | 'featured'
   | 'deadline'
   | 'eligibility'
->
+> & EligibilityListing
 
 export interface OpportunityMatch {
   score: number
   reasons: string[]
+  /** Which profile signals matched (used as model features). */
+  parts?: { level: boolean; country: boolean; field: boolean; course: boolean }
+  /** False when the listing's rules rule this student out. */
+  eligible?: boolean
 }
 
 function normalize(value: string | null | undefined): string {
@@ -77,7 +82,10 @@ export function profileCompleteness(profile: MatchableProfile): number {
   if (profile.targetFields.length > 0) filled += 1
   if (profile.courseOfStudy) filled += 1
   if (profile.degree) filled += 1
-  return Math.round((filled / 5) * 100)
+  // Eligibility facts: without them we can't hide listings the student can't apply for
+  if (profile.nationality) filled += 1
+  if (profile.degreeClass || profile.cgpa != null) filled += 1
+  return Math.round((filled / 7) * 100)
 }
 
 export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchableProfile): OpportunityMatch {
@@ -85,8 +93,15 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
     return { score: opp.featured ? 18 : 10, reasons: ['Popular on Xcel360'] }
   }
 
+  // Hard rules first: a listing the student can't apply for is never a good match
+  const elig = checkEligibility(profile, opp)
+  if (elig.status === 'ineligible') {
+    return { score: 5, reasons: elig.blockers.slice(0, 2), eligible: false, parts: { level: false, country: false, field: false, course: false } }
+  }
+
   let score = 0
   const reasons: string[] = []
+  const parts = { level: false, country: false, field: false, course: false }
   const targetCountries = profile.targetCountries ?? []
   const targetFields = profile.targetFields ?? []
 
@@ -94,6 +109,7 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
   const effectiveLevel = profile.level ?? (profile.degree ? DEGREE_LEVEL_HINTS[normalize(profile.degree)] : undefined)
   if (effectiveLevel && includesAny(opp.programLevel ?? [], [effectiveLevel])) {
     score += 30
+    parts.level = true
     reasons.push(`${effectiveLevel} level`)
   }
 
@@ -103,6 +119,7 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
   if (targetCountries.length > 0) {
     if (includesAny([opp.country], targetCountries)) {
       score += 25
+      parts.country = true
       reasons.push(opp.country)
     } else if (hasGlobalCountry) {
       score += 15
@@ -114,6 +131,7 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
   const fieldMatched = targetFields.length > 0 && includesAny([opp.field, ...(opp.fieldTags ?? [])], targetFields)
   if (fieldMatched) {
     score += 20
+    parts.field = true
     reasons.push('Your field')
   }
 
@@ -129,20 +147,28 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
     )
     if (tokensOverlap(courseTokens, oppTokens)) {
       score += fieldMatched ? 8 : 15 // stronger when it's the only field signal
+      parts.course = true
       if (!fieldMatched) reasons.push('Matches your course')
     }
   }
 
   // 5. Bonuses
-  if (normalize(opp.fundingType).includes('fully')) score += 5
+  if (normalize(opp.fundingType).includes('fully')) score += profile.fundingNeed === 'FULL' ? 8 : 5
+  else if (profile.fundingNeed === 'FULL' && /partial|tuition only|stipend only/i.test(opp.fundingType ?? '')) score -= 10
+  if (elig.status === 'eligible') {
+    score += 5
+    reasons.push('You meet the rules')
+  }
   if (opp.featured) score += 5
 
   const deadline = opp.deadline ? new Date(opp.deadline).getTime() : 0
   if (deadline > Date.now()) score += 3
 
   return {
-    score: Math.min(score, 100),
+    score: Math.max(0, Math.min(score, 100)),
     reasons: reasons.length > 0 ? reasons.slice(0, 3) : ['Worth reviewing'],
+    parts,
+    eligible: true,
   }
 }
 

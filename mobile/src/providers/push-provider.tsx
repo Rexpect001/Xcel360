@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Alert, AppState, Platform } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import * as Notifications from 'expo-notifications'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/providers/auth-provider'

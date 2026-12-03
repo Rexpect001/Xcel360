@@ -53,6 +53,8 @@ export interface ListingDetail extends ListingCard {
   saved: boolean
   webUrl: string
   topics: { slug: string; label: string }[]
+  /** Listings like this one (older servers omit it). */
+  similar?: ListingCard[]
 }
 
 export interface SavedItem extends ListingCard { savedAt: string; closed: boolean }
@@ -85,6 +87,28 @@ export interface HomeData {
   latestNotice: { id: string; title: string; message: string; link: string | null; createdAt: string } | null
   unreadNotifications: number
   topics: { slug: string; label: string; count: number }[]
+  /** Swipeable cards at the top of Home (older servers omit it). */
+  highlights?: Highlight[]
+  /** The next profile question to ask (null when there's nothing left). Older servers omit it. */
+  question?: QuickQuestion | null
+}
+
+export interface Highlight {
+  id: string
+  title: string
+  text: string
+  icon: string
+  tone: 'brand' | 'accent' | 'ok' | 'warn'
+  link: string | null
+}
+
+export interface QuickQuestion {
+  key: string
+  title: string
+  why: string
+  kind: 'choice' | 'select'
+  options: { value: string | number; label: string }[]
+  skipped: string[]
 }
 
 export interface NotificationItem {

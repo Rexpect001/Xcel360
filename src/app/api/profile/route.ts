@@ -71,40 +71,21 @@ export async function PATCH(req: NextRequest) {
       )
     }
 
-    const { level, targetCountries, targetFields, bio, whatsappNumber, school, department, notifyEmail, notifyInApp, reminderDays, courseOfStudy, degree, graduationYear } = validation.data
+    // Only the fields that were sent change
+    const data = Object.fromEntries(Object.entries(validation.data).filter(([, v]) => v !== undefined)) as typeof validation.data
+    if (data.skippedQuestions) data.skippedQuestions = Array.from(new Set(data.skippedQuestions))
 
     const profile = await prisma.profile.upsert({
       where: { userId: session.user.id },
-      update: {
-        ...(level !== undefined && { level }),
-        ...(targetCountries !== undefined && { targetCountries }),
-        ...(targetFields !== undefined && { targetFields }),
-        ...(bio !== undefined && { bio }),
-        ...(courseOfStudy !== undefined && { courseOfStudy }),
-        ...(degree !== undefined && { degree }),
-        ...(graduationYear !== undefined && { graduationYear }),
-        ...(whatsappNumber !== undefined && { whatsappNumber }),
-        ...(school !== undefined && { school }),
-        ...(department !== undefined && { department }),
-        ...(notifyEmail !== undefined && { notifyEmail }),
-        ...(notifyInApp !== undefined && { notifyInApp }),
-        ...(reminderDays !== undefined && { reminderDays }),
-      },
+      update: data,
       create: {
         userId: session.user.id,
-        level: level ?? null,
-        targetCountries: targetCountries ?? [],
-        targetFields: targetFields ?? [],
-        bio: bio ?? null,
-        courseOfStudy: courseOfStudy ?? null,
-        degree: degree ?? null,
-        graduationYear: graduationYear ?? null,
-        whatsappNumber: whatsappNumber ?? null,
-        school: school ?? null,
-        department: department ?? null,
-        notifyEmail: notifyEmail ?? true,
-        notifyInApp: notifyInApp ?? true,
-        reminderDays: reminderDays ?? [30, 14, 7, 2],
+        targetCountries: [],
+        targetFields: [],
+        notifyEmail: true,
+        notifyInApp: true,
+        reminderDays: [30, 14, 7, 2],
+        ...data,
       },
     })
 

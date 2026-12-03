@@ -1,4 +1,6 @@
 import { revalidatePath } from 'next/cache'
+import { forget } from '@/lib/memo'
+import { listingsCacheKey } from '@/lib/mobile/listings'
 
 /**
  * Public listing pages are ISR-cached (revalidate = 300). Call this after any
@@ -7,6 +9,7 @@ import { revalidatePath } from 'next/cache'
  * on the server that handled the write; other replicas catch up within 5 min.
  */
 export function revalidateOpportunityPages() {
+  for (const c of [undefined, 'SCHOLARSHIP', 'JOB', 'INTERNSHIP'] as const) forget(listingsCacheKey(c))
   try {
     for (const p of ['/', '/opportunities', '/scholarships', '/jobs', '/internships']) {
       revalidatePath(p)

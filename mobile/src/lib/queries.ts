@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import * as Haptics from 'expo-haptics'
 import { Platform } from 'react-native'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

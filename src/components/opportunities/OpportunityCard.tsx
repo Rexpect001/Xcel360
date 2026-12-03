@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { toast } from 'react-hot-toast'
-import { Bookmark, BookmarkCheck, ArrowUpRight, GraduationCap, MapPin, Wallet, CalendarClock, Sparkles } from 'lucide-react'
+import { Bookmark, BookmarkCheck, ArrowUpRight, GraduationCap, MapPin, Wallet, CalendarClock, Sparkles, ThumbsDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { deadlineInfo, eligibilitySnippet, monogram, fundingTone, categoryMeta } from '@/lib/opportunity-display'
 
@@ -30,6 +30,10 @@ interface Props {
   /** Optional personalised match score (dashboard). */
   match?: number
   className?: string
+  /** Where the card was shown (dashboard, listing...): passed to the detail page for the recommender. */
+  from?: string
+  /** Shows a "Not for me" button (dashboard matches). */
+  onDismiss?: () => void
 }
 
 /**
@@ -37,7 +41,7 @@ interface Props {
  * in the same order - Level, Destination, Funding, Deadline - plus one line of
  * eligibility, so readers can compare at a glance before opening the details.
  */
-export default function OpportunityCard({ opp, match, className }: Props) {
+export default function OpportunityCard({ opp, match, className, from, onDismiss }: Props) {
   const { data: session } = useSession()
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -48,7 +52,7 @@ export default function OpportunityCard({ opp, match, className }: Props) {
   const cat = categoryMeta(opp.category)
   const snippet = eligibilitySnippet(opp.eligibility)
   const isNew = opp.createdAt ? Date.now() - new Date(opp.createdAt).getTime() < 7 * 864e5 : false
-  const href = cat.href(opp.id)
+  const href = from ? `${cat.href(opp.id)}?from=${encodeURIComponent(from)}` : cat.href(opp.id)
   const rawOrg = (opp.company || opp.hostOrg || '').trim()
   const org = /^(unknown|not specified|n\/a|-)?$/i.test(rawOrg) ? '' : rawOrg
 
@@ -145,6 +149,17 @@ export default function OpportunityCard({ opp, match, className }: Props) {
       <div className="relative z-10 flex items-center gap-2 border-t border-surface-100 px-5 py-3">
         <span suppressHydrationWarning className={cn('text-xs font-bold', dl.tone)}>{dl.label}</span>
         <div className="ml-auto flex items-center gap-1">
+          {onDismiss && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label={`Not for me: hide ${opp.title}`}
+              title="Not for me"
+              className="p-2 rounded-lg text-ink-400 hover:bg-surface-100 hover:text-ink-900 transition-colors"
+            >
+              <ThumbsDown className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={save}

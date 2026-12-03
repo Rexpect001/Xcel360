@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
+import { memo } from '@/lib/memo'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { eligibilitySnippet, matchesLevel, monogram } from '@/lib/opportunity-display'
 import { collapseVariants, getTopic } from '@/lib/scholarship-topics'
@@ -14,6 +15,9 @@ export const listingSelect = {
   id: true, title: true, hostOrg: true, company: true, country: true, fundingType: true,
   deadline: true, field: true, fieldTags: true, programLevel: true, eligibility: true,
   featured: true, category: true, createdAt: true, applicationLink: true, remote: true, jobType: true,
+  // Eligibility rules (recommender): used for ranking, never sent to the app
+  eligibleNationalities: true, minAge: true, maxAge: true, minDegreeClass: true, minWorkYears: true,
+  maxYearsSinceGraduation: true, genderOnly: true, eligibilityParsedAt: true,
 } satisfies Prisma.OpportunitySelect
 
 export type ListingRow = Prisma.OpportunityGetPayload<{ select: typeof listingSelect }>
@@ -22,7 +26,7 @@ export type Category = 'SCHOLARSHIP' | 'JOB' | 'INTERNSHIP'
 export const isCategory = (v: unknown): v is Category => v === 'SCHOLARSHIP' || v === 'JOB' || v === 'INTERNSHIP'
 
 /** The compact card the app renders in lists (a few hundred bytes each). */
-export function toCard(o: ListingRow) {
+export function toCard(o: Pick<ListingRow, 'id' | 'title' | 'hostOrg' | 'company' | 'country' | 'fundingType' | 'deadline' | 'programLevel' | 'category' | 'featured' | 'remote' | 'jobType' | 'eligibility'>) {
   const org = o.company || o.hostOrg
   return {
     id: o.id,
@@ -42,7 +46,20 @@ export function toCard(o: ListingRow) {
 }
 export type ListingCard = ReturnType<typeof toCard>
 
-export async function liveListings(category?: Category): Promise<ListingRow[]> {
+/**
+ * Every live listing of a category, cached in the server for 2 minutes.
+ * Home, Explore, detail pages and the web dashboard all rank over this list,
+ * so without the cache each screen re-downloaded every listing from the
+ * database (the main source of database egress). Edits clear it at once.
+ */
+export const LISTINGS_CACHE_MS = 2 * 60_000
+export const listingsCacheKey = (category?: Category) => `live-listings:${category ?? 'ALL'}`
+
+export function liveListings(category?: Category): Promise<ListingRow[]> {
+  return memo(listingsCacheKey(category), LISTINGS_CACHE_MS, () => loadLiveListings(category))
+}
+
+async function loadLiveListings(category?: Category): Promise<ListingRow[]> {
   const rows = await prisma.opportunity.findMany({
     where: liveOpportunityWhere(category ? { category } : {}),
     orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],

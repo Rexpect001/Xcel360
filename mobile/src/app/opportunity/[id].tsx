@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { Pressable, ScrollView, Share, View } from 'react-native'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { AppState, Pressable, ScrollView, Share, View } from 'react-native'
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { router } from '@/lib/router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as WebBrowser from 'expo-web-browser'
 import { Ionicons } from '@expo/vector-icons'
@@ -9,6 +10,8 @@ import { fonts, radius, space, useColors } from '@/constants/theme'
 import { deadlineInfo, levels, urgencyColors } from '@/lib/format'
 import { useListing, useSaveToggle } from '@/lib/queries'
 import { maybeShowInterstitial, noteListingView, useAdConfig } from '@/lib/ads'
+import { track } from '@/lib/track'
+import { AdBanner } from '@/components/ad-banner'
 
 /** Listing text is hand-written with markdown-ish bullets; show it as clean lines. */
 const tidy = (s: string) => s.replace(/\*\*/g, '').replace(/^\s*[*•]\s+/gm, '• ').replace(/^#+\s*/gm, '').trim()
@@ -22,7 +25,7 @@ const TAILOR: Record<string, { label: string; icon: keyof typeof Ionicons.glyphM
 }
 
 export default function OpportunityScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>()
   const c = useColors()
   const insets = useSafeAreaInsets()
   const q = useListing(id)
@@ -35,6 +38,22 @@ export default function OpportunityScreen() {
     noteListingView()
     return () => { void maybeShowInterstitial(adsRef.current) }
   }, [id])
+  // Teach the recommender: opened, and how long it was read (time in the foreground only)
+  useEffect(() => {
+    if (!id) return
+    track({ type: 'VIEW', opportunityId: id, surface: from || 'detail' })
+    let since: number | null = Date.now()
+    let total = 0
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') since = Date.now()
+      else if (since) { total += Date.now() - since; since = null }
+    })
+    return () => {
+      sub.remove()
+      if (since) total += Date.now() - since
+      if (total >= 5000) track({ type: 'DWELL', opportunityId: id, dwellMs: Math.min(total, 3 * 3600e3) })
+    }
+  }, [id, from])
   const o = q.data
 
   if (q.isPending) return <><Stack.Screen options={{ title: '' }} /><Loading /></>
@@ -46,8 +65,13 @@ export default function OpportunityScreen() {
   const tone = urgencyColors(dl.urgency, c)
   const isSaved = save.saved ?? o.saved
   // The one place the app sends people out: the official application page
-  const apply = () => WebBrowser.openBrowserAsync(o.applicationLink)
-  const share = () => Share.share({ message: `${o.title} (${o.org})\nDeadline: ${dl.date}\n${o.webUrl}` }).catch(() => {})
+  const apply = () => {
+    track({ type: 'APPLY_CLICK', opportunityId: o.id })
+    return WebBrowser.openBrowserAsync(o.applicationLink)
+  }
+  const share = () => Share.share({ message: `${o.title} (${o.org})\nDeadline: ${dl.date}\n${o.webUrl}` })
+    .then((r) => { if (r.action === Share.sharedAction) track({ type: 'SHARE', opportunityId: o.id }) })
+    .catch(() => {})
   const isScholarship = o.category === 'SCHOLARSHIP'
   const tailor = isScholarship ? ['cv', 'sop', 'cover-letter'] : ['cv', 'cover-letter']
 
@@ -130,6 +154,27 @@ export default function OpportunityScreen() {
                   <Text style={{ flex: 1 }}>{doc}</Text>
                 </View>
               ))}
+            </View>
+          )}
+
+          {/* One ad, after the details the student came for (never above them) */}
+          {ads.data?.showAds && ads.data.placements?.detailBanner !== false ? <AdBanner unitId={ads.data.units.banner} /> : null}
+
+          {o.similar && o.similar.length > 0 && (
+            <View style={{ gap: space.sm }}>
+              <Text variant="heading" style={{ fontSize: 18 }} accessibilityRole="header">{isScholarship ? 'Similar scholarships' : 'Similar openings'}</Text>
+              {o.similar.slice(0, 5).map((s) => {
+                const sd = deadlineInfo(s.deadline)
+                return (
+                  <Card key={s.id} onPress={() => router.push(`/opportunity/${s.id}?from=similar`)} accessibilityLabel={`${s.title}, ${s.org}, ${sd.label}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="title" numberOfLines={2} style={{ fontSize: 15 }}>{s.title}</Text>
+                      <Text variant="caption" muted numberOfLines={1}>{[s.country, s.fundingType, sd.date].filter(Boolean).join(' · ')}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={c.muted} />
+                  </Card>
+                )
+              })}
             </View>
           )}
 

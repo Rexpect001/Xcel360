@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, View } from 'react-native'
 import { CreditsSheet } from '@/components/credits-sheet'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { TabScreen } from '@/components/screen'
 import { SignInPrompt } from '@/components/sign-in-prompt'

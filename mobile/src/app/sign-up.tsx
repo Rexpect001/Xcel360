@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { AuthLayout } from '@/components/auth-layout'
 import { Button, Field, Text, type InputRef } from '@/components/ui'
 import { fonts, space, useColors } from '@/constants/theme'

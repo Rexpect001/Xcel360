@@ -5,6 +5,8 @@ import { fail, ok, preflight } from '@/lib/mobile/http'
 import { monogram } from '@/lib/opportunity-display'
 import { topicsForListing } from '@/lib/scholarship-topics'
 import { SITE_URL } from '@/lib/seo/structured-data'
+import { liveListings, toCard } from '@/lib/mobile/listings'
+import { similarListings } from '@/lib/recommender/similar'
 
 export const OPTIONS = preflight
 
@@ -25,9 +27,13 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (!o) return fail('This opportunity is no longer listed.', 404)
 
   const user = await getMobileUser(req)
-  const saved = user
-    ? !!(await prisma.savedOpportunity.findUnique({ where: { userId_opportunityId: { userId: user.id, opportunityId: o.id } }, select: { id: true } }))
-    : false
+  const [saved, profile, live] = await Promise.all([
+    user ? prisma.savedOpportunity.findUnique({ where: { userId_opportunityId: { userId: user.id, opportunityId: o.id } }, select: { id: true } }).then(Boolean) : false,
+    user ? prisma.profile.findUnique({ where: { userId: user.id }, select: { nationality: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true, workYears: true, gender: true, graduationYear: true } }) : null,
+    liveListings(o.category),
+  ])
+  // "Similar scholarships": what it's about + what students who liked it also liked
+  const similar = await similarListings(o, live, { limit: 6, profile }).catch(() => [])
 
   const org = o.company || o.hostOrg
   const closed = o.status !== 'OPEN' || (o.deadline !== null && o.deadline.getTime() < new Date().setHours(0, 0, 0, 0))
@@ -41,6 +47,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     closed,
     saved,
     webUrl: `${SITE_URL}/${WEB_PATH[o.category]}/${o.id}`,
+    similar: similar.map(toCard),
     topics: o.category === 'SCHOLARSHIP' ? topicsForListing(o).slice(0, 4).map((t) => ({ slug: t.slug, label: t.h1 })) : [],
   })
 }

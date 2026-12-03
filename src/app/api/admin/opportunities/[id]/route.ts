@@ -19,6 +19,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       fields.deadline = parseDeadline(fields.deadline)
     }
 
+    // Edited eligibility text: the daily job reads the rules again
+    if ('eligibility' in fields || 'description' in fields) {
+      const before = await prisma.opportunity.findUnique({ where: { id: params.id }, select: { eligibility: true, description: true } })
+      if (before && (('eligibility' in fields && fields.eligibility !== before.eligibility) || ('description' in fields && fields.description !== before.description))) {
+        fields.eligibilityParsedAt = null
+      }
+    }
+
     const opp = await db.opportunity.update({ where: { id: params.id }, data: fields })
     revalidateOpportunityPages()
     return NextResponse.json(opp)

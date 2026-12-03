@@ -76,9 +76,23 @@ function AdUnit({ placement, slot, shape, className }: { placement: AdPlacement;
   const [fallback, setFallback] = useState(false)
   const { minH, format } = SHAPES[shape]
 
+  // Ask Google for the ad only when the slot is about to scroll into view. Ads that are
+  // actually seen earn more (viewability), and the page loads faster.
+  const [near, setNear] = useState(false)
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || near) return
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setNear(true); io.disconnect() }
+    }, { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [near])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !near) return
 
     if (!el.getAttribute('data-adsbygoogle-status')) {
       try {
@@ -106,7 +120,7 @@ function AdUnit({ placement, slot, shape, className }: { placement: AdPlacement;
       observer.disconnect()
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [near])
 
   if (fallback) return <HouseAd placement={placement} shape={shape} className={className} />
 

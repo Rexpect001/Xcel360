@@ -9,6 +9,7 @@ import { runCampaignSend } from '@/lib/email-utils'
 import prisma from '@/lib/prisma'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 import { runDraftLifecycle } from '@/lib/writing-drafts'
+import { runRecommenderJobs } from '@/lib/recommender/jobs'
 
 /**
  * Consolidated daily cron. The fast jobs (deadline reminders, campaign batches, closing
@@ -82,6 +83,14 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error('[cron/daily] weekly-digest failed', err)
     results.weeklyDigest = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }
+  }
+
+  // 5. Recommender: read eligibility rules, rebuild "also liked", retrain the ranking model
+  try {
+    results.recommender = await runRecommenderJobs()
+  } catch (err) {
+    console.error('[cron/daily] recommender failed', err)
+    results.recommender = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }
   }
 
   return NextResponse.json({ ok: true, ranAt: new Date().toISOString(), results })

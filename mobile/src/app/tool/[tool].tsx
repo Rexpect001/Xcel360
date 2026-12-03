@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { router } from '@/lib/router'
 import { CreditsSheet } from '@/components/credits-sheet'
 import { shareDraftFile } from '@/lib/draft-files'
 import * as Clipboard from 'expo-clipboard'

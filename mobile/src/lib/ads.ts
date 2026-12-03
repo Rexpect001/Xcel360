@@ -18,6 +18,8 @@ export interface AdConfig {
   feed: { first: number; every: number; minList: number }
   interstitial: { enabled: boolean; baseCooldownSec: number; growth: number; maxPerDay: number; minViews: number }
   rewarded: { enabled: boolean; credits: number; perDay: number; remainingToday: number }
+  /** Which banner spots are on (admin switches; older servers omit this = all on). */
+  placements?: { homeFeed: boolean; exploreFeed: boolean; detailBanner: boolean }
 }
 
 /**
@@ -45,9 +47,9 @@ export function useAdConfig() {
 export type FeedRow<T> = { kind: 'item'; item: T; key: string } | { kind: 'ad'; key: string }
 
 /** Mix ad slots into a list: after item `first`, then every `every` items; none in short lists. */
-export function withFeedAds<T extends { id: string }>(items: T[], cfg: AdConfig | undefined): FeedRow<T>[] {
+export function withFeedAds<T extends { id: string }>(items: T[], cfg: AdConfig | undefined, spot: 'homeFeed' | 'exploreFeed' = 'exploreFeed'): FeedRow<T>[] {
   const rows: FeedRow<T>[] = items.map((item) => ({ kind: 'item', item, key: item.id }))
-  if (!cfg?.showAds || items.length < cfg.feed.minList) return rows
+  if (!cfg?.showAds || cfg.placements?.[spot] === false || items.length < cfg.feed.minList) return rows
   const out: FeedRow<T>[] = []
   rows.forEach((row, i) => {
     out.push(row)

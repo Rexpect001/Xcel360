@@ -18,6 +18,7 @@ import { AuthProvider } from '@/providers/auth-provider'
 import { PushProvider } from '@/providers/push-provider'
 import { BillingProvider } from '@/providers/billing-provider'
 import { fonts, useColors } from '@/constants/theme'
+import { RouterBinder } from '@/lib/router'
 
 // Hold the splash until the brand fonts are ready, so text never jumps.
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -59,6 +60,7 @@ function Navigator() {
   const scheme = useColorScheme()
   return (
     <>
+      <RouterBinder />
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{

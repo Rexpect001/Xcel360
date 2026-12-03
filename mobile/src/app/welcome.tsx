@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Image, Pressable, View } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'

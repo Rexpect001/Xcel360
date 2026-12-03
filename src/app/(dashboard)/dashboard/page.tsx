@@ -2,15 +2,18 @@ export const dynamic = 'force-dynamic'
 import { getAuth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import prisma from '@/lib/prisma'
+import { liveListings } from '@/lib/mobile/listings'
 import Link from 'next/link'
 import {
   ArrowRight, Bookmark, SquareKanban, Bell, CalendarClock, PenLine, ScrollText, Mail, Send, Search,
   UserCircle, Sparkles, Headset, Check,
 } from 'lucide-react'
-import { profileCompleteness, rankOpportunities } from '@/lib/matching'
-import { liveOpportunityWhere } from '@/lib/opportunity-filters'
+import { profileCompleteness, scoreOpportunity } from '@/lib/matching'
+import { recommend } from '@/lib/recommender/recommend'
+import MatchedList from '@/components/dashboard/MatchedList'
+import QuickQuestion from '@/components/dashboard/QuickQuestion'
+import { nextQuestion } from '@/lib/recommender/questions'
 import { deadlineInfo } from '@/lib/opportunity-display'
-import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import DashboardWelcome from '@/components/dashboard/DashboardWelcome'
 import PipelineGuide from '@/components/dashboard/PipelineGuide'
 import LatestNotice from '@/components/dashboard/LatestNotice'
@@ -31,11 +34,8 @@ async function getDashboardData(userId: string) {
       orderBy: { createdAt: 'desc' },
       select: { id: true, title: true, message: true, link: true },
     }),
-    prisma.opportunity.findMany({
-      where: liveOpportunityWhere({ category: 'SCHOLARSHIP' }),
-      orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],
-      take: 60,
-    }),
+    // Every live scholarship is a candidate; the recommender picks the best 12 (shared 2-minute cache)
+    liveListings('SCHOLARSHIP'),
     prisma.savedOpportunity.findMany({
       where: { userId, opportunity: { deadline: { gte: now, lte: in30 } } },
       orderBy: { opportunity: { deadline: 'asc' } },
@@ -77,9 +77,12 @@ export default async function DashboardPage() {
     await Promise.all([getDashboardData(session.user.id), pageCredits(session), welcomeState(session.user.id)])
 
   const completion = profileCompleteness(profile)
-  const ranked = rankOpportunities(openOpportunities, profile, 60)
-  const matchedCount = ranked.filter((o) => o.score >= 50).length
-  const display = ranked.slice(0, MATCHES_SHOWN)
+  const matchedCount = openOpportunities.filter((o) => scoreOpportunity(o, profile).score >= 50).length
+  const { items: ranked } = await recommend({ userId: session.user.id, profile, candidates: openOpportunities, surface: 'dashboard', limit: MATCHES_SHOWN })
+  const display = ranked.map(({ id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons }) => ({
+    id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons,
+  }))
+  const question = nextQuestion(profile)
   const firstName = session.user.name?.split(' ')[0] ?? 'there'
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -165,6 +168,8 @@ export default async function DashboardPage() {
         ))}
       </nav>
 
+      {question && <QuickQuestion question={question} skipped={profile?.skippedQuestions ?? []} />}
+
       {savedCount === 0 && applicationCount === 0 && <PipelineGuide compact className="mb-6" />}
 
       <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-8 items-start">
@@ -174,7 +179,7 @@ export default async function DashboardPage() {
             <div>
               <h2 className="font-display text-2xl text-ink-900">{matchedCount > 0 ? 'Matched for you' : 'Open scholarships'}</h2>
               <p className="text-sm text-ink-600 mt-1">
-                {display.length > 0 ? `Your top ${display.length}, ranked by your profile, then by deadline. Save one to add it to your pipeline.` : 'Ranked by your profile, then by deadline.'}
+                {display.length > 0 ? `Your top ${display.length}, picked from your profile and what you open and save. Tap the thumbs-down on any that don't fit.` : 'Ranked by your profile, then by deadline.'}
               </p>
             </div>
             <Link href="/opportunities" className="rounded-full bg-white ring-1 ring-surface-200 px-4 py-2 text-sm font-semibold text-ink-700 hover:text-ink-900 hover:ring-ink-200 inline-flex items-center gap-1">
@@ -184,11 +189,7 @@ export default async function DashboardPage() {
           {display.length === 0 ? (
             <div className="dash-panel p-10 text-center text-ink-500">New opportunities are added daily. Check back soon.</div>
           ) : (
-            <div className="grid md:grid-cols-2 gap-4">
-              {display.map((opp) => (
-                <OpportunityCard key={opp.id} opp={opp} match={opp.score} />
-              ))}
-            </div>
+            <MatchedList items={display} />
           )}
         </section>
 

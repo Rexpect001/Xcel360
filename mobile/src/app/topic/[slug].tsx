@@ -1,5 +1,6 @@
 import { FlatList, View } from 'react-native'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { router } from '@/lib/router'
 import { Ionicons } from '@expo/vector-icons'
 import { ListingCard } from '@/components/listing-card'
 import { AdBanner } from '@/components/ad-banner'

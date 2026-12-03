@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Image, Pressable, View, useColorScheme } from 'react-native'
-import { router } from 'expo-router'
+import { router } from '@/lib/router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar, IconButton, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'

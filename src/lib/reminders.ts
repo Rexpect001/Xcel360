@@ -116,11 +116,15 @@ async function deliver(drafts: Draft[]): Promise<number> {
 const oppSelect = {
   id: true, title: true, category: true, programLevel: true, field: true, fieldTags: true, country: true,
   fundingType: true, featured: true, deadline: true, eligibility: true,
+  // Eligibility rules: no match reminders for listings the student can't apply for
+  eligibleNationalities: true, minAge: true, maxAge: true, minDegreeClass: true, minWorkYears: true,
+  maxYearsSinceGraduation: true, genderOnly: true, eligibilityParsedAt: true,
 } as const
 
 const profileSelect = {
   level: true, targetCountries: true, targetFields: true, courseOfStudy: true, department: true,
   degree: true, graduationYear: true, notifyEmail: true, notifyInApp: true, reminderDays: true,
+  nationality: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true, workYears: true, gender: true, fundingNeed: true,
 } as const
 
 export async function runSmartReminders(now = new Date()) {
