@@ -5,7 +5,8 @@ import BuyCreditsButton from '@/components/dashboard/BuyCreditsButton'
 import InviteCard from '@/components/dashboard/InviteCard'
 import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { CREDIT_PACKS, FREE_CREDITS, formatNaira, purchaseCredits } from '@/lib/billing'
+import { formatNaira, purchaseCredits } from '@/lib/billing'
+import { getCreditSettings, packOffers, promoIsLive } from '@/lib/credit-settings'
 import { creditHistory, getBalance, hasUnlimitedCredits } from '@/lib/credits'
 import { fulfilPayment, paystackConfigured, type FulfilResult } from '@/lib/paystack'
 import { cn } from '@/lib/utils'
@@ -34,7 +35,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
   }
 
   const unlimited = hasUnlimitedCredits(session.user.role)
-  const [balance, history, payments] = await Promise.all([
+  const [balance, history, payments, packs, settings] = await Promise.all([
     getBalance(userId),
     creditHistory(userId),
     prisma.payment.findMany({
@@ -43,7 +44,10 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
       take: 20,
       select: { id: true, reference: true, credits: true, amount: true, status: true, createdAt: true },
     }),
+    packOffers(),
+    getCreditSettings(),
   ])
+  const promo = promoIsLive(settings) ? settings.promo : null
   const payable = paystackConfigured()
 
   return (
@@ -74,9 +78,14 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
         )}
       </section>
 
-      <InviteCard className="mb-6" />
+      <InviteCard className="mb-6" reward={settings.referralCredits} />
 
       <h2 id="buy" className="mb-3 scroll-mt-6 font-bold text-lg text-ink-900">Buy credits</h2>
+      {promo && (
+        <p className="mb-3 text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+          {promo.label || 'Special offer'}:{promo.percentOff > 0 ? ` ${promo.percentOff}% off` : ''}{promo.percentOff > 0 && promo.bonusPercent > 0 ? ' and' : ''}{promo.bonusPercent > 0 ? ` ${promo.bonusPercent}% extra credits` : ''} on every pack{promo.endsAt ? `, until ${format(new Date(promo.endsAt), 'd MMM')}` : ''}.
+        </p>
+      )}
       {!payable && (
         <p className="mb-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">Payments are being set up. Check back soon.</p>
       )}
@@ -86,13 +95,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
             <h3 className="font-bold text-lg text-ink-900">Free</h3>
             <span className="text-[11px] font-bold uppercase tracking-wide text-ink-700 bg-white border border-surface-200 px-2 py-0.5 rounded">Included</span>
           </div>
-          <p className="font-display text-5xl leading-tight text-ink-900 mt-1">{FREE_CREDITS} <span className="text-xl font-sans font-semibold text-ink-700">credits</span></p>
+          <p className="font-display text-5xl leading-tight text-ink-900 mt-1">{settings.freeCredits} <span className="text-xl font-sans font-semibold text-ink-700">credits</span></p>
           <p className="mt-1 text-sm text-ink-700 flex-1">Once, on every account. Try every tool before you pay.</p>
           <p className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-surface-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-700">
             <CheckCircle2 className="h-4 w-4 text-emerald-700" /> Already in your account
           </p>
         </div>
-        {CREDIT_PACKS.map((p) => (
+        {packs.map((p) => (
           <div
             key={p.id}
             className={cn(
@@ -105,7 +114,10 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
               {p.featured && <span className="text-[11px] font-bold uppercase tracking-wide text-white bg-brand-600 px-2 py-0.5 rounded">Best value</span>}
             </div>
             <p className="font-display text-5xl leading-tight text-ink-900 mt-1">{formatNaira(p.priceNaira)}</p>
-            <p className="mt-1 text-base font-semibold text-brand-700">{p.credits} credits</p>
+            {p.wasPriceNaira && <p className="text-sm text-ink-500 line-through">{formatNaira(p.wasPriceNaira)}</p>}
+            <p className="mt-1 text-base font-semibold text-brand-700">
+              {p.credits} credits{p.bonusCredits > 0 && <span className="ml-1.5 text-xs font-bold text-emerald-700">incl. {p.bonusCredits} bonus</span>}
+            </p>
             <p className="mt-1 text-sm text-ink-700 flex-1">{p.blurb}</p>
             {payable && (
               <div className="mt-4">
@@ -148,7 +160,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
               {payments.map((p) => (
                 <li key={p.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-ink-800">{purchaseCredits(p.amount, p.credits)} credits · {formatNaira(p.amount / 100)}</p>
+                    <p className="text-ink-800">{purchaseCredits(p.amount, p.credits, p.createdAt)} credits · {formatNaira(p.amount / 100)}</p>
                     <p className="text-xs text-ink-500 truncate">{format(p.createdAt, 'd MMM yyyy')} · Ref {p.reference}</p>
                   </div>
                   <span className={cn('text-xs font-semibold', p.status === 'SUCCESS' ? 'text-emerald-700' : 'text-red-600')}>

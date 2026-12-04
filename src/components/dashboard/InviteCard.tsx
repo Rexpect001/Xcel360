@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Check, Copy, Gift, Share2 } from 'lucide-react'
-import { REFERRAL_CREDITS } from '@/lib/billing'
 import { cn } from '@/lib/utils'
 
 interface Referral {
@@ -15,10 +14,10 @@ interface Referral {
 }
 
 /**
- * "Invite a friend, you both get 50 credits" card with the user's link.
+ * "Invite a friend, you both get N credits" card with the user's link.
  * `compact` is for dialogs (e.g. when a user runs out of credits).
  */
-export default function InviteCard({ compact = false, className }: { compact?: boolean; className?: string }) {
+export default function InviteCard({ compact = false, className, reward: rewardProp }: { compact?: boolean; className?: string; /** Credits per friend (from credit settings); the API's value wins once loaded. */ reward?: number }) {
   const [data, setData] = useState<Referral | null>(null)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -30,7 +29,10 @@ export default function InviteCard({ compact = false, className }: { compact?: b
       .catch(() => setFailed(true))
   }, [])
 
-  if (failed) return null
+  const reward = data?.reward ?? rewardProp
+  // Referral rewards switched off in admin settings
+  if (failed || reward === 0) return null
+  const amount = reward != null ? `${reward} ` : ''
 
   const message = data
     ? `I use Xcel360 to find scholarships and write my CV and SOP with AI. Sign up with my link and we both get ${data.reward} free AI credits: ${data.link}`
@@ -64,9 +66,9 @@ export default function InviteCard({ compact = false, className }: { compact?: b
           <Gift className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-bold text-ink-900">Invite a friend, you both get {REFERRAL_CREDITS} credits</h2>
+          <h2 className="font-bold text-ink-900">Invite a friend, you both get {amount}credits</h2>
           <p className="mt-0.5 text-sm text-ink-700">
-            When someone signs up with your link, {REFERRAL_CREDITS} credits land in each of your accounts. Use them on the CV, SOP and Cover Letter builders.
+            When someone signs up with your link, {amount}credits land in each of your accounts. Use them on the CV, SOP and Cover Letter builders.
           </p>
         </div>
       </div>

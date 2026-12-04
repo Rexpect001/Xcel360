@@ -1,7 +1,6 @@
 export const dynamic = 'force-dynamic'
 import { ok, preflight, withUser } from '@/lib/mobile/http'
 import { getOrCreateReferralCode, referralLink, referralStats } from '@/lib/referrals'
-import { REFERRAL_CREDITS, REFERRAL_MAX_REWARDS } from '@/lib/billing'
 
 export const OPTIONS = preflight
 
@@ -11,6 +10,6 @@ export async function GET(req: Request) {
     const code = await getOrCreateReferralCode(user.id)
     const stats = await referralStats(user.id)
     const appLink = `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'}/app?ref=${code}`
-    return ok({ code, link: referralLink(code), appLink, perFriend: REFERRAL_CREDITS, max: REFERRAL_MAX_REWARDS, ...stats })
+    return ok({ code, link: referralLink(code), appLink, perFriend: stats.reward, ...stats })
   })
 }

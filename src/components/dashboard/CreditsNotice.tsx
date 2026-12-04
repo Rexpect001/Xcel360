@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Coins, Infinity as InfinityIcon, Sparkles } from 'lucide-react'
 import { FREE_CREDITS, MIN_TOOL_CREDITS, REFERRAL_CREDITS } from '@/lib/billing'
+import type { CreditDisplay } from '@/lib/credit-settings'
 import { cn } from '@/lib/utils'
 
 /**
@@ -8,7 +9,15 @@ import { cn } from '@/lib/utils'
  * Rendered by server pages and by WritingToolForm, which passes its live balance so
  * the strip updates as soon as a draft is generated.
  */
-export default function CreditsNotice({ credits, cost }: { credits: number | null; /** This tool's price, used only to warn when the balance runs low (never shown). */ cost?: number }) {
+export default function CreditsNotice({ credits, cost, display }: {
+  credits: number | null
+  /** This tool's price, used only to warn when the balance runs low (never shown). */
+  cost?: number
+  /** Live values from the admin credit settings (the billing.ts defaults otherwise). */
+  display?: Pick<CreditDisplay, 'freeCredits' | 'minToolCredits' | 'referralCredits'>
+}) {
+  const FREE = display?.freeCredits ?? FREE_CREDITS
+  const REFERRAL = display?.referralCredits ?? REFERRAL_CREDITS
   if (credits === null) {
     return (
       <div className="mb-6 flex items-center gap-3 rounded-2xl border border-surface-200 bg-white px-4 py-3 shadow-soft">
@@ -22,11 +31,11 @@ export default function CreditsNotice({ credits, cost }: { credits: number | nul
     )
   }
 
-  const price = cost ?? MIN_TOOL_CREDITS
+  const price = cost ?? display?.minToolCredits ?? MIN_TOOL_CREDITS
   const uses = Math.floor(credits / price)
   const state = uses === 0 ? 'empty' : uses <= 1 ? 'low' : 'ok'
   // Meter is measured against the welcome grant, or the balance if it is bigger
-  const pct = Math.min(100, Math.round((credits / Math.max(FREE_CREDITS, credits)) * 100))
+  const pct = Math.min(100, Math.round((credits / Math.max(FREE, credits)) * 100))
 
   const tone = {
     ok: { box: 'border-surface-200 bg-white', icon: 'bg-brand-50 text-brand-700', bar: 'bg-brand-600' },
@@ -55,15 +64,15 @@ export default function CreditsNotice({ credits, cost }: { credits: number | nul
             role="meter"
             aria-label="Credit balance"
             aria-valuemin={0}
-            aria-valuemax={Math.max(FREE_CREDITS, credits)}
+            aria-valuemax={Math.max(FREE, credits)}
             aria-valuenow={credits}
           >
             <div className={cn('h-full rounded-full transition-[width] duration-500', tone.bar)} style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-ink-600">
             Editing, fixing issues and restoring versions are free.
-            {state !== 'ok' && (
-              <> <Link href="/dashboard/billing#invite" className="font-semibold text-emerald-800 underline underline-offset-2">Invite a friend</Link> and you both get {REFERRAL_CREDITS} free credits.</>
+            {state !== 'ok' && REFERRAL > 0 && (
+              <> <Link href="/dashboard/billing#invite" className="font-semibold text-emerald-800 underline underline-offset-2">Invite a friend</Link> and you both get {REFERRAL} free credits.</>
             )}
           </p>
         </div>

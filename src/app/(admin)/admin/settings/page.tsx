@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast'
 import AdSettingsPanel from '@/components/admin/AdSettingsPanel'
 import AppHighlightsPanel from '@/components/admin/AppHighlightsPanel'
+import CreditSettingsPanel from '@/components/admin/CreditSettingsPanel'
 
 export default function SiteSettingsPage() {
   const [loading, setLoading] = useState(true)
@@ -508,6 +509,8 @@ export default function SiteSettingsPage() {
             )}
           </button>
         </section>
+
+        <CreditSettingsPanel />
 
         <AppHighlightsPanel />
 

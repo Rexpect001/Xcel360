@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { grantCredits } from '@/lib/credits'
-import { REFERRAL_CREDITS, REFERRAL_MAX_REWARDS } from '@/lib/billing'
+import { getCreditSettings } from '@/lib/credit-settings'
 
 /** Cookie that carries a referral code from /signup?ref=CODE through sign-up (incl. Google). */
 export const REFERRAL_COOKIE = 'xcel_ref'
@@ -44,14 +44,20 @@ export async function getOrCreateReferralCode(userId: string): Promise<string> {
 }
 
 export async function referralStats(userId: string) {
-  const rewards = await prisma.creditEntry.count({ where: { userId, reason: 'REFERRAL', reference: { startsWith: 'referral-by:' } } })
-  return { rewards, credits: rewards * REFERRAL_CREDITS, remaining: Math.max(0, REFERRAL_MAX_REWARDS - rewards) }
+  const where = { userId, reason: 'REFERRAL', reference: { startsWith: 'referral-by:' } }
+  const [agg, s] = await Promise.all([
+    prisma.creditEntry.aggregate({ where, _count: true, _sum: { delta: true } }),
+    getCreditSettings(),
+  ])
+  const rewards = agg._count
+  // Earned so far (the reward may have changed over time), what each new friend brings now, and the cap
+  return { rewards, credits: agg._sum.delta ?? 0, remaining: Math.max(0, s.referralMaxRewards - rewards), reward: s.referralCredits, max: s.referralMaxRewards }
 }
 
 /**
  * Reward a new sign-up that came from a referral link: both people get
- * REFERRAL_CREDITS. Runs once per new user; ignores unknown codes, self-referral,
- * and referrers who have reached REFERRAL_MAX_REWARDS (the new user is still rewarded).
+ * the referral reward set in Admin > Site Settings. Runs once per new user; ignores unknown codes, self-referral,
+ * and referrers who have reached the referral cap (the new user is still rewarded).
  */
 export async function applyReferral(newUserId: string, code: unknown): Promise<'applied' | 'skipped'> {
   if (!isReferralCode(code)) return 'skipped'
@@ -66,9 +72,11 @@ export async function applyReferral(newUserId: string, code: unknown): Promise<'
   const referrerFirst = referrer.name?.split(' ')[0] || 'A friend'
   const newFirst = newUser?.name?.split(' ')[0] || 'A friend'
 
+  const { referralCredits } = await getCreditSettings()
+  if (referralCredits <= 0) return 'applied'
   await grantCredits({
     userId: newUserId,
-    amount: REFERRAL_CREDITS,
+    amount: referralCredits,
     reference: `referral-new:${newUserId}`,
     reason: 'REFERRAL',
     note: `Joined with ${referrerFirst}'s invite`,
@@ -79,7 +87,7 @@ export async function applyReferral(newUserId: string, code: unknown): Promise<'
   if (remaining > 0) {
     await grantCredits({
       userId: referrer.id,
-      amount: REFERRAL_CREDITS,
+      amount: referralCredits,
       reference: `referral-by:${newUserId}`,
       reason: 'REFERRAL',
       note: `${newFirst} joined with your invite`,

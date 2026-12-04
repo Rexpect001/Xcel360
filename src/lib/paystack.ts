@@ -91,7 +91,7 @@ export async function fulfilPayment(reference: string): Promise<FulfilResult> {
 
   // Settle the welcome grant / unit conversion first so a new purchase is never converted
   await ensureWallet(payment.userId)
-  const credits = purchaseCredits(payment.amount, payment.credits)
+  const credits = purchaseCredits(payment.amount, payment.credits, payment.createdAt)
   await prisma.$transaction([
     prisma.payment.update({
       where: { id: payment.id },

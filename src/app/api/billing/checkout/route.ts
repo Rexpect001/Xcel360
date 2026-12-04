@@ -4,7 +4,7 @@ import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { findPack } from '@/lib/billing'
+import { findOffer } from '@/lib/credit-settings'
 import { initializeTransaction, paystackConfigured } from '@/lib/paystack'
 
 export async function POST(req: NextRequest) {
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}))
-  const pack = findPack(body.packId)
+  const pack = await findOffer(body.packId)
   if (!pack) return NextResponse.json({ error: 'Unknown credit pack' }, { status: 400 })
 
   const reference = `x360_${Date.now().toString(36)}_${crypto.randomBytes(5).toString('hex')}`

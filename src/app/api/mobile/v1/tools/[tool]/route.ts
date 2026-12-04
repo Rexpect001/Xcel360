@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma'
 import { fail, ok, preflight, withUser } from '@/lib/mobile/http'
 import { WRITING_TOOLS, isToolId, opportunityPrefill } from '@/lib/writing-tools'
 import { getOpportunityContext, getOwnDraft, latestLaunchpadAnswers, toSummary } from '@/lib/writing-drafts'
-import { creditsFor } from '@/lib/billing'
+import { toolCost } from '@/lib/credit-settings'
 
 export const OPTIONS = preflight
 
@@ -50,7 +50,7 @@ export async function GET(req: Request, { params }: { params: { tool: string } }
       name: tool.name,
       tagline: tool.tagline,
       outputLabel: tool.outputLabel,
-      credits: creditsFor(tool.id),
+      credits: await toolCost(tool.id),
       fields: tool.fields,
       values,
       opportunity: opportunity ? { id: opportunity.id, title: opportunity.title, org: opportunity.org } : null,

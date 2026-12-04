@@ -59,6 +59,23 @@ export async function buyWithPlay(productId: string, accountId: string) {
   await iap()!.requestPurchase({ type: 'in-app', request: { google: { skus: [productId], obfuscatedAccountId: accountId } } })
 }
 
+/** Google's own price for each product (in the student's currency), keyed by product id. */
+export async function playPrices(productIds: string[]): Promise<Record<string, string>> {
+  if (!productIds.length || !(await connectBilling())) return {}
+  try {
+    const list = (await iap()!.fetchProducts({ skus: productIds, type: 'in-app' })) as unknown as { id?: string; productId?: string; displayPrice?: string }[] | null
+    const out: Record<string, string> = {}
+    for (const p of list ?? []) {
+      const id = p.id ?? p.productId
+      if (id && p.displayPrice) out[id] = p.displayPrice
+    }
+    return out
+  } catch (e) {
+    console.warn('[billing] could not load Play prices', e)
+    return {}
+  }
+}
+
 /** Consume after our server has added the credits, so the pack can be bought again. */
 export async function finishPlayPurchase(p: PlayPurchase) {
   await iap()?.finishTransaction({ purchase: p.raw as Purchase, isConsumable: true })

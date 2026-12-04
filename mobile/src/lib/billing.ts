@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, post } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
-import { buyWithPlay, finishPlayPurchase, type PlayPurchase } from '@/lib/play-billing'
+import { buyWithPlay, finishPlayPurchase, playPrices, type PlayPurchase } from '@/lib/play-billing'
 
 /**
  * Buying credits. The Play Store build must use Google Play Billing (Play policy for in-app
@@ -15,6 +15,11 @@ export const BILLING_METHOD: 'play' | 'paystack' =
 
 export interface CreditPackOffer {
   id: string; name: string; credits: number; drafts: number; price: string; blurb: string; featured: boolean; playProductId: string | null
+  /** Website price before an offer (Paystack only). */
+  was?: string | null
+  bonusCredits?: number
+  /** Offer label, e.g. "Back to school". */
+  promo?: string | null
 }
 
 export interface BillingInfo {
@@ -28,7 +33,22 @@ export interface BillingInfo {
 
 export function useBilling() {
   const { status } = useAuth()
-  return useQuery({ queryKey: ['billing'], queryFn: () => api<BillingInfo>('/billing'), enabled: status === 'authenticated', staleTime: 60_000 })
+  return useQuery({ queryKey: ['billing'], queryFn: loadBilling, enabled: status === 'authenticated', staleTime: 60_000 })
+}
+
+/**
+ * Packs from our server. In the Play Store build only packs with a Play product are shown,
+ * at Google's own price (set in Play Console), so the price on the button is what Google charges.
+ */
+async function loadBilling(): Promise<BillingInfo> {
+  const info = await api<BillingInfo>('/billing')
+  if (BILLING_METHOD !== 'play') return info
+  const sellable = info.packs.filter((p) => p.playProductId)
+  const prices = await playPrices(sellable.map((p) => p.playProductId!))
+  return {
+    ...info,
+    packs: sellable.map((p) => ({ ...p, price: prices[p.playProductId!] ?? '', was: null })),
+  }
 }
 
 export function useRefreshAfterPurchase() {
@@ -37,11 +57,13 @@ export function useRefreshAfterPurchase() {
 }
 
 /** Server check of a Play purchase, then consume it. Safe to call again for the same purchase. */
-export async function confirmPlayPurchase(p: PlayPurchase): Promise<{ credited: boolean; message: string }> {
+const adFreeNote = (days?: number) => (days ? ` Ads are off for ${days} days.` : '')
+
+export async function confirmPlayPurchase(p: PlayPurchase, adFreeDays?: number): Promise<{ credited: boolean; message: string }> {
   try {
     const r = await api<{ status: 'credited' | 'already'; credits: number }>('/billing/play', post({ productId: p.productId, purchaseToken: p.purchaseToken }))
     await finishPlayPurchase(p).catch(() => {})
-    return { credited: true, message: r.status === 'credited' ? `${r.credits} credits added. Ads are off for 7 days.` : 'Your credits are already in your account.' }
+    return { credited: true, message: r.status === 'credited' ? `${r.credits} credits added.${adFreeNote(adFreeDays)}` : 'Your credits are already in your account.' }
   } catch (e) {
     // Not consumed: Play keeps it, and the app retries on the next launch
     return { credited: false, message: e instanceof Error ? e.message : 'We could not confirm the purchase yet. We will retry.' }
@@ -63,7 +85,7 @@ export async function startPurchase(pack: CreditPackOffer, info: BillingInfo): P
   const result = await WebBrowser.openAuthSessionAsync(url, 'xcel360://billing')
   if (result.type !== 'success') return { done: true, message: 'If you paid, your credits will appear in a minute.' }
   const status = new URL(result.url.replace(/^[\w+.-]+:\/\//, 'https://app/')).searchParams.get('status')
-  if (status === 'credited' || status === 'already') return { done: true, message: `${pack.credits} credits added. Ads are off for 7 days.` }
+  if (status === 'credited' || status === 'already') return { done: true, message: `${pack.credits} credits added.${adFreeNote(info.adFreeDays)}` }
   if (status === 'failed') return { done: true, message: 'The payment did not go through. You have not been charged.' }
   return { done: true, message: 'Payment received. Your credits will appear in a minute.' }
 }

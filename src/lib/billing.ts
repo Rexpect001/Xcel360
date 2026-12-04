@@ -1,6 +1,7 @@
 /**
- * Credit pricing for the AI writing and Launchpad tools. Edit numbers here only;
- * every page, button and API reads from this file. Safe to import in the browser.
+ * Credit pricing for the AI writing and Launchpad tools. Safe to import in the browser.
+ * These numbers are DEFAULTS: admins change the live values in Admin > Site Settings >
+ * Credits & pricing (see credit-settings.ts, which every charge and grant reads).
  *
  * One "use" = one new AI draft. Fixing issues on a draft and restoring versions are free.
  */
@@ -83,12 +84,17 @@ export function legacyConversionDelta(oldBalance: number, legacyFreeGrant: numbe
 /** Old checkouts cost about N200-300 per credit (1 credit = 1 draft); new ones cost N50 or less. */
 const LEGACY_NAIRA_PER_CREDIT = 100
 
+/** Checkouts from before this date may be in the old units. Later prices are set by admins. */
+const LEGACY_CHECKOUT_BEFORE = new Date('2026-12-01T00:00:00Z')
+
 /**
  * Credits to add for a confirmed payment. Checkouts started before the Nov 2026
  * pricing were sold in old units, so they are converted to keep the drafts paid for.
+ * Only older checkouts are checked, so an admin's higher price never multiplies credits.
  */
-export function purchaseCredits(amountKobo: number, credits: number): number {
+export function purchaseCredits(amountKobo: number, credits: number, createdAt?: Date | string | null): number {
   if (credits <= 0) return 0
+  if (createdAt && new Date(createdAt) >= LEGACY_CHECKOUT_BEFORE) return credits
   return amountKobo / 100 / credits > LEGACY_NAIRA_PER_CREDIT ? credits * CREDITS_PER_USE : credits
 }
 

@@ -193,7 +193,7 @@ export default function ToolScreen() {
         {noCredits && (
           <Card style={{ backgroundColor: c.warnSoft, gap: space.sm }}>
             <Text variant="title" color={c.warn}>You need more credits</Text>
-            <Text variant="small">Buy a pack, watch a short ad for 10 credits, or invite a friend for 50. Editing and fixing issues stay free.</Text>
+            <Text variant="small">Buy a pack, watch a short ad, or invite a friend for free credits. Editing and fixing issues stay free.</Text>
             <Button label="Get credits" onPress={() => setSheet(true)} style={{ minHeight: 46 }} />
             <Button label="Invite a friend" kind="secondary" onPress={() => router.push('/me')} style={{ minHeight: 46 }} />
           </Card>

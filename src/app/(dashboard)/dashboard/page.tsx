@@ -18,7 +18,7 @@ import DashboardWelcome from '@/components/dashboard/DashboardWelcome'
 import PipelineGuide from '@/components/dashboard/PipelineGuide'
 import LatestNotice from '@/components/dashboard/LatestNotice'
 import { pageCredits } from '@/lib/credits-page'
-import { MIN_TOOL_CREDITS } from '@/lib/billing'
+import { creditDisplay } from '@/lib/credit-settings'
 import { cn } from '@/lib/utils'
 
 async function getDashboardData(userId: string) {
@@ -213,7 +213,7 @@ export default async function DashboardPage() {
                   <span className="font-semibold tabular-nums">{credits} credits</span>
                 )}
               </span>
-              <span className="text-xs font-semibold text-accent-200 shrink-0">{credits !== null && credits < MIN_TOOL_CREDITS ? 'Top up' : 'Top up or invite'}</span>
+              <span className="text-xs font-semibold text-accent-200 shrink-0">{credits !== null && credits < (await creditDisplay()).minToolCredits ? 'Top up' : 'Top up or invite'}</span>
             </Link>
             <ul className="mt-4 space-y-1">
               {TOOLS.map(({ href, label, icon: Icon, hint }) => (

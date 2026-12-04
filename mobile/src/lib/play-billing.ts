@@ -18,3 +18,7 @@ export async function buyWithPlay(_productId: string, _accountId: string) {
 }
 
 export async function finishPlayPurchase(_p: PlayPurchase) {}
+
+export async function playPrices(_productIds: string[]): Promise<Record<string, string>> {
+  return {}
+}

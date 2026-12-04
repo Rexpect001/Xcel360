@@ -7,7 +7,6 @@ import SessionProvider from '@/components/providers/SessionProvider'
 import AppShell from '@/components/layout/AppShell'
 import { ROLE_ACCESS, ROLE_LABELS, type UserRole } from '@/lib/permissions'
 import { dashboardNavGroups } from '@/lib/nav'
-import { FREE_CREDITS } from '@/lib/billing'
 import { useUnreadNotifications } from '@/components/dashboard/useUnreadNotifications'
 
 /** Fired by the writing tools with the new balance right after a draft. */
@@ -72,7 +71,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       }}
       promo={{
         title: 'AI credits',
-        text: `Every account gets ${FREE_CREDITS} free credits for the AI writing and Launchpad tools.`,
+        text: 'Every account gets free credits for the AI writing and Launchpad tools.',
         href: '/dashboard/billing',
         cta: 'See my credits',
       }}

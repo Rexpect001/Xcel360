@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { CREDITS_PER_USE, FREE_CREDITS, legacyConversionDelta } from '@/lib/billing'
+import { CREDITS_PER_USE, legacyConversionDelta } from '@/lib/billing'
+import { getCreditSettings } from '@/lib/credit-settings'
 
 /** Staff accounts use the tools without spending credits (testing, demos). */
 const UNLIMITED_ROLES = ['ADMIN', 'MANAGER']
@@ -27,7 +28,7 @@ export async function ensureWallet(userId: string) {
     const free = await prisma.creditEntry.findUnique({ where: { reference: `free:${userId}` }, select: { delta: true } })
     if (!free) {
       await prisma.creditEntry.create({
-        data: { userId, delta: FREE_CREDITS, reason: 'FREE_GRANT', reference: `free:${userId}`, note: 'Welcome credits' },
+        data: { userId, delta: (await getCreditSettings()).freeCredits, reason: 'FREE_GRANT', reference: `free:${userId}`, note: 'Welcome credits' },
       })
       return
     }

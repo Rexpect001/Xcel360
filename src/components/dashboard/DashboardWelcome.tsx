@@ -14,7 +14,7 @@ const STEPS = [
 /** Platform updates. Edit when something ships; returning users see this once a month. */
 const WHATS_NEW = [
   { Icon: Sparkles, text: 'CV Builder now has two tracks: Academic CV and Job / Industry CV.' },
-  { Icon: Gift, text: 'Invite a friend with your link and you both get 50 free AI credits.' },
+  { Icon: Gift, text: 'Invite a friend with your link and you both get free AI credits.' },
   { Icon: PenLine, text: 'AI drafts stay in your workspace for 30 days, then sit in Trash for 30 more so you can restore them.' },
 ]
 

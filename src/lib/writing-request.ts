@@ -6,7 +6,7 @@ import { finishAiRun, reserveAiRun } from '@/lib/ai-usage'
 import { PROMPT_VERSION, WRITING_MODEL, draftTitle, runWritingTool } from '@/lib/writing-engine'
 import { getOpportunityContext, getOwnDraft, pruneDrafts } from '@/lib/writing-drafts'
 import { getBalance, hasUnlimitedCredits, refundCredit, spendCredit } from '@/lib/credits'
-import { creditsFor } from '@/lib/billing'
+import { toolCost } from '@/lib/credit-settings'
 
 export interface WritingBody {
   tool?: unknown
@@ -69,7 +69,7 @@ export async function handleWritingRequest(user: WritingUser, body: WritingBody)
   }
   let paid = true
   try {
-    paid = !charged || (await spendCredit(userId, runId, WRITING_TOOLS[toolId].name, creditsFor(toolId)))
+    paid = !charged || (await spendCredit(userId, runId, WRITING_TOOLS[toolId].name, await toolCost(toolId)))
   } catch (error) {
     console.error('[writing] credit check failed', error)
     await finishAiRun(runId, { model: WRITING_MODEL, outcome: 'credit-error' }, false).catch(console.error)

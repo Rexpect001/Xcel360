@@ -15,6 +15,7 @@ import Modal from '@/components/ui/Modal'
 import CreditsNotice from '@/components/dashboard/CreditsNotice'
 import InviteCard from '@/components/dashboard/InviteCard'
 import { creditsFor } from '@/lib/billing'
+import type { CreditDisplay } from '@/lib/credit-settings'
 import { cn } from '@/lib/utils'
 
 const FORM_KEY = (id: string) => `xcel360_tool_${id}`
@@ -37,6 +38,7 @@ export default function WritingToolForm({
   opportunity = null,
   credits: initialCredits = null,
   launchpadAnswers = null,
+  display,
 }: {
   toolId: ToolId
   initialDraft?: InitialDraft | null
@@ -45,9 +47,11 @@ export default function WritingToolForm({
   credits?: number | null
   /** Launchpad only: idea/customer/problem from the user's latest Launchpad draft. */
   launchpadAnswers?: Record<string, string> | null
+  /** Live credit prices and rewards from the admin settings. */
+  display?: CreditDisplay
 }) {
   const tool = WRITING_TOOLS[toolId]
-  const cost = creditsFor(toolId)
+  const cost = display?.toolCredits[toolId] ?? creditsFor(toolId)
   const startup = toolId.startsWith('startup-')
   const { data: session } = useSession()
 
@@ -296,7 +300,7 @@ export default function WritingToolForm({
 
   return (
     <div className="space-y-5">
-      <CreditsNotice credits={credits} cost={cost} />
+      <CreditsNotice credits={credits} cost={cost} display={display} />
       {opportunity && (
         <div className="rounded-xl border border-brand-100 bg-brand-50 p-4 flex items-start gap-3">
           <Target className="h-5 w-5 text-brand-700 flex-shrink-0 mt-0.5" />
@@ -476,7 +480,7 @@ export default function WritingToolForm({
           </>
         }
       >
-        <InviteCard compact />
+        <InviteCard compact reward={display?.referralCredits} />
       </Modal>
 
       <Modal

@@ -70,7 +70,7 @@ const FEATURES = [
   {
     icon: PenLine,
     title: 'Write a stronger application',
-    text: 'AI tools draft your CV, statement of purpose and motivation letters from your own details, ready for you to edit in your voice. 100 free credits to start.',
+    text: 'AI tools draft your CV, statement of purpose and motivation letters from your own details, ready for you to edit in your voice. Free credits to start.',
   },
   {
     icon: RefreshCw,

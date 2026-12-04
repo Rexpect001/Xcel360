@@ -47,7 +47,7 @@ export default function Tools() {
   if (status !== 'authenticated') {
     return (
       <TabScreen title="Writing tools">
-        <SignInPrompt title="Write a stronger application" text="Create a free account to use the CV Builder, SOP Generator and more. You start with 100 AI credits." />
+        <SignInPrompt title="Write a stronger application" text="Create a free account to use the CV Builder, SOP Generator and more. You start with free AI credits." />
       </TabScreen>
     )
   }

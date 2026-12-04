@@ -78,14 +78,19 @@ export function CreditsSheet({ visible, onClose }: { visible: boolean; onClose: 
                     ) : null}
                   </View>
                   <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 24 }}>{p.credits} credits</Text>
+                  {p.promo || p.bonusCredits ? (
+                    <Text variant="small" color={c.ok} style={{ fontFamily: fonts.display }}>
+                      {[p.promo, p.bonusCredits ? `includes ${p.bonusCredits} bonus credits` : null].filter(Boolean).join(' · ')}
+                    </Text>
+                  ) : null}
                   <Text variant="small" muted>About {p.drafts} drafts. {p.blurb}</Text>
-                  <Button label={`Buy for ${p.price}`} kind={suggested ? 'primary' : 'secondary'} onPress={() => buy(p)} loading={busy === p.id} disabled={!!busy && busy !== p.id} />
+                  <Button label={p.price ? `Buy for ${p.price}${p.was ? ` (was ${p.was})` : ''}` : 'Buy'} kind={suggested ? 'primary' : 'secondary'} onPress={() => buy(p)} loading={busy === p.id} disabled={!!busy && busy !== p.id} />
                 </Card>
               )
             })}
 
             <Text variant="caption" muted style={{ textAlign: 'center' }}>
-              Any purchase also turns off ads for {info.adFreeDays} days.
+              {info.adFreeDays > 0 ? `Any purchase also turns off ads for ${info.adFreeDays} days.` : ''}
               {info.adFreeUntil ? ` Ads are off until ${new Date(info.adFreeUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.` : ''}
             </Text>
 

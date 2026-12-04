@@ -4,6 +4,7 @@ import { formatDistanceToNow } from 'date-fns'
 import DashHeader from '@/components/dashboard/DashHeader'
 import CreditsNotice from '@/components/dashboard/CreditsNotice'
 import { pageCredits } from '@/lib/credits-page'
+import { creditDisplay } from '@/lib/credit-settings'
 import { WRITING_TOOLS, TOOL_ORDER, isToolId } from '@/lib/writing-tools'
 import { getAuth } from '@/lib/auth'
 import { listOwnDrafts } from '@/lib/writing-drafts'
@@ -15,7 +16,7 @@ const ICONS = { cv: SquareUser, sop: ScrollText, 'cover-letter': Mail, 'cold-ema
 export default async function ToolsIndexPage() {
   const session = await getAuth()
   const recent = session?.user?.id ? await listOwnDrafts(session.user.id, 4).catch(() => []) : []
-  const credits = await pageCredits(session)
+  const [credits, display] = await Promise.all([pageCredits(session), creditDisplay()])
   return (
     <div>
       <DashHeader
@@ -24,7 +25,7 @@ export default async function ToolsIndexPage() {
         pro
         subtitle="Draft the documents every application asks for. Each tool uses only what you tell it, so the result sounds like you."
       />
-      <CreditsNotice credits={credits} />
+      <CreditsNotice credits={credits} display={display} />
       <div className="grid sm:grid-cols-2 gap-4">
         {TOOL_ORDER.map((id) => {
           const t = WRITING_TOOLS[id]

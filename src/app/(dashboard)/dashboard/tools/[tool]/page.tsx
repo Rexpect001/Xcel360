@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, FolderOpen } from 'lucide-react'
 import DashHeader from '@/components/dashboard/DashHeader'
 import { pageCredits } from '@/lib/credits-page'
+import { creditDisplay } from '@/lib/credit-settings'
 import WritingToolForm, { type InitialDraft } from '@/components/dashboard/WritingToolForm'
 import { WRITING_TOOLS, isToolId } from '@/lib/writing-tools'
 import { getAuth } from '@/lib/auth'
@@ -34,7 +35,7 @@ export default async function WritingToolPage({
 
   const oppId = initialDraft?.opportunityId ?? searchParams.opportunity
   const opp = !startup && oppId ? await getOpportunityContext(oppId) : null
-  const credits = await pageCredits(session)
+  const [credits, display] = await Promise.all([pageCredits(session), creditDisplay()])
   // A new Launchpad step starts with the idea/customer/problem from the last step
   const launchpadAnswers = startup && userId && !initialDraft ? await latestLaunchpadAnswers(userId) : null
 
@@ -55,6 +56,7 @@ export default async function WritingToolPage({
         initialDraft={initialDraft}
         opportunity={opp ? toSummary(opp) : null}
         credits={credits}
+        display={display}
         launchpadAnswers={launchpadAnswers}
       />
     </div>

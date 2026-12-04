@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 import crypto from 'crypto'
 import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
-import { findPack } from '@/lib/billing'
+import { findOffer } from '@/lib/credit-settings'
 import { initializeTransaction, paystackConfigured } from '@/lib/paystack'
 
 export const OPTIONS = preflight
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   return withUser(req, async (user) => {
     if (!paystackConfigured()) return fail('Payments are not available yet. Please try again later.', 503)
     const body = await readJson(req)
-    const pack = findPack(body?.packId)
+    const pack = await findOffer(body?.packId)
     if (!pack) return fail('Choose a credit pack.')
     const reference = `x360m_${Date.now().toString(36)}_${crypto.randomBytes(5).toString('hex')}`
     const amountKobo = pack.priceNaira * 100
