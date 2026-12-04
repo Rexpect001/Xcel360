@@ -8,7 +8,9 @@ import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Chip, Loading, Message, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { deadlineInfo, levels, urgencyColors } from '@/lib/format'
-import { useListing, useSaveToggle } from '@/lib/queries'
+import { useListing, useSaveToggle, useTrackerAction, useTrackerItem } from '@/lib/queries'
+import { stageColors, stageMeta } from '@/lib/tracker'
+import { useAuth } from '@/providers/auth-provider'
 import { maybeShowInterstitial, noteListingView, useAdConfig } from '@/lib/ads'
 import { track } from '@/lib/track'
 import { AdBanner } from '@/components/ad-banner'
@@ -30,6 +32,9 @@ export default function OpportunityScreen() {
   const insets = useSafeAreaInsets()
   const q = useListing(id)
   const save = useSaveToggle(id)
+  const { status: authStatus } = useAuth()
+  const tracked = useTrackerItem(id)
+  const trackAct = useTrackerAction(id)
   const ads = useAdConfig()
   const adsRef = useRef(ads.data)
   adsRef.current = ads.data
@@ -112,6 +117,33 @@ export default function OpportunityScreen() {
               </View>
             ))}
           </Card>
+
+          {authStatus === 'authenticated' && tracked.item?.application ? (
+            <TrackerPanel
+              stage={tracked.item.stage}
+              done={tracked.item.application.done}
+              total={tracked.item.application.total}
+              outcome={tracked.item.application.outcome}
+              onPress={() => router.push(`/track/${o.id}`)}
+            />
+          ) : !o.closed && authStatus === 'authenticated' && tracked.item !== undefined ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="albums-outline" size={20} color={c.onTint} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="title" style={{ fontSize: 15 }}>Applying for this?</Text>
+                <Text variant="caption" muted>Get a document checklist and deadline reminders.</Text>
+              </View>
+              <Button
+                label="Track"
+                kind="secondary"
+                loading={trackAct.isPending}
+                onPress={() => trackAct.mutate({ kind: 'stage', status: 'PREPARING' }, { onSuccess: () => router.push(`/track/${o.id}`) })}
+                style={{ minHeight: 44, paddingHorizontal: space.lg }}
+              />
+            </Card>
+          ) : null}
 
           {o.closed && (
             <Card style={{ backgroundColor: c.badSoft }}>
@@ -203,5 +235,26 @@ export default function OpportunityScreen() {
         <Button label={o.closed ? 'Closed' : 'Apply on official site'} icon="open-outline" onPress={apply} disabled={o.closed} style={{ flex: 1 }} />
       </View>
     </View>
+  )
+}
+
+/** "Your application" summary on a tracked listing; opens the tracker screen. */
+function TrackerPanel({ stage, done, total, outcome, onPress }: { stage: import('@/lib/types').Stage; done: number; total: number; outcome: string | null; onPress: () => void }) {
+  const c = useColors()
+  const meta = stageMeta(stage)
+  const st = stageColors(stage, c)
+  const detail = stage === 'RESULT' ? (outcome ? `Outcome: ${outcome}` : 'Result recorded') : stage === 'PREPARING' && total ? `${done} of ${total} documents ready` : meta.help
+  return (
+    <Card onPress={onPress} accessibilityLabel={`Your application: ${meta.title}. ${detail}. Open the tracker`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: st.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={meta.icon} size={20} color={st.fg} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="caption" muted>Your application</Text>
+        <Text variant="title" style={{ fontSize: 15 }}>{meta.title}</Text>
+        <Text variant="caption" muted>{detail}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={c.muted} />
+    </Card>
   )
 }

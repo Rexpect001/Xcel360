@@ -1,47 +1,78 @@
-import { FlatList, RefreshControl, View } from 'react-native'
+import { useMemo, useState } from 'react'
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native'
 import { router } from '@/lib/router'
 import { TabScreen } from '@/components/screen'
-import { ListingCard } from '@/components/listing-card'
+import { TrackerCard } from '@/components/tracker-card'
 import { SignInPrompt } from '@/components/sign-in-prompt'
-import { Button, Loading, Message, Text } from '@/components/ui'
+import { Button, Chip, Loading, Message, Text } from '@/components/ui'
 import { space, useColors } from '@/constants/theme'
-import { useSaved } from '@/lib/queries'
+import { useTracker } from '@/lib/queries'
+import { STAGES, countByStage } from '@/lib/tracker'
 import { useAuth } from '@/providers/auth-provider'
+import type { Stage } from '@/lib/types'
 
-/** Stage 1: the saved list (shared with the website). Pipeline lanes arrive in stage 2. */
+type Filter = 'ALL' | Stage
+
+const EMPTY: Record<Stage, string> = {
+  SAVED: 'Tap the bookmark on any scholarship to shortlist it here.',
+  PREPARING: 'Tap "Start preparing" on a saved listing to get a document checklist and reminders.',
+  SUBMITTED: 'Applications you have sent show here until you hear back.',
+  INTERVIEW: 'When you are invited to an interview, move the application here.',
+  RESULT: 'Record each result so you keep a full history of your applications.',
+}
+
+/** Saved tab = the application tracker (same pipeline as the website's dashboard). */
 export default function Saved() {
   const c = useColors()
   const { status } = useAuth()
-  const saved = useSaved()
+  const tracker = useTracker()
+  const [filter, setFilter] = useState<Filter>('ALL')
+
+  const items = useMemo(() => tracker.data ?? [], [tracker.data])
+  const counts = useMemo(() => countByStage(items), [items])
+  const shown = filter === 'ALL' ? items : items.filter((i) => i.stage === filter)
 
   if (status !== 'authenticated') {
     return (
-      <TabScreen title="Saved">
-        <SignInPrompt title="Keep your shortlist in one place" text="Sign in to save scholarships. Your list is shared with thexcel360.com, and you get reminders before each deadline." />
+      <TabScreen title="Applications">
+        <SignInPrompt title="Track every application in one place" text="Sign in to save scholarships, tick off documents and get reminders before each deadline. Your tracker is shared with thexcel360.com." />
       </TabScreen>
     )
   }
 
-  const items = saved.data ?? []
-  const open = items.filter((s) => !s.closed)
+  const preparing = counts.PREPARING
+  const summary = items.length
+    ? [preparing && `${preparing} preparing`, counts.SUBMITTED + counts.INTERVIEW && `${counts.SUBMITTED + counts.INTERVIEW} waiting to hear back`, counts.SAVED && `${counts.SAVED} saved`].filter(Boolean).join(' · ')
+    : ''
+
   return (
-    <TabScreen title="Saved">
+    <TabScreen title="Applications" subtitle={summary || undefined}>
       <FlatList
-        data={items}
-        keyExtractor={(s) => s.id}
+        data={shown}
+        keyExtractor={(i) => i.id}
         ListHeaderComponent={items.length ? (
-          <Text variant="caption" muted style={{ paddingBottom: space.md }}>
-            {open.length} open · {items.length - open.length} closed · soonest deadline first
-          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }} style={{ marginHorizontal: -space.lg }}>
+            <View style={{ width: space.lg - space.sm }} />
+            <Chip label="All" count={items.length} active={filter === 'ALL'} onPress={() => setFilter('ALL')} />
+            {STAGES.map((s) => (
+              <Chip key={s.id} label={s.title} icon={s.icon} count={counts[s.id]} active={filter === s.id} onPress={() => setFilter(s.id)} />
+            ))}
+            <View style={{ width: space.lg - space.sm }} />
+          </ScrollView>
         ) : undefined}
-        renderItem={({ item }) => <ListingCard item={item} saved />}
+        renderItem={({ item }) => <TrackerCard item={item} />}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
-        ListEmptyComponent={saved.isPending ? <Loading /> : saved.isError
-          ? <Message icon="cloud-offline-outline" title="Couldn't load your saved list" text={saved.error.message} action={<Button label="Try again" onPress={() => saved.refetch()} />} />
-          : <Message icon="bookmark-outline" title="Nothing saved yet" text="Tap the bookmark on any scholarship to keep it here. We'll remind you before it closes."
-              action={<Button label="Find scholarships" onPress={() => router.push('/explore')} />} />}
+        ListEmptyComponent={tracker.isPending ? <Loading /> : tracker.isError
+          ? <Message icon="cloud-offline-outline" title="Couldn't load your applications" text={tracker.error.message} action={<Button label="Try again" onPress={() => tracker.refetch()} />} />
+          : filter !== 'ALL'
+            ? <Message icon="file-tray-outline" title={`Nothing in ${STAGES.find((s) => s.id === filter)?.title} yet`} text={EMPTY[filter]} />
+            : <Message icon="bookmark-outline" title="Start your application tracker" text="Save scholarships you like, then move each one along: preparing, submitted, interview, result. We'll remind you before deadlines and tell you which documents are left."
+                action={<Button label="Find scholarships" onPress={() => router.push('/explore')} />} />}
+        ListFooterComponent={items.length ? (
+          <Text variant="caption" muted style={{ textAlign: 'center', paddingTop: space.lg }}>Shared with your dashboard on thexcel360.com</Text>
+        ) : undefined}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={saved.isRefetching} onRefresh={() => { void saved.refetch() }} tintColor={c.brand} />}
+        refreshControl={<RefreshControl refreshing={tracker.isRefetching} onRefresh={() => { void tracker.refetch() }} tintColor={c.brand} />}
       />
     </TabScreen>
   )

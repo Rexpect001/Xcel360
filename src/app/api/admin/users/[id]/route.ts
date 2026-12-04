@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { accountDeletes } from '@/lib/account-deletion'
 import { NextResponse } from 'next/server'
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -22,6 +23,6 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (!session || session.user.role !== 'ADMIN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   // Prevent deleting yourself
   if (params.id === session.user.id) return NextResponse.json({ error: 'Cannot delete your own account' }, { status: 400 })
-  await prisma.user.delete({ where: { id: params.id } })
+  await prisma.$transaction([...accountDeletes([params.id]), prisma.user.delete({ where: { id: params.id } })])
   return NextResponse.json({ ok: true })
 }

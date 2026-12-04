@@ -24,7 +24,7 @@ export interface LegalDoc {
 export const TERMS: LegalDoc = {
   title: 'Terms of Service',
   intro: 'The ground rules for using Xcel360 - what we provide, what we ask of you, and how we both stay protected.',
-  lastUpdated: 'January 2025',
+  lastUpdated: 'December 2026',
   sections: [
     {
       id: 'acceptance',
@@ -91,8 +91,25 @@ export const TERMS: LegalDoc = {
       ],
     },
     {
+      id: 'credits',
+      title: '7. Credits, Purchases & AI Writing Tools',
+      blocks: [
+        { p: "Browsing, saving and tracking opportunities, deadline reminders and the application tracker are free. Our AI writing tools (such as the CV builder, statement of purpose and cover letter drafts) use **credits**." },
+        { ul: [
+          'New accounts receive free starter credits. You can also earn credits by inviting friends or, in the app, by choosing to watch a short rewarded ad. The amounts are shown in the Platform and may change.',
+          'You can buy credit packs on thexcel360.com (paid through Paystack) or inside the mobile app (paid through Google Play or the App Store). Prices are shown before you pay, and app store prices may differ from website prices.',
+          'Each tool shows how many credits it uses before you start. Credits are taken when a draft is created. If a draft fails because of an error on our side, the credits are returned.',
+          'Credits have no cash value, cannot be transferred or exchanged for money, and are tied to your account. Credits on an account that is deleted are lost.',
+          'We may change credit prices, pack sizes and offers at any time. Changes do not affect credits you already hold.',
+        ] },
+        { p: "**Refunds:** if you are charged but do not receive your credits, or a payment is taken twice, contact us and we will add the credits or refund you. Purchases made through Google Play or the App Store follow that store's refund process. Apart from this, credit purchases are not refundable, except where the law requires." },
+        { p: "**AI-generated drafts:** drafts are written by an AI system from the information you give. They can contain mistakes, so review and edit every draft before you use it. You are responsible for what you submit, and it must be true and your own work where the provider requires it. You own the drafts you create. We do not guarantee that any draft will lead to admission, funding or a job." },
+        { p: '**Ads:** the free version of the app shows ads. Buying a credit pack, on the website or in the app, turns ads off in the app for a limited period, as shown in the app.' },
+      ],
+    },
+    {
       id: 'disclaimers',
-      title: '7. Disclaimers & Limitation of Liability',
+      title: '8. Disclaimers & Limitation of Liability',
       blocks: [
         { p: 'The Platform is provided "**as is**" and "**as available**" without warranties of any kind. While we work to keep listings accurate and current, we do not warrant the completeness, accuracy, or availability of any third-party opportunity, and deadlines or requirements may change without notice.' },
         { p: 'To the maximum extent permitted by law, Xcel360 is not liable for any indirect, incidental, or consequential damages - including lost opportunities, funding, or data - arising from your use of the Platform.' },
@@ -100,14 +117,14 @@ export const TERMS: LegalDoc = {
     },
     {
       id: 'changes',
-      title: '8. Changes to These Terms',
+      title: '9. Changes to These Terms',
       blocks: [
         { p: 'We may update these terms from time to time. Material changes will be announced by email or a notice on the Platform, and the "last updated" date will be revised. Continued use after changes take effect constitutes acceptance.' },
       ],
     },
     {
       id: 'contact',
-      title: '9. Contact',
+      title: '10. Contact',
       blocks: [
         { p: 'Questions about these terms? Email [hello@thexcel360.com](mailto:hello@thexcel360.com) or visit our [contact page](/contact).' },
       ],

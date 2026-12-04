@@ -16,6 +16,8 @@ import { DEFAULT_CHECKLIST_ITEMS } from '@/types'
  * 3. Profile nudges: profiles under 50% complete hear that scholarships are waiting
  *    (at most weekly, 6 times in total).
  * 4. "Remind me later" follow-ups once the snooze passes.
+ * 5. Tracker: deadline reminders for applications being prepared say how many documents are
+ *    still unticked; submitted applications get "Did you hear back?" 14 and 45 days after the deadline.
  *
  * Each reminder carries answer buttons (on the phone and the website). Answers are stored on
  * the notification, update the student's application tracker and land in the activity log.
@@ -73,11 +75,12 @@ function fmtDate(d: Date) {
 
 type Draft = {
   userId: string
-  type: 'DEADLINE_REMINDER' | 'GENERAL'
+  type: 'DEADLINE_REMINDER' | 'GENERAL' | 'APPLICATION_UPDATE'
   title: string
   message: string
   link: string
-  kind: ReminderKind
+  /** Reminders with answer buttons; plain notices have none. */
+  kind?: ReminderKind
   opportunityId?: string
   matchScore?: number
   dedupeKey: string
@@ -106,7 +109,7 @@ async function deliver(drafts: Draft[]): Promise<number> {
     body: n.message,
     link: n.link,
     notificationId: n.id,
-    kind: n.kind as ReminderKind,
+    kind: (n.kind as ReminderKind | null) ?? null,
     opportunityId: n.opportunityId,
   }))
   await sendPush(pushes)
@@ -147,17 +150,24 @@ export async function runSmartReminders(now = new Date()) {
       select: { id: true, email: true, name: true, createdAt: true, profile: { select: profileSelect } },
     }),
     prisma.savedOpportunity.findMany({ where: { opportunityId: { in: withDays.map((o) => o.id) } }, select: { userId: true, opportunityId: true } }),
-    prisma.application.findMany({ where: { opportunityId: { in: withDays.map((o) => o.id) } }, select: { userId: true, opportunityId: true, status: true } }),
+    prisma.application.findMany({
+      where: { opportunityId: { in: withDays.map((o) => o.id) } },
+      select: { userId: true, opportunityId: true, status: true, checklist: { where: { completed: false }, select: { id: true } } },
+    }),
     // Anyone who already said "I have applied" for one of these stops hearing about it
     prisma.notification.findMany({ where: { response: 'APPLIED', opportunityId: { in: withDays.map((o) => o.id) } }, select: { userId: true, opportunityId: true } }),
   ])
 
   const tracked = new Map<string, Set<string>>() // userId -> opp ids saved or being prepared
   const done = new Set<string>() // `${userId}:${oppId}` already applied
+  const docsLeft = new Map<string, number>() // `${userId}:${oppId}` -> unticked documents while preparing
   for (const s of saved) tracked.set(s.userId, (tracked.get(s.userId) ?? new Set()).add(s.opportunityId))
   for (const a of apps) {
     if ((DONE_STATUSES as readonly string[]).includes(a.status)) done.add(`${a.userId}:${a.opportunityId}`)
-    else tracked.set(a.userId, (tracked.get(a.userId) ?? new Set()).add(a.opportunityId))
+    else {
+      tracked.set(a.userId, (tracked.get(a.userId) ?? new Set()).add(a.opportunityId))
+      if (a.status === 'PREPARING' && a.checklist.length) docsLeft.set(`${a.userId}:${a.opportunityId}`, a.checklist.length)
+    }
   }
   for (const n of answered) if (n.opportunityId) done.add(`${n.userId}:${n.opportunityId}`)
 
@@ -184,7 +194,9 @@ export async function runSmartReminders(now = new Date()) {
         userId: user.id,
         type: 'DEADLINE_REMINDER',
         title: o.days === 1 ? `Last call: closes tomorrow` : `Deadline ${when(o.days)}`,
-        message: `"${o.title}" closes on ${fmtDate(o.deadline as Date)}. How is your application going?`,
+        message: docsLeft.has(`${user.id}:${o.id}`)
+          ? `"${o.title}" closes on ${fmtDate(o.deadline as Date)}. ${docsLeft.get(`${user.id}:${o.id}`)} document${docsLeft.get(`${user.id}:${o.id}`) === 1 ? '' : 's'} on your checklist still to get ready. How is it going?`
+          : `"${o.title}" closes on ${fmtDate(o.deadline as Date)}. How is your application going?`,
         link: `/opportunities/${o.id}`,
         kind: 'deadline',
         opportunityId: o.id,
@@ -228,12 +240,13 @@ export async function runSmartReminders(now = new Date()) {
 
   const profileSent = await sendProfileNudges(users, now, today)
   const followUps = await sendSnoozedFollowUps(now)
+  const resultAsks = await sendResultFollowUps(now)
 
-  const summary = { deadlineSent, tracked: trackedCount, matched: matchCount, profileSent, followUps, emails: emails.length }
+  const summary = { deadlineSent, tracked: trackedCount, matched: matchCount, profileSent, followUps, resultAsks, emails: emails.length }
   await logActivity({
     action: 'REMINDERS_SENT', resource: 'notification', source: 'system',
-    resourceName: `${deadlineSent + profileSent + followUps} reminders`,
-    details: `Deadline reminders: ${deadlineSent} (saved/tracked ${trackedCount}, new matches ${matchCount}); profile nudges: ${profileSent}; remind-me-later follow-ups: ${followUps}; emails: ${emails.length}`,
+    resourceName: `${deadlineSent + profileSent + followUps + resultAsks} reminders`,
+    details: `Deadline reminders: ${deadlineSent} (saved/tracked ${trackedCount}, new matches ${matchCount}); profile nudges: ${profileSent}; remind-me-later follow-ups: ${followUps}; "did you hear back" asks: ${resultAsks}; emails: ${emails.length}`,
   })
   return summary
 }
@@ -330,6 +343,47 @@ async function sendSnoozedFollowUps(now: Date) {
   // Each snooze fires once
   await prisma.notification.updateMany({ where: { id: { in: snoozed.map((s) => s.id) } }, data: { snoozeUntil: null } })
   return sent
+}
+
+/** Days after the deadline when a submitted application gets "Did you hear back?". */
+export const RESULT_ASK_DAYS = [14, 45]
+
+/** Submitted / interview applications whose deadline passed: ask for the result, so the tracker stays a true record. */
+async function sendResultFollowUps(now: Date) {
+  const oldest = new Date(now.getTime() - (Math.max(...RESULT_ASK_DAYS) + 1) * DAY)
+  const apps = await prisma.application.findMany({
+    where: {
+      status: { in: ['SUBMITTED', 'INTERVIEW'] },
+      opportunity: { deadline: { gte: oldest, lt: now } },
+      user: { status: 'ACTIVE' },
+    },
+    select: {
+      id: true, userId: true, status: true,
+      opportunity: { select: { id: true, title: true, deadline: true } },
+      user: { select: { profile: { select: { notifyInApp: true } } } },
+    },
+    take: 2000,
+  })
+  const drafts: Draft[] = []
+  for (const a of apps) {
+    if (a.user.profile?.notifyInApp === false || !a.opportunity.deadline) continue
+    const since = -daysLeft(a.opportunity.deadline, now)
+    if (!RESULT_ASK_DAYS.includes(since)) continue
+    const interview = a.status === 'INTERVIEW'
+    drafts.push({
+      userId: a.userId,
+      type: 'APPLICATION_UPDATE',
+      title: interview ? 'How did the interview go?' : 'Did you hear back?',
+      message: interview
+        ? `Any news after your interview for "${a.opportunity.title}"? Record the result in your tracker.`
+        : `Any news on "${a.opportunity.title}"? Move it to Interview or record the result in your tracker.`,
+      // The tracker itself: the website's pipeline, or the app's Tracker tab (lib/links.ts maps it)
+      link: '/dashboard/saved',
+      opportunityId: a.opportunity.id,
+      dedupeKey: `result:${a.id}:${since}`,
+    })
+  }
+  return deliver(drafts)
 }
 
 /**

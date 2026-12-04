@@ -28,9 +28,13 @@ function runs(line: string): Run[] {
   return out.length ? out : [{ text: '', bold: false }]
 }
 
+/** Characters Word rejects (it then calls the whole file corrupt): control codes except tab/newline. */
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F￾￿]/g
+
 export function parseDraft(text: string): Block[] {
   const blocks: Block[] = []
-  for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
+  for (const raw of text.replace(/\r\n?/g, '\n').replace(CONTROL, '').split('\n')) {
     const line = raw.trimEnd()
     const t = line.trim()
     if (!t) { if (blocks.length && blocks[blocks.length - 1].kind !== 'gap') blocks.push({ kind: 'gap' }); continue }
@@ -79,14 +83,29 @@ export async function draftToDocx(title: string, text: string): Promise<Buffer> 
 
 // ── PDF ─────────────────────────────────────────────────────────────────────
 
+// Built at run time: the website compiles for older JavaScript, which has no /u regex literals
+const MARKS = new RegExp(String.raw`\p{M}`, 'gu')
+const MARK = new RegExp(String.raw`\p{M}`, 'u')
+const EMOJI = new RegExp(String.raw`[\p{Extended_Pictographic}\u200B-\u200D\uFE0F]`, 'u')
+
 /** Standard PDF fonts only cover Western characters; swap or drop anything else. */
 function safe(font: PDFFont, s: string) {
-  const swapped = s.replace(/₦/g, 'NGN ').replace(/[−]/g, '-').replace(/\t/g, '    ')
+  const swapped = s.replace(/₦/g, 'NGN ').replace(/[\u2212\u2010\u2011]/g, '-').replace(/\t/g, '    ').replace(/[\u00A0\u2007\u202F]/g, ' ')
   let out = ''
   for (const ch of swapped) {
-    try { font.encodeText(ch); out += ch } catch { out += '?' }
+    if (canEncode(font, ch)) { out += ch; continue }
+    // Yoruba / Igbo / accented letters: keep the base letter (ọ -> o, ẹ́ -> e, ṣ -> s)
+    const base = ch.normalize('NFD').replace(MARKS, '')
+    if (base && base !== ch && canEncode(font, base)) { out += base; continue }
+    if (MARK.test(ch)) continue // a lone combining mark
+    if (EMOJI.test(ch)) continue // emoji and invisible joiners
+    out += '?'
   }
   return out
+}
+
+function canEncode(font: PDFFont, ch: string) {
+  try { font.encodeText(ch); return true } catch { return false }
 }
 
 export async function draftToPdf(title: string, text: string): Promise<Buffer> {
@@ -115,7 +134,19 @@ export async function draftToPdf(title: string, text: string): Promise<Buffer> {
       for (const p of line) { const t = safe(p.f, p.w); page.drawText(t, { x, y: y - size, size, font: p.f, color: ink }); x += p.f.widthOfTextAtSize(t, size) }
       y -= lh; line = []; width = 0
     }
+    // A word wider than the line (a long link) is cut into pieces that fit
+    const avail = maxW - indent
+    const pieces: { w: string; f: PDFFont }[] = []
     for (const p of words) {
+      if (/^\s+$/.test(p.w) || p.f.widthOfTextAtSize(safe(p.f, p.w), size) <= avail) { pieces.push(p); continue }
+      let cur = ''
+      for (const ch of p.w) {
+        if (cur && p.f.widthOfTextAtSize(safe(p.f, cur + ch), size) > avail) { pieces.push({ w: cur, f: p.f }, { w: ' ', f: p.f }); cur = '' }
+        cur += ch
+      }
+      if (cur) pieces.push({ w: cur, f: p.f })
+    }
+    for (const p of pieces) {
       const t = safe(p.f, p.w)
       const pw = p.f.widthOfTextAtSize(t, size)
       if (/^\s+$/.test(p.w)) { if (line.length) { line.push(p); width += pw } continue }

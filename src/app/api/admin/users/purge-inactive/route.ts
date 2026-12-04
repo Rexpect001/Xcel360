@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { accountDeletes } from '@/lib/account-deletion'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -15,8 +16,7 @@ export async function POST() {
 
     // Delete users who have NEVER logged in AND joined more than 2 years ago,
     // OR whose last login was more than 2 years ago
-    const result = await db.user.deleteMany({
-      where: {
+    const where = {
         role: 'USER', // never delete admins/editors/etc
         OR: [
           // Never logged in and joined 2+ years ago
@@ -24,8 +24,12 @@ export async function POST() {
           // Last login 2+ years ago
           { lastLoginAt: { lt: cutoff } },
         ],
-      },
-    })
+    }
+    const ids: string[] = (await db.user.findMany({ where, select: { id: true } })).map((u: { id: string }) => u.id)
+    if (!ids.length) return NextResponse.json({ deleted: 0 })
+    // Their suggestion history and log entries aren't linked by a foreign key, so they go first, explicitly
+    const ops = await prisma.$transaction([...accountDeletes(ids), prisma.user.deleteMany({ where: { id: { in: ids } } })])
+    const result = ops[ops.length - 1]
 
     return NextResponse.json({ deleted: result.count })
   } catch {

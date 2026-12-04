@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { accountDeletes } from '@/lib/account-deletion'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
     if (safeIds.length === 0) return NextResponse.json({ error: 'Cannot perform this action on your own account' }, { status: 400 })
 
     if (action === 'delete') {
-      await prisma.user.deleteMany({ where: { id: { in: safeIds } } })
+      await prisma.$transaction([...accountDeletes(safeIds), prisma.user.deleteMany({ where: { id: { in: safeIds } } })])
     } else {
       const status = action === 'suspend' ? 'SUSPENDED' : action === 'disable' ? 'DISABLED' : 'ACTIVE'
       await db.user.updateMany({ where: { id: { in: safeIds } }, data: { status } })

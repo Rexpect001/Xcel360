@@ -6,7 +6,7 @@ import { fonts, useColors } from '@/constants/theme'
 const ICONS = {
   home: ['home-outline', 'home'],
   explore: ['search-outline', 'search'],
-  saved: ['bookmark-outline', 'bookmark'],
+  saved: ['albums-outline', 'albums'],
   tools: ['create-outline', 'create'],
   me: ['person-circle-outline', 'person-circle'],
 } as const
@@ -39,7 +39,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="home" options={{ title: 'Home' }} />
       <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
-      <Tabs.Screen name="saved" options={{ title: 'Saved' }} />
+      <Tabs.Screen name="saved" options={{ title: 'Tracker' }} />
       <Tabs.Screen name="tools" options={{ title: 'Tools' }} />
       <Tabs.Screen name="me" options={{ title: 'Profile' }} />
     </Tabs>

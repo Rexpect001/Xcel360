@@ -196,3 +196,27 @@ export interface TopicDetail {
   stats: { total: number; fullyFunded: number; closingIn30: number; rolling: number; nextDeadline: string | null }
   listings: ListingCard[]
 }
+
+/** Application tracker (same pipeline as the website's dashboard). */
+export type Stage = 'SAVED' | 'PREPARING' | 'SUBMITTED' | 'INTERVIEW' | 'RESULT'
+export type ApplicationStatus = 'INTERESTED' | 'PREPARING' | 'SUBMITTED' | 'INTERVIEW' | 'RESULT'
+
+export interface ChecklistItem { id: string; item: string; completed: boolean }
+
+export interface TrackerItem extends ListingCard {
+  applicationLink: string | null
+  closed: boolean
+  saved: boolean
+  since: string
+  stage: Stage
+  application: {
+    id: string
+    status: ApplicationStatus
+    notes: string
+    outcome: string | null
+    updatedAt: string
+    checklist: ChecklistItem[]
+    done: number
+    total: number
+  } | null
+}

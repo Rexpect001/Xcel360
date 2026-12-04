@@ -7,7 +7,7 @@ import { api, apiBody, post } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
 import type {
   DraftSummary, HomeData, LegalDoc, ListingDetail, ListingPage, Me, NotificationItem, Profile, Referral, ReminderAnswer, SavedItem,
-  ToolForm, ToolSummary, TopicDetail, TopicSummary,
+  ToolForm, ToolSummary, TopicDetail, TopicSummary, TrackerItem, ApplicationStatus,
 } from '@/lib/types'
 import { setBadge } from '@/lib/push'
 
@@ -57,7 +57,7 @@ export function useAnswerReminder() {
         return { data, unread: data.filter((n) => !n.read).length }
       })
       // Answers update the application tracker and saved list on the server
-      for (const k of ['me', 'home', 'saved']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['me', 'home', 'saved', 'tracker']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }
@@ -176,6 +176,7 @@ export function useSaveToggle(id: string) {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['saved'] })
+      qc.invalidateQueries({ queryKey: ['tracker'] })
       qc.invalidateQueries({ queryKey: ['me', 'home'] })
     },
   })
@@ -191,4 +192,76 @@ export function useSaveToggle(id: string) {
   }, [status, isSaved, qc, id, mutation])
 
   return { saved: isSaved, toggle, pending: mutation.isPending, error: mutation.error }
+}
+
+// ── Application tracker ─────────────────────────────────────────────────────
+
+export function useTracker() {
+  const { status } = useAuth()
+  return useQuery({ queryKey: ['tracker'], queryFn: () => api<TrackerItem[]>('/tracker'), enabled: status === 'authenticated' })
+}
+
+/** The tracker entry for one listing (undefined while loading, null when not tracked). */
+export function useTrackerItem(opportunityId: string) {
+  const t = useTracker()
+  return { ...t, item: t.data ? t.data.find((i) => i.id === opportunityId) ?? null : undefined }
+}
+
+type TrackerAction =
+  | { kind: 'stage'; status: ApplicationStatus; outcome?: string }
+  | { kind: 'notes'; notes: string }
+  | { kind: 'tick'; itemId: string; completed: boolean }
+  | { kind: 'addDoc'; item: string }
+  | { kind: 'removeDoc'; itemId: string }
+  | { kind: 'stop'; unsave?: boolean }
+
+/** Every tracker change for one listing. Ticks update the screen straight away. */
+export function useTrackerAction(opportunityId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: TrackerAction): Promise<TrackerItem | null> => {
+      const base = `/tracker/${opportunityId}`
+      switch (a.kind) {
+        case 'stage': {
+          const exists = qc.getQueryData<TrackerItem[]>(['tracker'])?.find((i) => i.id === opportunityId)?.application
+          return exists || a.outcome
+            ? api<TrackerItem>(base, { method: 'PATCH', body: JSON.stringify({ status: a.status, outcome: a.outcome }) })
+            : api<TrackerItem>('/tracker', post({ opportunityId, status: a.status }))
+        }
+        case 'notes': return api<TrackerItem>(base, { method: 'PATCH', body: JSON.stringify({ notes: a.notes }) })
+        case 'tick': return api<TrackerItem>(`${base}/checklist`, { method: 'PATCH', body: JSON.stringify({ itemId: a.itemId, completed: a.completed }) })
+        case 'addDoc': return api<TrackerItem>(`${base}/checklist`, post({ item: a.item }))
+        case 'removeDoc': return api<TrackerItem>(`${base}/checklist?itemId=${encodeURIComponent(a.itemId)}`, { method: 'DELETE' })
+        case 'stop': await api(`${base}${a.unsave ? '?unsave=1' : ''}`, { method: 'DELETE' }); return null
+      }
+    },
+    onMutate: async (a) => {
+      if (a.kind !== 'tick') return
+      if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {})
+      await qc.cancelQueries({ queryKey: ['tracker'] })
+      qc.setQueryData<TrackerItem[]>(['tracker'], (prev) => prev?.map((i) => {
+        if (i.id !== opportunityId || !i.application) return i
+        const checklist = i.application.checklist.map((d) => (d.id === a.itemId ? { ...d, completed: a.completed } : d))
+        return { ...i, application: { ...i.application, checklist, done: checklist.filter((d) => d.completed).length } }
+      }))
+    },
+    onSuccess: (item, a) => {
+      qc.setQueryData<TrackerItem[]>(['tracker'], (prev) => {
+        if (!prev) return prev
+        if (a.kind === 'stop') return a.unsave ? prev.filter((i) => i.id !== opportunityId) : prev.map((i) => (i.id === opportunityId ? { ...i, application: null, stage: 'SAVED' } : i))
+        if (!item) return prev
+        return prev.some((i) => i.id === opportunityId) ? prev.map((i) => (i.id === opportunityId ? item : i)) : [...prev, item]
+      })
+      if (a.kind === 'stage' && a.status !== 'PREPARING' && Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+    },
+    onError: () => { qc.invalidateQueries({ queryKey: ['tracker'] }) },
+    onSettled: (_r, _e, a) => {
+      if (a.kind === 'stage' || a.kind === 'stop') {
+        // "Keep it saved" on something that was never saved removes it entirely: let the server decide
+        if (a.kind === 'stop') qc.invalidateQueries({ queryKey: ['tracker'] })
+        qc.invalidateQueries({ queryKey: ['saved'] })
+        qc.invalidateQueries({ queryKey: ['me', 'home'] })
+      }
+    },
+  })
 }
