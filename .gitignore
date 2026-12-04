@@ -47,3 +47,6 @@ Other Resources/
 .claude/
 
 .vercel
+
+# DNS zone exports (kept outside the repo)
+*-cloudflare.txt
