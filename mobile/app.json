@@ -20,7 +20,7 @@
         "backgroundColor": "#2266b1"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 11,
+      "versionCode": 12,
       "googleServicesFile": "./google-services.json"
     },
     "web": {
