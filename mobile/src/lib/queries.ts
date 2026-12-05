@@ -6,19 +6,36 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, apiBody, post } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
 import type {
-  DraftSummary, HomeData, LegalDoc, ListingDetail, ListingPage, Me, NotificationItem, Profile, Referral, ReminderAnswer, SavedItem,
+  DraftSummary, HomeData, ResourceItem, LegalDoc, ListingDetail, ListingPage, Me, NotificationItem, Profile, Referral, ReminderAnswer, SavedItem,
   ToolForm, ToolSummary, TopicDetail, TopicSummary, TrackerItem, ApplicationStatus,
 } from '@/lib/types'
 import { setBadge } from '@/lib/push'
+
+/** The app lists only unread notifications, at most this many: reading one clears it. */
+export const NOTIFICATION_LIMIT = 12
+type NoticeList = { data: NotificationItem[]; unread: number }
+
+/** Drop one notification (or all) from the cached list straight away. */
+function clearFromList(qc: ReturnType<typeof useQueryClient>, id: string | 'all') {
+  qc.setQueryData<NoticeList>(['notifications'], (prev) => {
+    if (!prev) return prev
+    const data = id === 'all' ? [] : prev.data.filter((n) => n.id !== id)
+    const unread = id === 'all' ? 0 : Math.max(0, prev.unread - (data.length < prev.data.length ? 1 : 0))
+    return { data, unread }
+  })
+}
 
 export function useNotifications() {
   const { status } = useAuth()
   return useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
-      const body = await apiBody<{ data: NotificationItem[]; unread: number }>('/notifications')
-      setBadge(body.unread)
-      return body
+      const body = await apiBody<NoticeList>('/notifications')
+      // Same rule as the server, so older servers behave the same
+      const data = body.data.filter((n) => !n.read).slice(0, NOTIFICATION_LIMIT)
+      const unread = Math.min(body.unread, NOTIFICATION_LIMIT)
+      setBadge(unread)
+      return { data, unread }
     },
     enabled: status === 'authenticated',
     refetchInterval: 2 * 60_000, // pick up new notices while the app is open
@@ -29,18 +46,15 @@ export function useMarkRead() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (arg: { id: string } | { all: true }) => api<{ unread: number }>('/notifications', { method: 'PATCH', body: JSON.stringify(arg) }),
-    onMutate: (arg) => {
-      qc.setQueryData<{ data: NotificationItem[]; unread: number }>(['notifications'], (prev) => {
-        if (!prev) return prev
-        const data = prev.data.map((n) => ('all' in arg || n.id === arg.id ? { ...n, read: true } : n))
-        return { data, unread: data.filter((n) => !n.read).length }
-      })
-    },
+    onMutate: (arg) => clearFromList(qc, 'all' in arg ? 'all' : arg.id),
     onSuccess: (res) => {
-      setBadge(res.unread)
-      qc.setQueryData<Me>(['me'], (m) => (m ? { ...m, unreadNotifications: res.unread } : m))
+      const unread = Math.min(res.unread, NOTIFICATION_LIMIT)
+      setBadge(unread)
+      qc.setQueryData<Me>(['me'], (m) => (m ? { ...m, unreadNotifications: unread } : m))
       qc.invalidateQueries({ queryKey: ['me', 'home'] })
     },
+    // Older unread ones beyond the first 12 move up into the list
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   })
 }
 
@@ -51,13 +65,10 @@ export function useAnswerReminder() {
     mutationFn: (arg: { id: string; response: ReminderAnswer }) =>
       api<{ message: string; response: ReminderAnswer }>('/notifications/respond', { method: 'POST', body: JSON.stringify(arg) }),
     onSuccess: (_res, arg) => {
-      qc.setQueryData<{ data: NotificationItem[]; unread: number }>(['notifications'], (prev) => {
-        if (!prev) return prev
-        const data = prev.data.map((n) => (n.id === arg.id ? { ...n, read: true, response: arg.response } : n))
-        return { data, unread: data.filter((n) => !n.read).length }
-      })
+      // An answered reminder counts as read, so it leaves the list
+      clearFromList(qc, arg.id)
       // Answers update the application tracker and saved list on the server
-      for (const k of ['me', 'home', 'saved', 'tracker']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['me', 'home', 'saved', 'tracker', 'notifications']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }
@@ -92,6 +103,11 @@ export function useToolForm(tool: string, opts: { draft?: string; opportunity?: 
 export function useDrafts() {
   const { status } = useAuth()
   return useQuery({ queryKey: ['drafts'], queryFn: () => api<DraftSummary[]>('/drafts'), enabled: status === 'authenticated' })
+}
+
+/** Templates and guides (public; changes rarely). */
+export function useResources() {
+  return useQuery({ queryKey: ['resources'], queryFn: () => api<ResourceItem[]>('/resources', {}, { auth: false }), staleTime: 30 * 60_000 })
 }
 
 export function useLegal(kind: 'terms' | 'privacy') {
@@ -135,13 +151,6 @@ export function useOpenCount() {
     queryFn: async () => (await apiBody<ListingPage>('/opportunities?page=1&pageSize=1')).total,
     staleTime: 60 * 60_000,
   })
-}
-
-/** "334" -> "300+", "87" -> "87": a round, honest headline number. */
-export function roundDown(n: number): string {
-  if (n < 100) return String(n)
-  const step = n < 1000 ? 50 : 100
-  return `${Math.floor(n / step) * step}+`
 }
 
 export function useListing(id: string) {

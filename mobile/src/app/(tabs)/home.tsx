@@ -6,7 +6,7 @@ import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
 import { QuickQuestion } from '@/components/quick-question'
 import { Highlights } from '@/components/highlights'
-import { HomeHero, Shortcuts } from '@/components/home-hero'
+import { OpenNowLine } from '@/components/open-now'
 import { AdBanner } from '@/components/ad-banner'
 import { useAdConfig, withFeedAds } from '@/lib/ads'
 import { track } from '@/lib/track'
@@ -50,18 +50,12 @@ function SignedInHome() {
     track({ type: 'DISMISS', opportunityId: id, surface: 'home', position })
   }
 
-  // The hero already says how many match, so drop the plain "N match your profile" card
-  const highlights = (d?.highlights ?? []).filter((h) => h.id !== 'matches')
-
   const header = d ? (
     <View style={{ gap: space.xl, paddingBottom: space.md, paddingTop: space.md }}>
-      <View style={{ gap: space.md }}>
-        <HomeHero line={d.matchCount > 0 ? `${d.matchCount} match your profile. Your best ones are below.` : 'Answer a few quick questions and we\'ll find your matches.'} />
-        <Shortcuts />
-      </View>
+      <OpenNowLine />
 
       {/* Swipeable highlights: new matches this week, deadlines, notices, promos */}
-      {highlights.length ? <Highlights items={highlights} /> : null}
+      {d.highlights?.length ? <Highlights items={d.highlights} /> : null}
 
       {/* Profile card only until the profile is complete */}
       {d.profileCompleteness < 100 && (
@@ -154,10 +148,15 @@ function GuestHome() {
 
   const header = (
     <View style={{ gap: space.xl, paddingBottom: space.md, paddingTop: space.md }}>
-      <HomeHero line="Free account: save them, get matched, and get a reminder before every deadline.">
-        <Button label="Join free" kind="light" onPress={() => router.push('/sign-up')} style={{ flex: 1, minHeight: 48 }} />
-        <Button label="Sign in" kind="outlineLight" onPress={() => router.push('/sign-in')} style={{ flex: 1, minHeight: 48 }} />
-      </HomeHero>
+      <OpenNowLine />
+      <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, gap: space.md }}>
+        <Text variant="heading" color={c.onHero}>Save scholarships and get deadline reminders</Text>
+        <Text variant="small" color={c.onHeroMuted}>Free account. Notifications on your phone before every deadline.</Text>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <Button label="Join free" kind="light" onPress={() => router.push('/sign-up')} style={{ flex: 1, minHeight: 48 }} />
+          <Button label="Sign in" kind="outlineLight" onPress={() => router.push('/sign-in')} style={{ flex: 1, minHeight: 48 }} />
+        </View>
+      </View>
       <TopicRow topics={popular} />
       <SectionHeader title="Closing in the next 30 days" />
     </View>

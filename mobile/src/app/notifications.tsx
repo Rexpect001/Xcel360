@@ -138,7 +138,7 @@ export default function NotificationsScreen() {
         title: 'Notifications',
         headerRight: () => unread > 0 ? (
           <Pressable accessibilityRole="button" onPress={() => mark.mutate({ all: true })} hitSlop={10}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 14 }} color={c.link}>Mark all read</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 14 }} color={c.link}>Clear all</Text>
           </Pressable>
         ) : null,
       }} />
@@ -172,7 +172,7 @@ export default function NotificationsScreen() {
         )}
         ListEmptyComponent={list.isPending ? <Loading /> : list.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load notifications" text={list.error.message} action={<Button label="Try again" onPress={() => { void list.refetch() }} />} />
-          : <Message icon="notifications-outline" title="You're all caught up" text="Deadline reminders, new matches and notices from Xcel360 appear here." />}
+          : <Message icon="notifications-outline" title="You're all caught up" text="New reminders and notices appear here. Once you open one, it clears." />}
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
         style={{ backgroundColor: c.bg }}
         refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch() }} tintColor={c.brand} />}

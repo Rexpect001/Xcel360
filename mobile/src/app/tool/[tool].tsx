@@ -136,7 +136,7 @@ export default function ToolScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
-      <Stack.Screen options={{ title: f.name }} />
+      <Stack.Screen options={{ title: '' }} />
       <CreditsSheet visible={sheet} onClose={() => setSheet(false)} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 4 }}>

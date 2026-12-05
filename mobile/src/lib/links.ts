@@ -18,6 +18,7 @@ export function appRouteFor(path: string): string | null {
     [/^\/dashboard\/notifications$/, () => '/notifications'],
     [/^\/dashboard\/(profile|billing)$/, () => '/me'],
     [/^\/(dashboard)?$/, () => '/home'],
+    [/^\/resources$/, () => '/writing/resources'],
     [/^\/(privacy|terms|contact)$/, (m) => `/info/${m[1]}`],
   ]
   for (const [re, to] of rules) {

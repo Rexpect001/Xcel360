@@ -220,3 +220,14 @@ export interface TrackerItem extends ListingCard {
     total: number
   } | null
 }
+
+/** A template or guide from Resources (same list as thexcel360.com/resources). */
+export interface ResourceItem {
+  id: string
+  title: string
+  description: string | null
+  category: string
+  kind: 'pdf' | 'doc' | 'text' | 'link'
+  size: number | null
+  downloadPath: string
+}

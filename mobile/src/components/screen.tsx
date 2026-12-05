@@ -4,7 +4,7 @@ import { router } from '@/lib/router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar, IconButton, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
-import { useMe } from '@/lib/queries'
+import { NOTIFICATION_LIMIT, useMe } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
 
 const LOGO = require('../../assets/xcel-blue.png')
@@ -39,7 +39,7 @@ export function Bell() {
   const { status } = useAuth()
   const me = useMe()
   if (status !== 'authenticated') return null
-  return <IconButton icon="notifications-outline" label="Notifications" badge={me.data?.unreadNotifications ?? 0} onPress={() => router.push('/notifications')} />
+  return <IconButton icon="notifications-outline" label="Notifications" badge={Math.min(me.data?.unreadNotifications ?? 0, NOTIFICATION_LIMIT)} onPress={() => router.push('/notifications')} />
 }
 
 /** Tab screen frame: greeting pill + bell on top, then a large headline. */

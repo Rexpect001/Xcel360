@@ -64,7 +64,7 @@ export default function WritingSection() {
           ) : !shown.length ? (
             section === 'drafts'
               ? <Message icon="folder-open-outline" title="No drafts yet" text="Drafts appear here after you generate one, and are kept for 30 days." action={<Button label="Start with your CV" onPress={() => router.push('/tool/cv')} />} />
-              : <Text variant="small" muted>Drafts you make here appear below, kept for 30 days.</Text>
+              : <Text variant="small" muted>No drafts yet. What you write with these tools shows up here for 30 days.</Text>
           ) : shown.map((d) => <DraftRow key={d.id} draft={d} />)}
         </View>
       </ScrollView>

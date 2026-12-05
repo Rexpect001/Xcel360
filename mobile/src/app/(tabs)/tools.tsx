@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshControl, ScrollView, View } from 'react-native'
+import { Alert, RefreshControl, ScrollView, View } from 'react-native'
 import { CreditsSheet } from '@/components/credits-sheet'
 import { router } from '@/lib/router'
 import { TabScreen } from '@/components/screen'
@@ -7,7 +7,7 @@ import { SignInPrompt } from '@/components/sign-in-prompt'
 import { SectionTile } from '@/components/writing'
 import { Button, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
-import { useDrafts, useMe, useToolList } from '@/lib/queries'
+import { useDrafts, useMe, useResources, useToolList } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
 
 /**
@@ -20,6 +20,7 @@ export default function Tools() {
   const me = useMe()
   const tools = useToolList()
   const drafts = useDrafts()
+  const resources = useResources()
   const [sheet, setSheet] = useState(false)
 
   if (status !== 'authenticated') {
@@ -79,6 +80,21 @@ export default function Tools() {
           text={draftCount ? 'Open, edit or export what you wrote' : 'Everything you generate is kept here for 30 days'}
           badge={drafts.isPending ? undefined : String(draftCount)}
           onPress={() => router.push('/writing/drafts')}
+        />
+        <SectionTile
+          icon="library-outline"
+          tone="hero"
+          title="Resources"
+          text="CV and SOP templates, guides and more"
+          badge={resources.data?.length ? String(resources.data.length) : undefined}
+          onPress={() => router.push('/writing/resources')}
+        />
+        <SectionTile
+          icon="swap-vertical-outline"
+          title="Transcript rescaler"
+          text="Convert your CGPA to other grading scales"
+          badge="Soon"
+          onPress={() => Alert.alert('Coming soon', 'The transcript rescaler arrives next month. We\'ll let you know when it\'s ready.')}
         />
       </ScrollView>
     </TabScreen>

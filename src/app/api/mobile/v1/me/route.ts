@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       createdAt: account.createdAt.toISOString(),
       profileCompleteness: profileCompleteness(account.profile),
       credits,
-      unreadNotifications: unread,
+      unreadNotifications: Math.min(unread, 12),
     })
   })
 }

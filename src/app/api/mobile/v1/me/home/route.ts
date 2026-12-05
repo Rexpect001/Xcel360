@@ -58,7 +58,7 @@ export async function GET(req: Request) {
       question: question ? { ...question, skipped: profile?.skippedQuestions ?? [] } : null,
       closingSoon: closing.map(({ opportunity: o }) => ({ id: o.id, title: o.title, org: o.company || o.hostOrg, deadline: o.deadline?.toISOString() ?? null })),
       latestNotice: latestNotice ? { ...latestNotice, createdAt: latestNotice.createdAt.toISOString() } : null,
-      unreadNotifications: unread,
+      unreadNotifications: Math.min(unread, 12),
       topics: POPULAR.map((slug) => SCHOLARSHIP_TOPICS.find((t) => t.slug === slug))
         .filter((t): t is NonNullable<typeof t> => !!t && isIndexable(counts.get(t.slug) ?? 0))
         .map((t) => ({ slug: t.slug, label: t.label, count: counts.get(t.slug) ?? 0 })),

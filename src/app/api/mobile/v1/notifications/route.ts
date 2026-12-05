@@ -4,19 +4,22 @@ import { ok, preflight, readJson, withUser } from '@/lib/mobile/http'
 
 export const OPTIONS = preflight
 
-/** GET the newest 50 notifications (same list as the website) and the unread count. */
+/** The app shows at most this many notifications, and only unread ones: reading one clears it. */
+const APP_LIMIT = 12
+
+/** GET the newest unread notifications (at most 12) and the unread count (capped the same). */
 export async function GET(req: Request) {
   return withUser(req, async (user) => {
     const [items, unread] = await Promise.all([
       prisma.notification.findMany({
-        where: { userId: user.id },
+        where: { userId: user.id, read: false },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        take: APP_LIMIT,
         select: { id: true, type: true, title: true, message: true, link: true, read: true, createdAt: true, kind: true, opportunityId: true, matchScore: true, response: true },
       }),
       prisma.notification.count({ where: { userId: user.id, read: false } }),
     ])
-    return ok(items.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })), { unread })
+    return ok(items.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })), { unread: Math.min(unread, APP_LIMIT) })
   })
 }
 
@@ -30,6 +33,6 @@ export async function PATCH(req: Request) {
       await prisma.notification.updateMany({ where: { id: body.id, userId: user.id }, data: { read: true } })
     }
     const unread = await prisma.notification.count({ where: { userId: user.id, read: false } })
-    return ok({ unread })
+    return ok({ unread: Math.min(unread, APP_LIMIT) })
   })
 }

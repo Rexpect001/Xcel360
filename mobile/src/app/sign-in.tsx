@@ -31,7 +31,7 @@ export default function SignIn() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in with Google, or your Xcel360 email and password.">
+    <AuthLayout title="Welcome back">
       <GoogleButton onError={setError} />
       <Field label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address"
         textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} placeholder="you@email.com" />
