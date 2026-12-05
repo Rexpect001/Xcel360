@@ -1,31 +1,38 @@
 import { Platform } from 'react-native'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import * as WebBrowser from 'expo-web-browser'
 import { API_URL, api } from '@/lib/api'
 import { getStoredSession } from '@/lib/storage'
 
 const EXT: Record<string, { ext: string; mime: string; uti?: string }> = {
   pdf: { ext: 'pdf', mime: 'application/pdf', uti: 'com.adobe.pdf' },
-  doc: { ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', uti: 'org.openxmlformats.wordprocessingml.document' },
-  text: { ext: 'txt', mime: 'text/plain', uti: 'public.plain-text' },
+  docx: { ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', uti: 'org.openxmlformats.wordprocessingml.document' },
+  doc: { ext: 'doc', mime: 'application/msword', uti: 'com.microsoft.word.doc' },
+  txt: { ext: 'txt', mime: 'text/plain', uti: 'public.plain-text' },
 }
+const KIND_EXT: Record<string, string> = { pdf: 'pdf', doc: 'docx', text: 'txt' }
 
 /**
- * Download a template or guide from Resources (public, no sign-in) and open the share sheet
- * so it can be opened in a PDF/Word app, saved to Files or sent on WhatsApp.
- * Unknown file types and the web preview open in the browser instead.
+ * Download a template or guide from Resources and open the share sheet, so it can be opened
+ * in a PDF/Word app, saved to Files or sent on WhatsApp. Needs the app sign-in (same rule as
+ * downloads on the website).
  */
-export async function shareResourceFile(r: { title: string; kind: string; downloadPath: string }) {
-  const url = `${API_URL}${r.downloadPath}`
-  const t = EXT[r.kind]
-  if (Platform.OS === 'web' || !t) {
-    await WebBrowser.openBrowserAsync(url)
-    return
-  }
+export async function shareResourceFile(r: { title: string; kind: string; ext?: string | null; downloadPath: string }) {
+  if (Platform.OS === 'web') throw new Error('Downloads are available in the app.')
+  await api('/me') // refreshes the sign-in token if it has expired
+  const session = await getStoredSession()
+  if (!session?.token) throw new Error('Please sign in to download templates.')
+
+  const ext = r.ext || KIND_EXT[r.kind] || 'pdf'
+  const t = EXT[ext] ?? { ext, mime: 'application/octet-stream' }
   const name = `${r.title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'xcel360-resource'}.${t.ext}`
-  const res = await FileSystem.downloadAsync(url, `${FileSystem.cacheDirectory}${name}`)
-  if (res.status !== 200) throw new Error('Could not download this file. Please try again.')
+  const res = await FileSystem.downloadAsync(`${API_URL}${r.downloadPath}`, `${FileSystem.cacheDirectory}${name}`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+  })
+  if (res.status !== 200) {
+    await FileSystem.deleteAsync(res.uri, { idempotent: true }).catch(() => {})
+    throw new Error(res.status === 401 ? 'Please sign in again.' : 'Could not download this file. Please try again.')
+  }
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this phone.')
   await Sharing.shareAsync(res.uri, { mimeType: t.mime, dialogTitle: name, UTI: t.uti })
 }

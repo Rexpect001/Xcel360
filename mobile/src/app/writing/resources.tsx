@@ -6,6 +6,8 @@ import { Button, Card, Loading, Message, SectionHeader, Text } from '@/component
 import { space, useColors } from '@/constants/theme'
 import { shareResourceFile } from '@/lib/draft-files'
 import { useResources } from '@/lib/queries'
+import { router } from '@/lib/router'
+import { useAuth } from '@/providers/auth-provider'
 import type { ResourceItem } from '@/lib/types'
 
 const ICON: Record<ResourceItem['kind'], keyof typeof Ionicons.glyphMap> = {
@@ -15,14 +17,22 @@ const KIND_LABEL: Record<ResourceItem['kind'], string> = { pdf: 'PDF', doc: 'Wor
 
 const sizeOf = (b: number | null) => (!b ? '' : b >= 1_000_000 ? ` · ${(b / 1_000_000).toFixed(1)} MB` : ` · ${Math.max(1, Math.round(b / 1000))} KB`)
 
-/** Templates and guides (CV, SOP, cover letters...) grouped by category. Tap to open or share. */
+/** Templates and guides (CV, SOP, cover letters...) grouped by category. Tap to open or share (needs sign-in). */
 export default function Resources() {
   const c = useColors()
   const res = useResources()
+  const { status } = useAuth()
   const [opening, setOpening] = useState<string | null>(null)
 
   const open = async (r: ResourceItem) => {
     if (opening) return
+    if (status !== 'authenticated') {
+      Alert.alert('Sign in to download', 'Templates and guides are free with an Xcel360 account.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Sign in', onPress: () => router.push('/sign-in') },
+      ])
+      return
+    }
     setOpening(r.id)
     try { await shareResourceFile(r) }
     catch (e) { Alert.alert('Could not open this file', e instanceof Error ? e.message : 'Please try again.') }

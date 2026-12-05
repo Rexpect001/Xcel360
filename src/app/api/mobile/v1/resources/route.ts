@@ -6,7 +6,7 @@ export const OPTIONS = preflight
 
 /**
  * GET the published templates and guides (same list as /resources on the site).
- * Public. Each file opens through /api/resources/:id/download, which counts the download.
+ * Public list. Files download through /api/mobile/v1/resources/:id/download, which needs the app sign-in.
  */
 export async function GET() {
   const rows = await (prisma as any).resource.findMany({
@@ -21,7 +21,8 @@ export async function GET() {
     category: r.category || 'Other',
     kind: kindOf(r.fileType, r.filename),
     size: r.fileSize ?? null,
-    downloadPath: `/api/resources/${r.id}/download`,
+    ext: extOf(r.filename),
+    downloadPath: `/api/mobile/v1/resources/${r.id}/download`,
   })))
 }
 
@@ -32,4 +33,10 @@ function kindOf(type: string | null, name: string | null): 'pdf' | 'doc' | 'text
   if (t.includes('word') || /\.docx?\b/.test(t)) return 'doc'
   if (t.includes('text/')) return 'text'
   return 'link'
+}
+
+/** The real file extension ("pdf", "docx", "doc"...), so the phone opens it with the right app. */
+function extOf(name: string | null): string | null {
+  const m = (name ?? '').toLowerCase().match(/\.([a-z0-9]{2,5})$/)
+  return m ? m[1] : null
 }

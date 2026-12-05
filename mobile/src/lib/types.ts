@@ -229,5 +229,6 @@ export interface ResourceItem {
   category: string
   kind: 'pdf' | 'doc' | 'text' | 'link'
   size: number | null
+  ext?: string | null
   downloadPath: string
 }
