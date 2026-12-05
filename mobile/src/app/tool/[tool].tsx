@@ -43,6 +43,8 @@ export default function ToolScreen() {
   const [sheet, setSheet] = useState(false)
   const [confirmRegenerate, setConfirmRegenerate] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Every hook must sit above the early returns below (loading / sign-in), or React crashes
+  const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null)
   // Google Play AI-content policy: let students flag offensive or wrong AI output
   const reportDraft = (id: string) => {
     const send = (reason: string) => api(`/drafts/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) })
@@ -110,7 +112,6 @@ export default function ToolScreen() {
   }
 
   // Real Word / PDF files from the server; unsaved edits are saved first so the file matches the screen
-  const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null)
   const exportFile = async (format: 'pdf' | 'docx') => {
     if (!draftId) return
     setExporting(format); setError('')
