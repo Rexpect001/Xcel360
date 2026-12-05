@@ -200,9 +200,23 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const CHUNK = provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
 
   let sent = 0, failed = 0, cursor = start
+  let lostClaim = false
 
   for (let i = 0; i < slice.length; i += CHUNK) {
     const chunkPos = slice.slice(i, i + CHUNK)
+
+    // Claim this chunk BEFORE sending: move the cursor only if nobody else has.
+    // Two runs on one campaign (Send + "Resume Batch Now", or cron + a click)
+    // used to read the same cursor and email the same people twice
+    // (2026-12-05: 280 duplicates). Now the second run finds the cursor moved
+    // and stops. A crash mid-chunk skips at most one chunk instead of repeating it.
+    const claim = await db.emailCampaign.updateMany({
+      where: { id: campaignId, sentCount: start + i },
+      data: { sentCount: start + i + chunkPos.length },
+    })
+    if (claim.count === 0) { lostClaim = true; break }
+    cursor = start + i + chunkPos.length
+
     const eligible = chunkPos.filter((e) => !unsubSet.has(e.toLowerCase()))
 
     if (eligible.length) {
@@ -230,12 +244,13 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
       }
     }
 
-    // Persist the cursor past this chunk (counting skipped unsubscribes) so a
-    // crash/timeout never re-sends already-processed recipients.
-    cursor = start + i + chunkPos.length
-    await db.emailCampaign.update({ where: { id: campaignId }, data: { sentCount: cursor } })
-
     if (Date.now() - started > TIME_BUDGET_MS) break // pause; resume/cron picks up the rest
+  }
+
+  // Another run owns the campaign now; leave its status alone
+  if (lostClaim) {
+    const now = await db.emailCampaign.findUnique({ where: { id: campaignId }, select: { sentCount: true, status: true } })
+    return { sent, failed, cursor: now?.sentCount ?? cursor, total, completed: now?.status === 'COMPLETED', status: now?.status ?? 'SENDING' }
   }
 
   const completed = cursor >= total
