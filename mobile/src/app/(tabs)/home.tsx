@@ -6,6 +6,7 @@ import { TabScreen } from '@/components/screen'
 import { ListingCard } from '@/components/listing-card'
 import { QuickQuestion } from '@/components/quick-question'
 import { Highlights } from '@/components/highlights'
+import { HomeHero, Shortcuts } from '@/components/home-hero'
 import { AdBanner } from '@/components/ad-banner'
 import { useAdConfig, withFeedAds } from '@/lib/ads'
 import { track } from '@/lib/track'
@@ -49,10 +50,18 @@ function SignedInHome() {
     track({ type: 'DISMISS', opportunityId: id, surface: 'home', position })
   }
 
+  // The hero already says how many match, so drop the plain "N match your profile" card
+  const highlights = (d?.highlights ?? []).filter((h) => h.id !== 'matches')
+
   const header = d ? (
-    <View style={{ gap: space.xl, paddingBottom: space.md }}>
+    <View style={{ gap: space.xl, paddingBottom: space.md, paddingTop: space.md }}>
+      <View style={{ gap: space.md }}>
+        <HomeHero line={d.matchCount > 0 ? `${d.matchCount} match your profile. Your best ones are below.` : 'Answer a few quick questions and we\'ll find your matches.'} />
+        <Shortcuts />
+      </View>
+
       {/* Swipeable highlights: new matches this week, deadlines, notices, promos */}
-      {d.highlights?.length ? <Highlights items={d.highlights} /> : null}
+      {highlights.length ? <Highlights items={highlights} /> : null}
 
       {/* Profile card only until the profile is complete */}
       {d.profileCompleteness < 100 && (
@@ -111,7 +120,7 @@ function SignedInHome() {
   ) : undefined
 
   return (
-    <TabScreen title="Find your fully funded scholarship" right={search}>
+    <TabScreen right={search}>
       {home.isPending ? <Loading /> : home.isError ? (
         <Message icon="cloud-offline-outline" title="Couldn't load your home" text={home.error.message} action={<Button label="Try again" onPress={() => { void home.refetch() }} />} />
       ) : (
@@ -144,22 +153,18 @@ function GuestHome() {
   const popular = [...(topics.data ?? [])].sort((a, b) => b.count - a.count).slice(0, 8)
 
   const header = (
-    <View style={{ gap: space.xl, paddingBottom: space.md }}>
-      <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, gap: space.md }}>
-        <Text variant="heading" color={c.onHero}>Save scholarships and get deadline reminders</Text>
-        <Text variant="small" color={c.onHeroMuted}>Free account. Notifications on your phone before every deadline.</Text>
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button label="Join free" kind="light" onPress={() => router.push('/sign-up')} style={{ flex: 1, minHeight: 48 }} />
-          <Button label="Sign in" kind="outlineLight" onPress={() => router.push('/sign-in')} style={{ flex: 1, minHeight: 48 }} />
-        </View>
-      </View>
+    <View style={{ gap: space.xl, paddingBottom: space.md, paddingTop: space.md }}>
+      <HomeHero line="Free account: save them, get matched, and get a reminder before every deadline.">
+        <Button label="Join free" kind="light" onPress={() => router.push('/sign-up')} style={{ flex: 1, minHeight: 48 }} />
+        <Button label="Sign in" kind="outlineLight" onPress={() => router.push('/sign-in')} style={{ flex: 1, minHeight: 48 }} />
+      </HomeHero>
       <TopicRow topics={popular} />
       <SectionHeader title="Closing in the next 30 days" />
     </View>
   )
 
   return (
-    <TabScreen title="Find your fully funded scholarship" right={search}>
+    <TabScreen right={search}>
       <FlatList
         data={items}
         keyExtractor={(m) => m.id}

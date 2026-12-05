@@ -128,6 +128,22 @@ export function useListings(filters: ListingQuery) {
   })
 }
 
+/** How many scholarships are open right now (public; one tiny request, cached for an hour). */
+export function useOpenCount() {
+  return useQuery({
+    queryKey: ['open-count'],
+    queryFn: async () => (await apiBody<ListingPage>('/opportunities?page=1&pageSize=1')).total,
+    staleTime: 60 * 60_000,
+  })
+}
+
+/** "334" -> "300+", "87" -> "87": a round, honest headline number. */
+export function roundDown(n: number): string {
+  if (n < 100) return String(n)
+  const step = n < 1000 ? 50 : 100
+  return `${Math.floor(n / step) * step}+`
+}
+
 export function useListing(id: string) {
   return useQuery({ queryKey: ['listing', id], queryFn: () => api<ListingDetail>(`/opportunities/${id}`) })
 }

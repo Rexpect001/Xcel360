@@ -21,6 +21,8 @@ const light = {
   onHeroMuted: '#dbeaf8', // 7.5:1 on hero
   tint: '#eef5fc',        // soft blue surface
   onTint: '#1a4880',      // 8.4:1 on tint
+  gold: '#f5c451',        // accent: big numbers on hero panels (5.7:1 on hero, 3.6:1 worst case on the gradient: large text only), icon discs
+  onGold: '#3a2600',      // text/icons on gold (8.9:1)
   ok: '#047857', okSoft: '#ecfdf5',     // 5.2:1
   warn: '#b45309', warnSoft: '#fffbeb', // 4.8:1
   bad: '#b91c1c', badSoft: '#fef2f2',   // 5.9:1
@@ -43,6 +45,8 @@ const dark: typeof light = {
   onHeroMuted: '#dbeaf8', // 9.2:1
   tint: '#14243a',
   onTint: '#b8d4f1',      // 10.2:1
+  gold: '#f5c451',        // 7.0:1 on hero
+  onGold: '#3a2600',
   ok: '#34d399', okSoft: '#0f2a22',
   warn: '#fbbf24', warnSoft: '#2a2110',
   bad: '#f87171', badSoft: '#2a1414',

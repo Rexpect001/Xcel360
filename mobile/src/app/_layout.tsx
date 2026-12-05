@@ -81,6 +81,7 @@ function Navigator() {
         <Stack.Screen name="opportunity/[id]" options={{ title: '' }} />
         <Stack.Screen name="topic/[slug]" options={{ title: '' }} />
         <Stack.Screen name="tool/[tool]" options={{ title: '' }} />
+        <Stack.Screen name="writing/[section]" options={{ title: '' }} />
         <Stack.Screen name="track/[id]" options={{ title: 'Application' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="info/[kind]" options={{ title: '' }} />
