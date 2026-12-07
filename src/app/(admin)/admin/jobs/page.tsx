@@ -64,13 +64,20 @@ export default function AdminJobsPage() {
 
   const load = () => {
     setLoading(true)
-    fetch('/api/admin/opportunities')
-      .then((r) => r.json())
-      .then((d) => {
-        const all = Array.isArray(d) ? d : []
-        setJobs(all.filter((j: any) => j.category === 'JOB' || j.category === 'INTERNSHIP'))
-        setLoading(false)
-      })
+    // The API returns { data, total } and filters one category at a time.
+    const get = (cat: string) =>
+      fetch(`/api/admin/opportunities?category=${cat}&limit=10000`)
+        .then((r) => r.json())
+        .then((d) => (Array.isArray(d?.data) ? d.data : []))
+        .catch(() => [])
+    Promise.all([get('JOB'), get('INTERNSHIP')]).then(([jobsList, internships]) => {
+      setJobs(
+        [...jobsList, ...internships].sort(
+          (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+      )
+      setLoading(false)
+    })
   }
 
   useEffect(() => { load() }, [])
