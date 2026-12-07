@@ -97,6 +97,7 @@ const emptyForm = {
   requiredDocs: ['CV', 'SOP', 'Transcripts', 'References'] as string[],
   status: 'OPEN',
   featured: false,
+  category: 'SCHOLARSHIP' as 'SCHOLARSHIP' | 'JOB' | 'INTERNSHIP',
 }
 
 export default function AdminOpportunitiesPage() {
@@ -153,7 +154,7 @@ export default function AdminOpportunitiesPage() {
 
   const fetchOpps = useCallback(async (q: string) => {
     setLoading(true)
-    const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), category: 'SCHOLARSHIP' })
     if (q) params.set('search', q)
     const res = await fetch(`/api/admin/opportunities?${params}`)
     const d = await res.json()
@@ -198,6 +199,7 @@ export default function AdminOpportunitiesPage() {
       requiredDocs: opp.requiredDocs ?? [],
       status: opp.status,
       featured: opp.featured,
+      category: opp.category ?? 'SCHOLARSHIP',
     })
     setModalOpen(true)
   }
@@ -217,7 +219,11 @@ export default function AdminOpportunitiesPage() {
       body: JSON.stringify(body),
     })
     if (res.ok) {
-      toast.success(editOpp ? 'Updated!' : 'Created!')
+      toast.success(
+        form.category !== 'SCHOLARSHIP'
+          ? `Saved as ${form.category === 'JOB' ? 'a job' : 'an internship'}. Find it under Jobs & Internships.`
+          : editOpp ? 'Updated!' : 'Created!'
+      )
       setModalOpen(false)
       fetchOpps(search)
     } else {
@@ -252,7 +258,7 @@ export default function AdminOpportunitiesPage() {
   const exportExcel = async () => {
     if (total === 0) { toast.error('No opportunities to export'); return }
     toast('Preparing export…', { icon: '⏳' })
-    const res = await fetch(`/api/admin/opportunities?limit=10000`)
+    const res = await fetch(`/api/admin/opportunities?limit=10000&category=SCHOLARSHIP`)
     const d = await res.json()
     const all: any[] = Array.isArray(d.data) ? d.data : []
     if (all.length === 0) { toast.error('No data returned'); return }
@@ -745,8 +751,15 @@ export default function AdminOpportunitiesPage() {
             onClick={openAdd}
             className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-colors"
           >
-            <Plus className="h-4 w-4" /> Add Opportunity
+            <Plus className="h-4 w-4" /> Add Scholarship
           </button>
+          <a
+            href="/admin/jobs"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 transition-colors"
+            title="Jobs and internships are managed on their own page"
+          >
+            <Building2 className="h-4 w-4" /> Post a Job / Internship
+          </a>
           <input
             ref={xlsxInputRef}
             type="file"
@@ -1212,10 +1225,34 @@ export default function AdminOpportunitiesPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editOpp ? 'Edit Opportunity' : 'Add Opportunity'}
+        title={editOpp ? 'Edit Scholarship' : 'Add Scholarship'}
         size="lg"
       >
         <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">Type</label>
+            <div className="flex gap-2">
+              {([['SCHOLARSHIP', 'Scholarship'], ['JOB', 'Job'], ['INTERNSHIP', 'Internship']] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, category: val }))}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                    form.category === val ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {form.category !== 'SCHOLARSHIP' && (
+              <p className="mt-2 rounded-lg bg-amber-50 border border-amber-100 px-3 py-2 text-xs text-amber-800">
+                This will be saved as {form.category === 'JOB' ? 'a job' : 'an internship'} and move to{' '}
+                <a href="/admin/jobs" className="font-semibold underline">Jobs &amp; Internships</a>, where you can add the company, salary and job type.
+                {!editOpp && ' For a new posting it is easier to start there.'}
+              </p>
+            )}
+          </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-gray-600 mb-1">Title *</label>
@@ -1455,7 +1492,7 @@ export default function AdminOpportunitiesPage() {
                   deadline: form.deadline || null,
                   programLevel: form.programLevel,
                   eligibility: form.eligibility,
-                  category: 'SCHOLARSHIP',
+                  category: form.category,
                 }}
               />
             </div>
