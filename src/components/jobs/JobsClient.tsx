@@ -308,7 +308,8 @@ export default function JobsClient({ initialJobs, mode }: Props) {
                       <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{job.country}</span>
                       <span className={`flex items-center gap-1 font-medium ${days <= 30 ? 'text-orange-500' : 'text-gray-500'}`}>
                         <Calendar className="h-3.5 w-3.5" />
-                        {days > 0 ? `${days}d left` : 'Closed'}
+                        {/* Only live postings reach this list: 0 days = closes today, 999 = no deadline */}
+                        {days >= 999 ? 'Rolling' : days > 0 ? `${days}d left` : 'Closes today'}
                       </span>
                     </div>
                   </Link>

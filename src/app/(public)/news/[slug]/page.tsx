@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/utils'
 import { ArrowLeft, Calendar, User } from 'lucide-react'
 import GoogleAd from '@/components/ads/GoogleAd'
 import { isArticleAdBreak } from '@/lib/ads'
+import { isThinPost } from '@/lib/thin-content'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -32,6 +33,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     // The same post is published at /resources/{slug}, which is what the sitemap
     // lists. Point Google there so the two copies don't compete in search.
     alternates: { canonical: `/resources/${post.slug}` },
+    ...(isThinPost(post.content) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: post.title,
       description: post.excerpt ?? undefined,
@@ -99,7 +101,7 @@ export default async function NewsArticlePage({ params }: { params: { slug: stri
               {paragraphs.map((p: string, i: number) => (
                 <Fragment key={i}>
                   <p className="text-gray-700 leading-[1.8] whitespace-pre-wrap">{p}</p>
-                  {isArticleAdBreak(i, paragraphs.length) && <GoogleAd placement="detail-inline" />}
+                  {!isThinPost(post.content) && isArticleAdBreak(i, paragraphs.length) && <GoogleAd placement="detail-inline" />}
                 </Fragment>
               ))}
             </div>

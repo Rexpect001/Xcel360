@@ -19,6 +19,7 @@ import { formatDate } from '@/lib/utils'
 import { ArrowLeft, BookOpen, Calendar, Tag, Clock } from 'lucide-react'
 import GoogleAd from '@/components/ads/GoogleAd'
 import { isArticleAdBreak } from '@/lib/ads'
+import { isThinPost } from '@/lib/thin-content'
 import JsonLd from '@/components/seo/JsonLd'
 import { breadcrumbLd, metaDescription } from '@/lib/seo/structured-data'
 
@@ -34,6 +35,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     description,
     keywords: [...post.tags, 'scholarship guide', 'study abroad tips', 'Xcel360'],
     alternates: { canonical: `/resources/${post.slug}` },
+    ...(isThinPost(post.content) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: post.title,
       description,
@@ -140,7 +142,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
               {paragraphs.map((p, i) => (
                 <Fragment key={i}>
                   <p className="whitespace-pre-wrap">{p}</p>
-                  {isArticleAdBreak(i, paragraphs.length) && <GoogleAd placement="detail-inline" className="not-prose" />}
+                  {!isThinPost(post.content) && isArticleAdBreak(i, paragraphs.length) && <GoogleAd placement="detail-inline" className="not-prose" />}
                 </Fragment>
               ))}
             </div>
