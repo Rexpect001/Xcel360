@@ -25,6 +25,7 @@ import TailorApplication from '@/components/opportunities/TailorApplication'
 import SaveButton from '@/components/ui/SaveButton'
 import GuestPrompt from '@/components/opportunities/GuestPrompt'
 import GoogleAd from '@/components/ads/GoogleAd'
+import { isLowValueListing } from '@/lib/thin-content'
 import JsonLd from '@/components/seo/JsonLd'
 import { breadcrumbLd, jobPostingLd, metaDescription } from '@/lib/seo/structured-data'
 
@@ -40,6 +41,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     description,
     keywords: [job.title, job.company ?? job.hostOrg, job.country, job.field, ...job.skills, 'jobs Africa'].filter(Boolean),
     alternates: { canonical: `/jobs/${job.id}` },
+    // Thin or expired listing: keep it out of search (and ads off below)
+    ...(isLowValueListing(job) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: job.title, description, url: `${BASE}/jobs/${job.id}`, type: 'article',
       // Use the stored static card if one exists; skip the auto-generated OG
@@ -175,7 +178,7 @@ export default async function JobDetailPage({ params }: { params: { id: string }
             </div>
 
             <GuestPrompt kind="job" />
-            <GoogleAd placement="detail-sidebar" shape="rectangle" />
+            {!isLowValueListing(job) && <GoogleAd placement="detail-sidebar" shape="rectangle" />}
           </div>
         </div>
       </div>

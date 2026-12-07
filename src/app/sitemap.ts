@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { SCHOLARSHIP_TOPICS } from '@/lib/scholarship-topics'
 import { isIndexable, topicCounts } from '@/lib/scholarship-topics-data'
+import { isThinListing, isThinPost } from '@/lib/thin-content'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const opportunities = await prisma.opportunity
     .findMany({
       where: liveOpportunityWhere(),
-      select: { id: true, updatedAt: true, category: true },
+      select: { id: true, updatedAt: true, category: true, description: true, eligibility: true },
       orderBy: { updatedAt: 'desc' },
     })
     .catch(() => [])
@@ -41,7 +42,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const basePathForCategory = (category: string) =>
     category === 'JOB' ? 'jobs' : category === 'INTERNSHIP' ? 'internships' : 'opportunities'
 
-  const oppPages: MetadataRoute.Sitemap = opportunities.map((o) => ({
+  // Thin listings are noindexed on their pages, so they are left out here too.
+  const oppPages: MetadataRoute.Sitemap = opportunities.filter((o) => !isThinListing(o)).map((o) => ({
     url: `${BASE}/${basePathForCategory(o.category)}/${o.id}`,
     lastModified: o.updatedAt,
     changeFrequency: 'weekly',
@@ -72,13 +74,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await (prisma as any).blogPost
     .findMany({
       where: { published: true },
-      select: { slug: true, updatedAt: true },
+      select: { slug: true, updatedAt: true, content: true },
       orderBy: { updatedAt: 'desc' },
     })
     .catch(() => [])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const resourcePages: MetadataRoute.Sitemap = posts.map((p: any) => ({
+  const resourcePages: MetadataRoute.Sitemap = posts.filter((p: any) => !isThinPost(p.content)).map((p: any) => ({
     url: `${BASE}/resources/${p.slug}`,
     lastModified: p.updatedAt,
     changeFrequency: 'monthly',

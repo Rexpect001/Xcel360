@@ -6,6 +6,7 @@ import { DEFAULT_OG_IMAGE } from '@/lib/og'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import OpportunitiesClient from '@/components/opportunities/OpportunitiesClient'
+import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import GoogleAd from '@/components/ads/GoogleAd'
 import PageHero from '@/components/layout/PageHero'
 import CategoryBrowse from '@/components/landing/CategoryBrowse'
@@ -93,7 +94,20 @@ export default async function OpportunitiesPage() {
         </Link>
       </PageHero>
       <GoogleAd placement="listing-top" shape="leaderboard" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6" />
-      <Suspense fallback={<div className="p-8 text-center">Loading...</div>}>
+      {/* The client list needs the URL's search params, so the server renders this
+          plain grid in its place: crawlers and first paint see real listings,
+          not an empty "Loading..." between two ads. */}
+      <Suspense
+        fallback={
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {opportunities.slice(0, 24).map((opp) => (
+                <OpportunityCard key={opp.id} opp={opp} />
+              ))}
+            </div>
+          </div>
+        }
+      >
         <OpportunitiesClient initialOpportunities={opportunities} />
       </Suspense>
       <GoogleAd placement="listing-top" shape="leaderboard" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10" />

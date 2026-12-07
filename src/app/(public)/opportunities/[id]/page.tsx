@@ -40,6 +40,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       'study abroad',
     ].filter(Boolean),
     alternates: { canonical: `/opportunities/${opp.id}` },
+    // Thin or expired listing: keep it out of search (and ads off below)
+    ...(isLowValueListing(opp) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: opp.title,
       description,
@@ -65,6 +67,7 @@ import {
 } from 'lucide-react'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import GoogleAd from '@/components/ads/GoogleAd'
+import { isLowValueListing } from '@/lib/thin-content'
 import BrandPattern from '@/components/brand/BrandPattern'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { shortenCacheAfterDbFailure } from '@/lib/isr'
@@ -335,7 +338,7 @@ export default async function OpportunityDetailPage({ params }: { params: { id: 
                 </dl>
               </div>
 
-              <GoogleAd placement="detail-sidebar" shape="rectangle" />
+              {!isLowValueListing(opp) && <GoogleAd placement="detail-sidebar" shape="rectangle" />}
             </aside>
           </div>
 
