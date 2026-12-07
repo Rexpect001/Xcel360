@@ -33,7 +33,7 @@ export default function TrackScreen() {
   if (t.isPending || item === undefined) return <><Stack.Screen options={{ title: '' }} /><Loading /></>
   if (t.isError) return <Message icon="cloud-offline-outline" title="Couldn't load this application" text={t.error.message} action={<Button label="Try again" onPress={() => t.refetch()} />} />
   if (!item) {
-    return <Message icon="file-tray-outline" title="Not in your tracker" text="This listing isn't saved or tracked any more." action={<Button label="Open the listing" onPress={() => router.replace(`/opportunity/${id}`)} />} />
+    return <Message icon="file-tray-outline" title="Not in your tracker" text="This listing is no longer in your tracker." action={<Button label="Open the listing" onPress={() => router.replace(`/opportunity/${id}`)} />} />
   }
 
   const app = item.application
@@ -126,7 +126,7 @@ export default function TrackScreen() {
             <Button label={next.label} icon={next.icon} loading={busy} onPress={() => move(next.status)} />
           )}
           {item.stage === 'SUBMITTED' && !choosingResult && (
-            <Button kind="ghost" label="Record result without interview" onPress={() => setChoosingResult(true)} />
+            <Button kind="ghost" label="Skip to result (no interview)" onPress={() => setChoosingResult(true)} />
           )}
           {item.stage === 'RESULT' && !choosingResult && (
             <Button kind="secondary" label="Change result" icon="create-outline" onPress={() => setChoosingResult(true)} />
@@ -189,7 +189,7 @@ export default function TrackScreen() {
         ) : (
           <Card style={{ backgroundColor: c.tint, gap: space.sm }}>
             <Text variant="title" color={c.onTint}>Get a document checklist</Text>
-            <Text variant="small" color={c.onTint}>Start preparing to get the documents this listing asks for as a checklist, and reminders that tell you what's left.</Text>
+            <Text variant="small" color={c.onTint}>Tap Start preparing to get a checklist of the documents this listing asks for, plus reminders of what's left.</Text>
           </Card>
         )}
 

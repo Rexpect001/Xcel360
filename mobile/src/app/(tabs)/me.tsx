@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native'
 import { router } from '@/lib/router'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
@@ -14,6 +14,7 @@ import { useMe, useProfile, useReferral } from '@/lib/queries'
 import { useAuth } from '@/providers/auth-provider'
 import type { Profile } from '@/lib/types'
 import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/theme-pref'
+import { pickAndUploadAvatar, removeAvatar } from '@/lib/avatar'
 
 const WHATSAPP = 'https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30'
 const LEVELS: NonNullable<Profile['level']>[] = ['Undergrad', 'Masters', 'PhD', 'Postdoc']
@@ -58,7 +59,7 @@ function ManageAccount() {
     Alert.alert('Delete your account?', 'This permanently deletes your profile, saved scholarships, drafts, credits and notifications. It cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Are you sure?', 'Your account will be deleted now.', [
+        text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Are you sure?', 'Your account and everything in it will be deleted straight away.', [
           { text: 'Keep my account', style: 'cancel' },
           {
             text: 'Yes, delete it', style: 'destructive', onPress: async () => {
@@ -85,11 +86,11 @@ function ManageAccount() {
   }
   return (
     <Card style={{ gap: space.sm }}>
-      <Text variant="title">Delete account</Text>
-      <Text variant="small" muted>Removes your profile, saved scholarships, drafts and credits for good.</Text>
+      <Text variant="title" color={c.bad}>Delete account</Text>
+      <Text variant="small" muted>Your profile, saved scholarships, drafts and credits will be permanently deleted. This cannot be undone.</Text>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Button label="Cancel" kind="secondary" onPress={() => setOpen(false)} style={{ flex: 1 }} />
-        <Button label="Delete" kind="ghost" icon="trash-outline" onPress={confirmDelete} style={{ flex: 1, borderWidth: 1, borderColor: c.bad }} />
+        <Button label="Delete" kind="danger" icon="trash-outline" onPress={confirmDelete} style={{ flex: 1 }} />
       </View>
     </Card>
   )
@@ -256,10 +257,53 @@ function InviteCard() {
           label="Share the app"
           kind="secondary"
           icon="phone-portrait-outline"
-          onPress={() => Share.share({ message: `I get scholarship deadline reminders on my phone with the Xcel360 app. Get it here (and we both get ${r.perFriend} free AI credits when you sign up): ${r.appLink}` }).catch(() => {})}
+          onPress={() => Share.share({ message: `I get scholarship deadline reminders on my phone with the Xcel360 app. Sign up with my link and we both get ${r.perFriend} free AI credits: ${r.appLink}` }).catch(() => {})}
         />
       ) : null}
     </Card>
+  )
+}
+
+/** Tap the avatar to choose or remove a profile picture (saved to the account). */
+function ProfilePhoto({ name, image }: { name: string; image: string | null }) {
+  const c = useColors()
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+
+  const run = async (task: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await task()
+      await qc.invalidateQueries({ queryKey: ['me'] })
+    } catch (e) {
+      Alert.alert('Could not update your photo', e instanceof Error ? e.message : 'Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const choose = () => run(pickAndUploadAvatar)
+  const onPress = () => {
+    if (busy) return
+    if (!image) return void choose()
+    Alert.alert('Profile picture', undefined, [
+      { text: 'Choose a new photo', onPress: () => void choose() },
+      { text: 'Remove photo', style: 'destructive', onPress: () => void run(removeAvatar) },
+      { text: 'Cancel', style: 'cancel' },
+    ])
+  }
+
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={image ? 'Change or remove profile picture' : 'Add a profile picture'} hitSlop={8}>
+      <Avatar name={name} uri={image} size={56} inverse />
+      {busy && (
+        <View style={{ position: 'absolute', inset: 0, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color="#ffffff" />
+        </View>
+      )}
+      <View style={{ position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: c.brand, borderWidth: 2, borderColor: c.hero, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="camera" size={11} color="#ffffff" />
+      </View>
+    </Pressable>
   )
 }
 
@@ -295,7 +339,7 @@ export default function Me() {
         {me.isPending ? <Loading /> : m ? (
           <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, gap: space.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <Avatar name={m.name ?? m.email} size={56} inverse />
+              <ProfilePhoto name={m.name ?? m.email} image={m.image} />
               <View style={{ flex: 1 }}>
                 <Text variant="heading" color={c.onHero} numberOfLines={1}>{m.name ?? 'Student'}</Text>
                 <Text variant="small" color={c.onHeroMuted} numberOfLines={1}>{m.email}</Text>

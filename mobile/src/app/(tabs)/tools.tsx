@@ -26,7 +26,7 @@ export default function Tools() {
   if (status !== 'authenticated') {
     return (
       <TabScreen title="Writing tools">
-        <SignInPrompt title="Write a stronger application" text="Create a free account to use the CV Builder, SOP Generator and more. You start with free AI credits." />
+        <SignInPrompt title="Write a stronger application" text="Create a free account to use the CV Builder, SOP Generator and more. Free AI credits are included." />
       </TabScreen>
     )
   }
@@ -94,7 +94,7 @@ export default function Tools() {
           title="Transcript rescaler"
           text="Convert your CGPA to other grading scales"
           badge="Soon"
-          onPress={() => Alert.alert('Coming soon', 'The transcript rescaler arrives next month. We\'ll let you know when it\'s ready.')}
+          onPress={() => Alert.alert('Coming soon', 'The transcript rescaler is on its way. We\'ll let you know when it\'s ready.')}
         />
       </ScrollView>
     </TabScreen>

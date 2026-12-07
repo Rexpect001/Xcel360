@@ -5,7 +5,11 @@ export function connectBilling(): Promise<boolean> {
   return Promise.resolve(false)
 }
 
-export function onPurchases(_onDone: (p: PlayPurchase) => void, _onError: (message: string, cancelled: boolean) => void) {
+export function playErrorMessage(_code: string): string {
+  return "The payment didn't go through, and you haven't been charged. Please try again."
+}
+
+export function onPurchases(_onDone: (p: PlayPurchase) => void, _onError: (message: string, cancelled: boolean, code: string) => void) {
   return () => {}
 }
 

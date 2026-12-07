@@ -20,8 +20,14 @@
         "backgroundColor": "#2266b1"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 12,
-      "googleServicesFile": "./google-services.json"
+      "versionCode": 13,
+      "googleServicesFile": "./google-services.json",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "output": "single",
@@ -63,7 +69,15 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Xcel360 uses your photos only when you choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "https://thexcel360.com",

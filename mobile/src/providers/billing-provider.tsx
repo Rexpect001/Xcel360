@@ -20,20 +20,26 @@ export function BillingProvider() {
 
   useEffect(() => {
     if (BILLING_METHOD !== 'play' || status !== 'authenticated') return
+    // Paid-for purchases our server hasn't credited yet (app closed mid-way, network drop)
+    const recover = async () => {
+      if (!(await connectBilling())) return
+      const pending = await unfinishedPurchases()
+      for (const p of pending) await confirmPlayPurchase(p)
+      if (pending.length) refresh()
+    }
     const stop = onPurchases(
       async (p) => {
         const r = await confirmPlayPurchase(p)
         refresh()
         Alert.alert(r.credited ? 'Thank you!' : 'Almost there', r.message)
       },
-      (message, cancelled) => { if (!cancelled) Alert.alert('Purchase not completed', message) },
+      (message, cancelled, code) => {
+        if (cancelled) return
+        Alert.alert('Payment not completed', message)
+        if (code === 'already-owned' || code === 'duplicate-purchase') void recover()
+      },
     )
-    void (async () => {
-      if (!(await connectBilling())) return
-      const pending = await unfinishedPurchases()
-      for (const p of pending) await confirmPlayPurchase(p)
-      if (pending.length) refresh()
-    })()
+    void recover()
     return stop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])

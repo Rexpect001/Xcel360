@@ -14,7 +14,7 @@ export async function GET(req: Request) {
       prisma.user.findUnique({
         where: { id: user.id },
         select: {
-          id: true, name: true, email: true, role: true, createdAt: true,
+          id: true, name: true, email: true, image: true, role: true, createdAt: true,
           profile: { select: { level: true, targetCountries: true, targetFields: true, courseOfStudy: true, degree: true, school: true, graduationYear: true, department: true, notifyEmail: true, notifyInApp: true } },
         },
       }),

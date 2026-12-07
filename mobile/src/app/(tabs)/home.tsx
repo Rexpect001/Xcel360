@@ -65,7 +65,7 @@ function SignedInHome() {
           </ProgressRing>
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="title">Finish your profile</Text>
-            <Text variant="small" muted>Sharper matches, fewer you can't apply for.</Text>
+            <Text variant="small" muted>Get better matches and skip ones you can't apply for.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </Pressable>
@@ -151,7 +151,7 @@ function GuestHome() {
       <OpenNowLine />
       <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, gap: space.md }}>
         <Text variant="heading" color={c.onHero}>Save scholarships and get deadline reminders</Text>
-        <Text variant="small" color={c.onHeroMuted}>Free account. Notifications on your phone before every deadline.</Text>
+        <Text variant="small" color={c.onHeroMuted}>Create a free account and get a reminder on your phone before every deadline.</Text>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Button label="Join free" kind="light" onPress={() => router.push('/sign-up')} style={{ flex: 1, minHeight: 48 }} />
           <Button label="Sign in" kind="outlineLight" onPress={() => router.push('/sign-in')} style={{ flex: 1, minHeight: 48 }} />

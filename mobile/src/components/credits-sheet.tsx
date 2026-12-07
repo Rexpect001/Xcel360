@@ -33,7 +33,7 @@ export function CreditsSheet({ visible, onClose }: { visible: boolean; onClose: 
         onClose()
       }
     } catch (e) {
-      Alert.alert('Purchase not started', e instanceof Error ? e.message : 'Please try again.')
+      Alert.alert('Payment not started', e instanceof Error ? e.message : 'Please try again.')
     } finally {
       setBusy(null)
     }
@@ -89,10 +89,12 @@ export function CreditsSheet({ visible, onClose }: { visible: boolean; onClose: 
               )
             })}
 
-            <Text variant="caption" muted style={{ textAlign: 'center' }}>
-              {info.adFreeDays > 0 ? `Any purchase also turns off ads for ${info.adFreeDays} days.` : ''}
-              {info.adFreeUntil ? ` Ads are off until ${new Date(info.adFreeUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.` : ''}
-            </Text>
+            {info.packs.length === 0 ? (
+              <Card style={{ gap: space.xs }}>
+                <Text variant="title">Credit packs aren't available yet</Text>
+                <Text variant="small" muted>You can't buy credits in the app right now. Please check back soon.</Text>
+              </Card>
+            ) : null}
 
             {rewarded?.enabled ? (
               <Card style={{ gap: space.sm }}>

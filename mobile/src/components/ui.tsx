@@ -5,6 +5,7 @@ import {
 } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
+import { Image } from 'expo-image'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
 
 type IconName = keyof typeof Ionicons.glyphMap
@@ -31,7 +32,7 @@ export function Text({ variant = 'body', muted, color, style, ...rest }: TextPro
   return <RNText {...rest} style={[VARIANTS[variant], { color: color ?? (muted ? c.muted : c.text) }, style]} />
 }
 
-type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'light' | 'outlineLight'
+type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'light' | 'outlineLight' | 'danger'
 
 /** Pill button. "light" / "outlineLight" are for brand-blue backgrounds. */
 export function Button({
@@ -53,6 +54,7 @@ export function Button({
     ghost: { bg: 'transparent', fg: c.link },
     light: { bg: '#ffffff', fg: '#1a4880' },
     outlineLight: { bg: 'transparent', fg: '#ffffff', border: 'rgba(255,255,255,0.55)' },
+    danger: { bg: 'transparent', fg: c.bad, border: c.bad },
   }
   const { bg, fg, border } = look[kind]
   return (
@@ -199,8 +201,22 @@ export function Monogram({ text, size = 34 }: { text: string; size?: number }) {
 }
 
 /** Initial in a brand circle (no photos stored). */
-export function Avatar({ name, size = 44, inverse }: { name?: string | null; size?: number; inverse?: boolean }) {
+export function Avatar({ name, size = 44, inverse, uri }: { name?: string | null; size?: number; inverse?: boolean; uri?: string | null }) {
   const c = useColors()
+  // Profile picture when the student has one, otherwise their initial
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: inverse ? '#ffffff' : c.brand }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        transition={150}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
+    )
+  }
   // inverse = white disc for use on the dark-blue panels
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: inverse ? '#ffffff' : c.brand, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no">

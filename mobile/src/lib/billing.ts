@@ -45,28 +45,27 @@ async function loadBilling(): Promise<BillingInfo> {
   if (BILLING_METHOD !== 'play') return info
   const sellable = info.packs.filter((p) => p.playProductId)
   const prices = await playPrices(sellable.map((p) => p.playProductId!))
+  // Only packs Google Play returned a price for can actually be bought; the rest would fail
   return {
     ...info,
-    packs: sellable.map((p) => ({ ...p, price: prices[p.playProductId!] ?? '', was: null })),
+    packs: sellable.filter((p) => prices[p.playProductId!]).map((p) => ({ ...p, price: prices[p.playProductId!], was: null })),
   }
 }
 
 export function useRefreshAfterPurchase() {
   const qc = useQueryClient()
-  return () => { for (const k of ['me', 'billing', 'ads']) qc.invalidateQueries({ queryKey: [k] }) }
+  return () => { for (const k of ['me", "billing", "ads']) qc.invalidateQueries({ queryKey: [k] }) }
 }
 
 /** Server check of a Play purchase, then consume it. Safe to call again for the same purchase. */
-const adFreeNote = (days?: number) => (days ? ` Ads are off for ${days} days.` : '')
-
-export async function confirmPlayPurchase(p: PlayPurchase, adFreeDays?: number): Promise<{ credited: boolean; message: string }> {
+export async function confirmPlayPurchase(p: PlayPurchase): Promise<{ credited: boolean; message: string }> {
   try {
     const r = await api<{ status: 'credited' | 'already'; credits: number }>('/billing/play', post({ productId: p.productId, purchaseToken: p.purchaseToken }))
     await finishPlayPurchase(p).catch(() => {})
-    return { credited: true, message: r.status === 'credited' ? `${r.credits} credits added.${adFreeNote(adFreeDays)}` : 'Your credits are already in your account.' }
+    return { credited: true, message: r.status === 'credited' ? `${r.credits} credits added to your balance.` : "These credits are already in your balance." }
   } catch (e) {
     // Not consumed: Play keeps it, and the app retries on the next launch
-    return { credited: false, message: e instanceof Error ? e.message : 'We could not confirm the purchase yet. We will retry.' }
+    return { credited: false, message: e instanceof Error ? e.message : "We received your payment but couldn't add the credits yet. We'll try again automatically." }
   }
 }
 
@@ -76,16 +75,16 @@ export async function confirmPlayPurchase(p: PlayPurchase, adFreeDays?: number):
  */
 export async function startPurchase(pack: CreditPackOffer, info: BillingInfo): Promise<{ done: boolean; message?: string }> {
   if (BILLING_METHOD === 'play') {
-    if (!pack.playProductId) return { done: true, message: 'This pack is not on sale in the app yet.' }
+    if (!pack.playProductId) return { done: true, message: "This pack isn't available in the app yet." }
     await buyWithPlay(pack.playProductId, info.playAccountId)
     return { done: false }
   }
-  if (!info.paystack) return { done: true, message: 'Payments are not available yet. Please try again later.' }
+  if (!info.paystack) return { done: true, message: "Payments aren't available right now. Please try again later." }
   const { url } = await api<{ url: string }>('/billing/paystack', post({ packId: pack.id }))
   const result = await WebBrowser.openAuthSessionAsync(url, 'xcel360://billing')
-  if (result.type !== 'success') return { done: true, message: 'If you paid, your credits will appear in a minute.' }
+  if (result.type !== 'success') return { done: true, message: 'If you paid, your credits will appear within a minute.' }
   const status = new URL(result.url.replace(/^[\w+.-]+:\/\//, 'https://app/')).searchParams.get('status')
-  if (status === 'credited' || status === 'already') return { done: true, message: `${pack.credits} credits added.${adFreeNote(info.adFreeDays)}` }
-  if (status === 'failed') return { done: true, message: 'The payment did not go through. You have not been charged.' }
-  return { done: true, message: 'Payment received. Your credits will appear in a minute.' }
+  if (status === 'credited' || status === 'already') return { done: true, message: `${pack.credits} credits added to your balance.` }
+  if (status === 'failed') return { done: true, message: "The payment didn't go through, and you haven't been charged." }
+  return { done: true, message: 'Payment received. Your credits will appear within a minute.' }
 }

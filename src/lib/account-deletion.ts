@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { logActivity, type LogSource } from '@/lib/activity-logger'
+import { deleteBlobByUrl } from '@/lib/blob-storage'
 
 /** Staff accounts are removed by another admin, never self-deleted (so the site can't lose its last admin). */
 const STAFF_ROLES = ['ADMIN', 'MANAGER', 'EDITOR', 'MODERATOR', 'MENTOR']
@@ -40,7 +41,7 @@ export function accountDeletes(userIds: string[], email?: string) {
  * The activity log keeps one line that the account was deleted, without personal details beyond the email.
  */
 export async function deleteOwnAccount(userId: string, source: LogSource, _req?: Request): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true } })
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, image: true } })
   if (!user) return { ok: false, error: 'Account not found.', status: 404 }
   if (STAFF_ROLES.includes(user.role)) {
     return { ok: false, error: 'Staff accounts cannot be deleted from here. Ask another admin to remove it.', status: 403 }
@@ -50,6 +51,8 @@ export async function deleteOwnAccount(userId: string, source: LogSource, _req?:
     prisma.emailSubscriber.deleteMany({ where: { email: { equals: user.email, mode: 'insensitive' } } }),
     prisma.user.delete({ where: { id: user.id } }),
   ])
+  // Their uploaded profile picture goes too (a Google photo URL isn't ours to delete)
+  await deleteBlobByUrl(user.image, 'avatars/')
   // The request is deliberately not logged: the note keeps the email only, not the IP address or device
   await logActivity({ userEmail: user.email, action: 'DELETE', resource: 'user', resourceName: user.email, details: 'Account deleted by its owner', source })
   return { ok: true }

@@ -172,7 +172,7 @@ export default function NotificationsScreen() {
         )}
         ListEmptyComponent={list.isPending ? <Loading /> : list.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load notifications" text={list.error.message} action={<Button label="Try again" onPress={() => { void list.refetch() }} />} />
-          : <Message icon="notifications-outline" title="You're all caught up" text="New reminders and notices appear here. Once you open one, it clears." />}
+          : <Message icon="notifications-outline" title="You're all caught up" text="Reminders and notices appear here. Each one clears once you open it." />}
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
         style={{ backgroundColor: c.bg }}
         refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch() }} tintColor={c.brand} />}

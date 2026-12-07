@@ -14,6 +14,7 @@ function Greeting() {
   const c = useColors()
   const dark = useColorScheme() === 'dark'
   const { status, user } = useAuth()
+  const me = useMe()
   if (status !== 'authenticated') {
     return <Image source={LOGO} style={{ width: 92, height: 18, ...(dark && { tintColor: '#ffffff' }) }} resizeMode="contain" accessibilityLabel="Xcel360" />
   }
@@ -25,7 +26,7 @@ function Greeting() {
       onPress={() => router.push('/me')}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.surface, borderRadius: radius.pill, paddingLeft: 4, paddingRight: space.lg, paddingVertical: 4, borderWidth: 1, borderColor: c.line }}
     >
-      <Avatar name={user?.name} size={38} />
+      <Avatar name={user?.name} uri={me.data?.image} size={38} />
       <View>
         <Text style={{ fontFamily: fonts.display, fontSize: 14 }}>Hi, {first}</Text>
         <Text variant="caption" muted>Welcome back!</Text>

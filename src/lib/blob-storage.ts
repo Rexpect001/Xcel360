@@ -62,3 +62,21 @@ export async function putBlob(
 
   return { url: client.url, pathname: blobName }
 }
+
+/**
+ * Delete an object we stored, given its public URL. URLs outside our container
+ * (e.g. a Google profile photo) are ignored. Never throws.
+ */
+export async function deleteBlobByUrl(url: string | null | undefined, prefix = '') {
+  if (!url) return
+  try {
+    const container = getContainerClient()
+    const base = `${container.url.replace(/\/$/, '')}/`
+    if (!url.startsWith(base)) return
+    const blobName = decodeURIComponent(url.slice(base.length).split('?')[0])
+    if (prefix && !blobName.startsWith(prefix)) return
+    await container.getBlockBlobClient(blobName).deleteIfExists()
+  } catch (e) {
+    console.error('[blob] delete failed', e instanceof Error ? e.message : e)
+  }
+}

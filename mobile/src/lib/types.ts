@@ -63,6 +63,8 @@ export interface Me {
   id: string
   name: string | null
   email: string
+  /** Profile picture URL (uploaded in the app, or their Google photo) */
+  image: string | null
   role: string
   createdAt: string
   profileCompleteness: number

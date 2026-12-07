@@ -155,7 +155,7 @@ export default function OpportunityScreen() {
             <View style={{ backgroundColor: c.tint, borderRadius: radius.lg, padding: space.lg, gap: space.md }}>
               <View style={{ gap: 4 }}>
                 <Text variant="title" color={c.onTint}>Tailor your application</Text>
-                <Text variant="small" color={c.onTint}>Draft documents written for this listing, right here in the app. You add your own experience.</Text>
+                <Text variant="small" color={c.onTint}>Get a CV, SOP or cover letter drafted for this listing. You add your own experience.</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
                 {tailor.map((tool) => (

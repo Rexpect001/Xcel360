@@ -35,7 +35,7 @@ export default function Saved() {
   if (status !== 'authenticated') {
     return (
       <TabScreen title="Applications">
-        <SignInPrompt title="Track every application in one place" text="Sign in to save scholarships, tick off documents and get reminders before each deadline. Your tracker is shared with thexcel360.com." />
+        <SignInPrompt title="Track every application in one place" text="Sign in to save scholarships, tick off documents and get reminders before each deadline. Your tracker also shows on thexcel360.com." />
       </TabScreen>
     )
   }
@@ -66,10 +66,10 @@ export default function Saved() {
           ? <Message icon="cloud-offline-outline" title="Couldn't load your applications" text={tracker.error.message} action={<Button label="Try again" onPress={() => tracker.refetch()} />} />
           : filter !== 'ALL'
             ? <Message icon="file-tray-outline" title={`Nothing in ${STAGES.find((s) => s.id === filter)?.title} yet`} text={EMPTY[filter]} />
-            : <Message icon="bookmark-outline" title="Start your application tracker" text="Save scholarships you like, then move each one along: preparing, submitted, interview, result. We'll remind you before deadlines and tell you which documents are left."
+            : <Message icon="bookmark-outline" title="Start your application tracker" text="Save scholarships you like, then move each one through the stages: preparing, submitted, interview and result. We'll remind you before each deadline and show which documents are left."
                 action={<Button label="Find scholarships" onPress={() => router.push('/explore')} />} />}
         ListFooterComponent={items.length ? (
-          <Text variant="caption" muted style={{ textAlign: 'center', paddingTop: space.lg }}>Shared with your dashboard on thexcel360.com</Text>
+          <Text variant="caption" muted style={{ textAlign: 'center', paddingTop: space.lg }}>Also on your dashboard at thexcel360.com</Text>
         ) : undefined}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
         refreshControl={<RefreshControl refreshing={tracker.isRefetching} onRefresh={() => { void tracker.refetch() }} tintColor={c.brand} />}

@@ -50,7 +50,7 @@ export default function ToolScreen() {
     const send = (reason: string) => api(`/drafts/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) })
       .then(() => Alert.alert('Thanks for telling us', 'Our team will review this draft. You can edit or regenerate it any time.'))
       .catch((e) => Alert.alert('Could not send the report', e instanceof Error ? e.message : 'Please try again.'))
-    Alert.alert('Report this draft', 'What is wrong with the AI-written text?', [
+    Alert.alert('Report this draft', "What's wrong with this draft?", [
       { text: 'Offensive or harmful', onPress: () => void send('offensive') },
       { text: 'Wrong or misleading', onPress: () => void send('misleading') },
       { text: 'Other problem', onPress: () => void send('other') },
@@ -74,7 +74,7 @@ export default function ToolScreen() {
   const dirty = !!draftId && output !== savedOutput
   const fixable = checks.some((ch) => ch.level === 'warn')
 
-  if (status !== 'authenticated') return <SignInPrompt title="Sign in to use the writing tools" text="Your drafts are saved to your account and shared with thexcel360.com." />
+  if (status !== 'authenticated') return <SignInPrompt title="Sign in to use the writing tools" text="Your drafts are saved to your account, so you can also open them on thexcel360.com." />
   if (form.isPending) return <Loading />
   if (form.isError || !f) return <Message icon="alert-circle-outline" title="Couldn't open this tool" text={form.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
 
@@ -194,7 +194,7 @@ export default function ToolScreen() {
         {noCredits && (
           <Card style={{ backgroundColor: c.warnSoft, gap: space.sm }}>
             <Text variant="title" color={c.warn}>You need more credits</Text>
-            <Text variant="small">Buy a pack, watch a short ad, or invite a friend for free credits. Editing and fixing issues stay free.</Text>
+            <Text variant="small">Buy a pack, watch a short ad or invite a friend to get more. Editing a draft and fixing issues are always free.</Text>
             <Button label="Get credits" onPress={() => setSheet(true)} style={{ minHeight: 46 }} />
             <Button label="Invite a friend" kind="secondary" onPress={() => router.push('/me')} style={{ minHeight: 46 }} />
           </Card>
@@ -267,7 +267,7 @@ export default function ToolScreen() {
               </Card>
             )}
             {checks.length === 0 && checked && !busy ? (
-              <Text variant="small" color={c.ok}>Passed our checks for made-up facts, clichés and length. Still read it carefully.</Text>
+              <Text variant="small" color={c.ok}>No problems found with facts, clichés or length. Read it through before you use it.</Text>
             ) : null}
           </View>
         ) : null}

@@ -35,14 +35,46 @@ const toPlay = (p: Purchase): PlayPurchase | null => {
   return token && p.purchaseState === 'purchased' ? { productId: p.productId, purchaseToken: token, raw: p } : null
 }
 
+/** Plain-language message for a Google Play billing error code. */
+export function playErrorMessage(code: string): string {
+  switch (code) {
+    case 'item-unavailable':
+    case 'sku-not-found':
+    case 'sku-offer-mismatch':
+      return "This credit pack isn't available on Google Play right now. Please try again later."
+    case 'billing-unavailable':
+    case 'iap-not-available':
+    case 'feature-not-supported':
+      return "Google Play can't take payments on this phone. Install Xcel360 from Google Play and sign in to the Play Store, then try again."
+    case 'network-error':
+    case 'service-timeout':
+    case 'service-disconnected':
+    case 'service-error':
+    case 'connection-closed':
+    case 'remote-error':
+      return "We couldn't reach Google Play. Check your internet connection and try again."
+    case 'pending':
+    case 'deferred-payment':
+      return 'Your payment is pending. Your credits will be added once Google Play confirms it.'
+    case 'already-owned':
+    case 'duplicate-purchase':
+      return "You already paid for this pack. We're adding the credits to your account now."
+    case 'developer-error':
+      return 'Something went wrong on our side. Please try again later.'
+    default:
+      return "The payment didn't go through, and you haven't been charged. Please try again."
+  }
+}
+
 /** Listen for completed and failed purchases (they arrive as events, not return values). */
-export function onPurchases(onDone: (p: PlayPurchase) => void, onError: (message: string, cancelled: boolean) => void) {
+export function onPurchases(onDone: (p: PlayPurchase) => void, onError: (message: string, cancelled: boolean, code: string) => void) {
   const m = iap()
   if (!m) return () => {}
   const a = m.purchaseUpdatedListener((p) => { const x = toPlay(p); if (x) onDone(x) })
   const b = m.purchaseErrorListener((e) => {
-    const code = String((e as { code?: string }).code ?? '')
-    onError(e.message ?? 'The purchase did not go through.', /cancel/i.test(code))
+    const code = String((e as { code?: string }).code ?? "").toLowerCase()
+    console.warn('[billing] purchase error', code, e.message)
+    onError(playErrorMessage(code), /cancel/.test(code), code)
   })
   return () => { a.remove(); b.remove() }
 }

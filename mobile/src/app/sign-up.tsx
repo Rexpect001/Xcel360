@@ -36,7 +36,7 @@ export default function SignUp() {
   }
 
   return (
-    <AuthLayout title="Create your account" subtitle="Free forever. Includes free AI credits for your CV and SOP.">
+    <AuthLayout title="Create your account" subtitle="It's free, and you get AI credits to draft your CV and SOP.">
       <GoogleButton onError={setError} />
       <Field label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={100}
         returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} placeholder="Ada Obi" />

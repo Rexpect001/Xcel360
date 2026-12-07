@@ -27,7 +27,7 @@ export default function WritingSection() {
     return (
       <>
         <Stack.Screen options={{ title: TITLES[section] }} />
-        <SignInPrompt title="Write a stronger application" text="Create a free account to use the writing tools. You start with free AI credits." />
+        <SignInPrompt title="Write a stronger application" text="Create a free account to use the writing tools. Free AI credits are included." />
       </>
     )
   }
@@ -63,8 +63,8 @@ export default function WritingSection() {
             <Message icon="cloud-offline-outline" title="Couldn't load your drafts" text={drafts.error.message} action={<Button label="Try again" onPress={() => { void drafts.refetch() }} />} />
           ) : !shown.length ? (
             section === 'drafts'
-              ? <Message icon="folder-open-outline" title="No drafts yet" text="Drafts appear here after you generate one, and are kept for 30 days." action={<Button label="Start with your CV" onPress={() => router.push('/tool/cv')} />} />
-              : <Text variant="small" muted>No drafts yet. What you write with these tools shows up here for 30 days.</Text>
+              ? <Message icon="folder-open-outline" title="No drafts yet" text="Your drafts appear here and are kept for 30 days." action={<Button label="Start with your CV" onPress={() => router.push('/tool/cv')} />} />
+              : <Text variant="small" muted>No drafts yet. Anything you write with these tools is kept here for 30 days.</Text>
           ) : shown.map((d) => <DraftRow key={d.id} draft={d} />)}
         </View>
       </ScrollView>
