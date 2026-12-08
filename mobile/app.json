@@ -20,7 +20,7 @@
         "backgroundColor": "#2266b1"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 13,
+      "versionCode": 14,
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",

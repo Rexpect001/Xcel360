@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
-import { MessageCircle, Reply, Trash2, Flag, ShieldCheck, Loader2, Send } from 'lucide-react'
+import { MessageCircle, Reply, Trash2, Flag, Loader2, Send } from 'lucide-react'
 import { COMMENT_MAX } from '@/lib/comments'
 import type { PublicComment } from '@/lib/comments'
 import { cn } from '@/lib/utils'
@@ -125,10 +125,6 @@ export default function CommentsSection({ opportunityId, kind = 'scholarship' }:
         </div>
       ) : null}
 
-      <p className="mt-3 text-[11px] text-ink-400 flex items-start gap-1.5">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-px" />
-        Be kind and helpful. Links, phone numbers and emails are blocked. Xcel360 never charges to apply, and nobody here can guarantee you an award.
-      </p>
 
       <div className="mt-6">
         {loading ? (

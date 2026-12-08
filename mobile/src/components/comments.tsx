@@ -99,10 +99,6 @@ export function Comments({ opportunityId, noun }: { opportunityId: string; noun:
           <Button label="Sign in to comment" kind="secondary" onPress={() => router.push('/sign-in')} />
         </Card>
       )}
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        <Ionicons name="shield-checkmark-outline" size={14} color={c.muted} style={{ marginTop: 1 }} />
-        <Text variant="caption" muted style={{ flex: 1 }}>Be kind and helpful. Links, phone numbers and emails are blocked. Xcel360 never charges to apply.</Text>
-      </View>
 
       {q.isPending ? (
         <Text variant="small" muted>Loading comments...</Text>
