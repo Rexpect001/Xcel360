@@ -78,6 +78,8 @@ model User {
   writingDrafts WritingDraft[]
   creditEntries CreditEntry[]
   payments      Payment[]
+  comments       OpportunityComment[]
+  commentReports CommentReport[]
 }
 
 model Profile {
@@ -112,6 +114,12 @@ model Profile {
   circumstances     String[] // REFUGEE | DISABILITY | FIRST_GEN | LOW_INCOME (optional, self-declared)
   researchInterests String[]
   skippedQuestions  String[] // quick questions the student chose to skip
+  // ── Job preferences (job matching). All optional. ──
+  jobSeeking        String? // JOB | INTERNSHIP | BOTH | NOT_LOOKING
+  jobRoles          String[] // roles they want, e.g. "Data analyst"
+  jobSkills         String[] // e.g. "Excel", "Python", "Sales"
+  jobLocations      String[] // countries they'd work in; "Remote" allowed
+  workMode          String? // REMOTE | ONSITE | ANY
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -162,6 +170,7 @@ model Opportunity {
 
   savedBy      SavedOpportunity[]
   applications Application[]
+  comments     OpportunityComment[]
 }
 
 model ToolPostActivity {
@@ -727,4 +736,44 @@ model ItemSimilarity {
   updatedAt     DateTime @updatedAt
 
   @@id([opportunityId, neighborId])
+}
+
+/// A comment (or a reply to one) on a scholarship, job or internship page.
+/// Signed-in users only; shown at once, hidden by admins or after 3 reports.
+model OpportunityComment {
+  id            String   @id @default(cuid())
+  opportunityId String
+  userId        String
+  /// Set on replies. Replies are one level deep: a reply to a reply hangs off the same top comment.
+  parentId      String?
+  body          String   @db.Text
+  hidden        Boolean  @default(false)
+  /// Why it is hidden: ADMIN or REPORTS
+  hiddenReason  String?
+  reportCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  opportunity Opportunity          @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent      OpportunityComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     OpportunityComment[] @relation("CommentReplies")
+  reports     CommentReport[]
+
+  @@index([opportunityId, createdAt])
+  @@index([userId, createdAt])
+  @@index([reportCount])
+}
+
+model CommentReport {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  comment OpportunityComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
 }

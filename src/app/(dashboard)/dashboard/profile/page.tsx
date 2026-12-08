@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import Link from 'next/link'
 import {
   User, Globe, BookOpen, Bell, Save, Check, Phone, GraduationCap, Building2, CalendarRange, Award,
-  PenLine, X, Mail, Sparkles, ArrowRight, ShieldCheck,
+  PenLine, X, Mail, Sparkles, ArrowRight, ShieldCheck, Briefcase,
 } from 'lucide-react'
 import { profileCompleteness } from '@/lib/matching'
 import { PICKER_COUNTRIES } from '@/lib/recommender/countries'
@@ -21,6 +21,9 @@ const ENGLISH = [
 const FUNDING_NEED = [['FULL', 'Fully funded only'], ['PARTIAL_OK', 'Partial funding is fine']] as const
 const GENDERS = [['FEMALE', 'Woman'], ['MALE', 'Man'], ['OTHER', 'Other'], ['PREFER_NOT', 'Prefer not to say']] as const
 const BIRTH_YEARS = Array.from({ length: 55 }, (_, i) => new Date().getFullYear() - 15 - i)
+const JOB_SEEKING = [['JOB', 'A job'], ['INTERNSHIP', 'An internship'], ['BOTH', 'Either'], ['NOT_LOOKING', 'Not looking right now']] as const
+const WORK_MODES = [['ANY', 'Any'], ['REMOTE', 'Remote only'], ['ONSITE', 'On-site']] as const
+const JOB_LOCATIONS = ['Remote', 'Nigeria', 'Ghana', 'Kenya', 'South Africa', 'Rwanda', 'Egypt', 'United Kingdom', 'United States', 'Canada', 'Germany', 'United Arab Emirates', 'Global']
 const labelOf = (list: readonly (readonly [string, string])[], v: string | null) => list.find(([k]) => k === v)?.[1] ?? null
 
 const PROGRAM_LEVELS = ['Undergrad', 'Masters', 'PhD', 'Postdoc']
@@ -70,6 +73,11 @@ interface ProfileData {
   workYears: number | null
   fundingNeed: string | null
   gender: string | null
+  jobSeeking: string | null
+  jobRoles: string[]
+  jobSkills: string[]
+  jobLocations: string[]
+  workMode: string | null
 }
 
 const EMPTY: ProfileData = {
@@ -95,6 +103,11 @@ const EMPTY: ProfileData = {
   workYears: null,
   fundingNeed: null,
   gender: null,
+  jobSeeking: null,
+  jobRoles: [],
+  jobSkills: [],
+  jobLocations: [],
+  workMode: null,
 }
 
 const inputCls =
@@ -205,6 +218,11 @@ export default function ProfilePage() {
             workYears: data.workYears ?? null,
             fundingNeed: data.fundingNeed ?? null,
             gender: data.gender ?? null,
+            jobSeeking: data.jobSeeking ?? null,
+            jobRoles: data.jobRoles ?? [],
+            jobSkills: data.jobSkills ?? [],
+            jobLocations: data.jobLocations ?? [],
+            workMode: data.workMode ?? null,
           }
           setForm(loaded)
           setSaved(loaded)
@@ -447,6 +465,24 @@ export default function ProfilePage() {
               </div>
             </Card>
 
+            <Card icon={Briefcase} title="Work you want" hint="Optional. Lets us match jobs and internships to you and remind you before they close." wide>
+              <div className="space-y-5">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <SelectField id="jobseeking" label="Are you looking for" value={form.jobSeeking ?? ''} onChange={(v) => set('jobSeeking', v || null)} options={JOB_SEEKING} />
+                  <SelectField id="workmode" label="Remote or on-site" value={form.workMode ?? ''} onChange={(v) => set('workMode', v || null)} options={WORK_MODES} />
+                </div>
+                {form.jobSeeking !== 'NOT_LOOKING' && (
+                  <>
+                    <TagsInput id="jobroles" label="Roles you want" placeholder="e.g. Data analyst, then press Enter" max={8}
+                      values={form.jobRoles} onChange={(v) => set('jobRoles', v)} />
+                    <TagsInput id="jobskills" label="Your skills" placeholder="e.g. Excel, Python, Sales, then press Enter" max={20}
+                      values={form.jobSkills} onChange={(v) => set('jobSkills', v)} />
+                    <MultiSelect label="Where would you work?" options={JOB_LOCATIONS} selected={form.jobLocations} onChange={(v) => set('jobLocations', v)} />
+                  </>
+                )}
+              </div>
+            </Card>
+
             <Card icon={Bell} title="Notification preferences" wide>
               <div className="grid sm:grid-cols-2 gap-3">
                 {([
@@ -539,6 +575,16 @@ function ProfileView({ data, onEdit }: { data: ProfileData; onEdit: () => void }
       ],
     },
     {
+      title: 'Work you want', icon: Briefcase,
+      rows: [
+        { label: 'Looking for', value: labelOf(JOB_SEEKING, data.jobSeeking) ?? missing },
+        { label: 'Roles', value: chips(data.jobRoles) },
+        { label: 'Skills', value: chips(data.jobSkills) },
+        { label: 'Locations', value: chips(data.jobLocations) },
+        { label: 'Remote or on-site', value: labelOf(WORK_MODES, data.workMode) ?? missing },
+      ],
+    },
+    {
       title: 'Contact', icon: Phone,
       rows: [{ label: 'WhatsApp', value: data.whatsappNumber ?? missing }],
     },
@@ -606,6 +652,56 @@ function SelectField({ id, label, value, onChange, options }: {
         <option value="">Choose…</option>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
+    </div>
+  )
+}
+
+/** Free-text chips: type a value and press Enter or comma to add it. */
+function TagsInput({ id, label, placeholder, values, onChange, max }: {
+  id: string
+  label: string
+  placeholder: string
+  values: string[]
+  onChange: (v: string[]) => void
+  max: number
+}) {
+  const [draft, setDraft] = useState('')
+  const add = (raw: string) => {
+    const items = raw.split(',').map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => t.length >= 2 && t.length <= 60)
+    const next = [...values]
+    for (const t of items) if (!next.some((v) => v.toLowerCase() === t.toLowerCase()) && next.length < max) next.push(t)
+    onChange(next)
+    setDraft('')
+  }
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-ink-800 mb-1.5">{label} <Optional /></label>
+      {values.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {values.map((v) => (
+            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-800 ring-1 ring-brand-100">
+              {v}
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="text-brand-600 hover:text-brand-900">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <input
+        id={id}
+        type="text"
+        value={draft}
+        disabled={values.length >= max}
+        placeholder={values.length >= max ? `Up to ${max}` : placeholder}
+        onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : setDraft(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); if (draft.trim()) add(draft) }
+          else if (e.key === 'Backspace' && !draft && values.length) onChange(values.slice(0, -1))
+        }}
+        onBlur={() => { if (draft.trim()) add(draft) }}
+        className="w-full text-sm text-ink-900 border border-surface-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white placeholder:text-ink-400 disabled:bg-surface-50"
+      />
     </div>
   )
 }

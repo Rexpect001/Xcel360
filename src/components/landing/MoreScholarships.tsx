@@ -26,7 +26,7 @@ export default function MoreScholarships({ scholarships }: { scholarships: CardO
             See all <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {scholarships.map((s, i) => (
             <Fragment key={s.id}>
               <OpportunityCard opp={s} />

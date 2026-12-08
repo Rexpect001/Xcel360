@@ -61,6 +61,12 @@ export const profileUpdateSchema = z.object({
   circumstances: z.array(z.enum(['REFUGEE', 'DISABILITY', 'FIRST_GEN', 'LOW_INCOME'])).max(4).optional(),
   researchInterests: z.array(z.string().min(2).max(80)).max(10).optional(),
   skippedQuestions: z.array(z.string().max(30)).max(20).optional(),
+  // Job preferences for job matching (all optional)
+  jobSeeking: z.enum(['JOB', 'INTERNSHIP', 'BOTH', 'NOT_LOOKING']).nullable().optional(),
+  jobRoles: z.array(z.string().trim().min(2).max(60)).max(8).optional(),
+  jobSkills: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  jobLocations: z.array(z.string().trim().min(2).max(80)).max(10).optional(),
+  workMode: z.enum(['REMOTE', 'ONSITE', 'ANY']).nullable().optional(),
 })
 
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>

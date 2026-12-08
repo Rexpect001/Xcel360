@@ -13,6 +13,7 @@ const select = {
   nationality: true, residenceCountry: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true,
   englishProof: true, englishScore: true, workYears: true, startYear: true, fundingNeed: true, gender: true,
   researchInterests: true, skippedQuestions: true,
+  jobSeeking: true, jobRoles: true, jobSkills: true, jobLocations: true, workMode: true,
 } as const
 
 /** GET the matching profile; PATCH updates it with the website's validation rules. */

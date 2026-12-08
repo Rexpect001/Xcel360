@@ -14,6 +14,7 @@ import { useAuth } from '@/providers/auth-provider'
 import { maybeShowInterstitial, noteListingView, useAdConfig } from '@/lib/ads'
 import { track } from '@/lib/track'
 import { AdBanner } from '@/components/ad-banner'
+import { Comments } from '@/components/comments'
 
 /** Listing text is hand-written with markdown-ish bullets; show it as clean lines. */
 const tidy = (s: string) => s.replace(/\*\*/g, '').replace(/^\s*[*•]\s+/gm, '• ').replace(/^#+\s*/gm, '').trim()
@@ -191,6 +192,8 @@ export default function OpportunityScreen() {
 
           {/* One ad, after the details the student came for (never above them) */}
           {ads.data?.showAds && ads.data.placements?.detailBanner !== false ? <AdBanner unitId={ads.data.units.banner} /> : null}
+
+          <Comments opportunityId={o.id} noun={CATEGORY_LABEL[o.category].toLowerCase()} />
 
           {o.similar && o.similar.length > 0 && (
             <View style={{ gap: space.sm }}>

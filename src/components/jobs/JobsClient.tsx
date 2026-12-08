@@ -257,7 +257,7 @@ export default function JobsClient({ initialJobs, mode }: Props) {
         </div>
       ) : viewMode === 'list' ? (
         <>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {paginated.map((job, i) => {
             const days = daysUntilDeadline(job.deadline)
             const detailPath = job.category === 'INTERNSHIP' ? `/internships/${job.id}` : `/jobs/${job.id}`

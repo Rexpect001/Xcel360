@@ -58,7 +58,9 @@ export const config = {
   // (the route reads the session itself when there is one).
   // cron/ is excluded because the Azure scheduler has no login session; every
   // cron route checks the CRON_SECRET bearer token itself (src/lib/cron-auth.ts).
+  // comments are excluded so signed-out visitors can read them; posting, deleting
+  // and reporting check the session in the route (src/app/api/comments).
   // mobile/ is excluded because the app signs in with bearer tokens, not the
   // website cookie; its signed-in routes check the token themselves (withUser).
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|track$|og|events/|certificate/|verify/|cron/|mobile/).*)'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|track$|og|events/|certificate/|verify/|cron/|mobile/|comments$|comments/).*)'],
 }

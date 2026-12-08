@@ -164,7 +164,7 @@ export default async function ScholarshipTopicPage({ params }: { params: { topic
             {stats.lastUpdated && <p className="text-xs text-ink-500">Last updated {formatDate(stats.lastUpdated)}</p>}
           </div>
           {shown.length > 0 ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {shown.map((o) => <OpportunityCard key={o.id} opp={o} />)}
             </div>
           ) : (

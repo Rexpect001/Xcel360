@@ -6,6 +6,7 @@ export type LogAction =
   | 'ASSIGN_ROLE' | 'SAVE_OPPORTUNITY' | 'UNSAVE_OPPORTUNITY' | 'APPLY' | 'APPLICATION_STATUS' | 'VIEW'
   | 'DOWNLOAD' | 'CONTACT_FORM' | 'MENTOR_APPLICATION'
   | 'PROFILE_UPDATE' | 'REMINDER_RESPONSE' | 'REMINDERS_SENT' | 'PUSH_ENABLED' | 'PUSH_DISABLED' | 'AD_REWARD' | 'PURCHASE' | 'APP_CRASH'
+  | 'COMMENT_HIDE' | 'COMMENT_RESTORE' | 'COMMENT_DELETE'
 
 /** Where the action happened. */
 export type LogSource = 'web' | 'app' | 'system'

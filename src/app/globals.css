@@ -15,6 +15,13 @@
     scroll-behavior: smooth;
   }
 
+  /* Safety net: one too-wide element must never widen the page on phones
+     (that makes mobile browsers zoom out and shift everything left).
+     `clip`, unlike `hidden`, keeps position: sticky working. */
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-surface-50 text-ink-900 antialiased;
     font-family: var(--font-sans), 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;

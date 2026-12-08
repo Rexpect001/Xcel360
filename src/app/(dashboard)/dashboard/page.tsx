@@ -6,10 +6,11 @@ import { liveListings } from '@/lib/mobile/listings'
 import Link from 'next/link'
 import {
   ArrowRight, Bookmark, SquareKanban, Bell, CalendarClock, PenLine, ScrollText, Mail, Send, Search,
-  UserCircle, Sparkles, Headset, Check,
+  UserCircle, Sparkles, Headset, Check, Briefcase,
 } from 'lucide-react'
 import { profileCompleteness, scoreOpportunity } from '@/lib/matching'
 import { recommend } from '@/lib/recommender/recommend'
+import { hasJobPreferences, wantedJobCategories } from '@/lib/job-matching'
 import MatchedList from '@/components/dashboard/MatchedList'
 import QuickQuestion from '@/components/dashboard/QuickQuestion'
 import { nextQuestion } from '@/lib/recommender/questions'
@@ -61,6 +62,11 @@ async function welcomeState(userId: string): Promise<{ show: boolean; returning:
 }
 
 const MATCHES_SHOWN = 12
+const JOBS_SHOWN = 6
+
+const toCardProps = <T extends { id: string; title: string; category: string; programLevel: string[]; field: string; country: string; hostOrg: string; company: string | null; fundingType: string; deadline: Date | null; eligibility: string; featured: boolean; createdAt: Date; applicationLink: string; score: number; reasons: string[] }>(
+  { id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons }: T,
+) => ({ id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons })
 
 const TOOLS = [
   { href: '/dashboard/tools/cv', label: 'CV Builder', icon: PenLine, hint: 'Academic or job CV, from your own evidence' },
@@ -79,9 +85,15 @@ export default async function DashboardPage() {
   const completion = profileCompleteness(profile)
   const matchedCount = openOpportunities.filter((o) => scoreOpportunity(o, profile).score >= 50).length
   const { items: ranked } = await recommend({ userId: session.user.id, profile, candidates: openOpportunities, surface: 'dashboard', limit: MATCHES_SHOWN })
-  const display = ranked.map(({ id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons }) => ({
-    id, title, category, programLevel, field, country, hostOrg, company, fundingType, deadline, eligibility, featured, createdAt, applicationLink, score, reasons,
-  }))
+  const display = ranked.map(toCardProps)
+
+  // Jobs and internships, ranked by the job scorer (role, skills, location, experience)
+  const jobCategories = wantedJobCategories(profile)
+  const jobCandidates = (await Promise.all(jobCategories.map((c) => liveListings(c)))).flat()
+  const jobPrefs = hasJobPreferences(profile)
+  const jobs = jobPrefs && jobCandidates.length
+    ? (await recommend({ userId: session.user.id, profile, candidates: jobCandidates, surface: 'jobs', kind: 'job', limit: JOBS_SHOWN })).items.map(toCardProps)
+    : []
   const question = nextQuestion(profile)
   const firstName = session.user.name?.split(' ')[0] ?? 'there'
   const hour = new Date().getHours()
@@ -190,6 +202,38 @@ export default async function DashboardPage() {
             <div className="dash-panel p-10 text-center text-ink-500">New opportunities are added daily. Check back soon.</div>
           ) : (
             <MatchedList items={display} />
+          )}
+
+          {jobCategories.length > 0 && (jobCandidates.length > 0 || jobPrefs) && (
+            <div className="mt-10">
+              <div className="flex items-end justify-between mb-3 gap-3">
+                <div>
+                  <h2 className="font-display text-2xl text-ink-900 flex items-center gap-2">
+                    <Briefcase className="h-5 w-5 text-brand-700" /> Jobs for you
+                  </h2>
+                  <p className="text-sm text-ink-600 mt-1">
+                    {jobPrefs ? 'Matched to the roles, skills and places in your profile.' : 'Tell us the work you want and we will match jobs and internships to you.'}
+                  </p>
+                </div>
+                <Link href="/jobs" className="rounded-full bg-white ring-1 ring-surface-200 px-4 py-2 text-sm font-semibold text-ink-700 hover:text-ink-900 hover:ring-ink-200 inline-flex items-center gap-1 shrink-0">
+                  All jobs <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+              {!jobPrefs ? (
+                <div className="dash-panel p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+                  <p className="flex-1 text-sm text-ink-700">
+                    {jobCandidates.length} job{jobCandidates.length === 1 ? '' : 's'} and internship{jobCandidates.length === 1 ? '' : 's'} are open now. Add the roles and skills you want to see the ones that fit you first.
+                  </p>
+                  <Link href="/dashboard/profile" className="btn-primary shrink-0">
+                    <Briefcase className="h-4 w-4" /> Add work preferences
+                  </Link>
+                </div>
+              ) : jobs.length === 0 ? (
+                <div className="dash-panel p-6 text-sm text-ink-600">No open jobs or internships yet. New ones that fit your profile will show here, and we will notify you.</div>
+              ) : (
+                <MatchedList items={jobs} surface="dashboard-jobs" />
+              )}
+            </div>
           )}
         </section>
 

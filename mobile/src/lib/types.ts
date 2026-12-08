@@ -234,3 +234,15 @@ export interface ResourceItem {
   ext?: string | null
   downloadPath: string
 }
+
+/** A comment (or reply) under a listing. Names are first name + initial. */
+export interface ListingComment {
+  id: string
+  body: string
+  createdAt: string
+  author: { name: string; image: string | null; team: boolean }
+  mine: boolean
+  canDelete: boolean
+  replies: ListingComment[]
+}
+export interface CommentPage { comments: ListingComment[]; total: number; nextBefore: string | null }

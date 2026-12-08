@@ -91,7 +91,7 @@ export default function OpportunityCard({ opp, match, className, from, onDismiss
   return (
     <article
       className={cn(
-        'group relative flex flex-col bg-white rounded-2xl border border-surface-200 shadow-soft transition-all duration-200 hover:border-ink-200 hover:shadow-premium',
+        'group relative flex min-w-0 flex-col bg-white rounded-2xl border border-surface-200 shadow-soft transition-all duration-200 hover:border-ink-200 hover:shadow-premium',
         className
       )}
     >

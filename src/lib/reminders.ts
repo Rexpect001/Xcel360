@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma'
 import { profileCompleteness, scoreOpportunity } from '@/lib/matching'
+import { hasJobPreferences, scoreJob, wantedJobCategories } from '@/lib/job-matching'
+import { categoryMeta } from '@/lib/opportunity-display'
 import { sendPush, type PushMessage } from '@/lib/push'
 import { sendDeadlineReminderEmail } from '@/lib/email'
 import { logActivity, type LogSource } from '@/lib/activity-logger'
@@ -119,6 +121,7 @@ async function deliver(drafts: Draft[]): Promise<number> {
 const oppSelect = {
   id: true, title: true, category: true, programLevel: true, field: true, fieldTags: true, country: true,
   fundingType: true, featured: true, deadline: true, eligibility: true,
+  remote: true, jobType: true, experienceLevel: true, skills: true,
   // Eligibility rules: no match reminders for listings the student can't apply for
   eligibleNationalities: true, minAge: true, maxAge: true, minDegreeClass: true, minWorkYears: true,
   maxYearsSinceGraduation: true, genderOnly: true, eligibilityParsedAt: true,
@@ -128,7 +131,16 @@ const profileSelect = {
   level: true, targetCountries: true, targetFields: true, courseOfStudy: true, department: true,
   degree: true, graduationYear: true, notifyEmail: true, notifyInApp: true, reminderDays: true,
   nationality: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true, workYears: true, gender: true, fundingNeed: true,
+  residenceCountry: true, jobSeeking: true, jobRoles: true, jobSkills: true, jobLocations: true, workMode: true,
 } as const
+
+type ReminderOpp = { category: string } & Parameters<typeof scoreOpportunity>[0] & Parameters<typeof scoreJob>[0]
+type ReminderProfile = Parameters<typeof scoreOpportunity>[1] & Parameters<typeof scoreJob>[1]
+
+/** Scholarships use the scholarship scorer; jobs and internships the job scorer. */
+function matchScore(o: ReminderOpp, profile: ReminderProfile) {
+  return o.category === 'SCHOLARSHIP' ? scoreOpportunity(o, profile).score : scoreJob(o, profile).score
+}
 
 export async function runSmartReminders(now = new Date()) {
   const today = now.toISOString().slice(0, 10)
@@ -140,8 +152,9 @@ export async function runSmartReminders(now = new Date()) {
   })
   const withDays = opps.map((o) => ({ ...o, days: daysLeft(o.deadline as Date, now) })).filter((o) => o.days >= 1)
   const allTierDays = new Set([...STRONG_MATCH_DAYS, ...GOOD_MATCH_DAYS])
-  // Untracked reminders are for scholarships whose deadline is exactly on a tier day today
-  const tierOpps = withDays.filter((o) => o.category === 'SCHOLARSHIP' && allTierDays.has(o.days))
+  // Untracked reminders are for listings whose deadline is exactly on a tier day today
+  // (jobs and internships only for people who told us the work they want)
+  const tierOpps = withDays.filter((o) => allTierDays.has(o.days))
   const oppById = new Map(withDays.map((o) => [o.id, o]))
 
   const [users, saved, apps, answered] = await Promise.all([
@@ -186,7 +199,7 @@ export async function runSmartReminders(now = new Date()) {
     for (const oppId of Array.from(mine)) {
       const o = oppById.get(oppId)
       if (!o || done.has(`${user.id}:${oppId}`)) continue
-      const { score } = scoreOpportunity(o, profile)
+      const score = matchScore(o, profile)
       const days = new Set([...(profile?.reminderDays?.length ? profile.reminderDays : [30, 14, 7, 2]), ...(complete >= PROFILE_NUDGE_BELOW ? tierDays(score) : [])])
       if (!days.has(o.days)) continue
       trackedCount++
@@ -197,7 +210,7 @@ export async function runSmartReminders(now = new Date()) {
         message: docsLeft.has(`${user.id}:${o.id}`)
           ? `"${o.title}" closes on ${fmtDate(o.deadline as Date)}. ${docsLeft.get(`${user.id}:${o.id}`)} document${docsLeft.get(`${user.id}:${o.id}`) === 1 ? '' : 's'} on your checklist still to get ready. How is it going?`
           : `"${o.title}" closes on ${fmtDate(o.deadline as Date)}. How is your application going?`,
-        link: `/opportunities/${o.id}`,
+        link: categoryMeta(o.category).href(o.id),
         kind: 'deadline',
         opportunityId: o.id,
         matchScore: score,
@@ -209,10 +222,14 @@ export async function runSmartReminders(now = new Date()) {
     }
 
     // Untracked strong / good matches (needs a usable profile to score against)
-    if (complete < PROFILE_NUDGE_BELOW || !tierOpps.length) continue
+    if (!tierOpps.length) continue
+    const scholarshipsOk = complete >= PROFILE_NUDGE_BELOW
+    const jobCats: string[] = hasJobPreferences(profile) ? wantedJobCategories(profile) : []
+    if (!scholarshipsOk && !jobCats.length) continue
     const picks = tierOpps
+      .filter((o) => (o.category === 'SCHOLARSHIP' ? scholarshipsOk : jobCats.includes(o.category)))
       .filter((o) => !mine.has(o.id) && !done.has(`${user.id}:${o.id}`))
-      .map((o) => ({ o, score: scoreOpportunity(o, profile).score }))
+      .map((o) => ({ o, score: matchScore(o, profile) }))
       .filter(({ o, score }) => tierDays(score).includes(o.days))
       .sort((a, b) => b.score - a.score || a.o.days - b.o.days)
       .slice(0, MATCH_REMINDERS_PER_USER)
@@ -226,7 +243,7 @@ export async function runSmartReminders(now = new Date()) {
         message: strong
           ? `"${o.title}" fits your profile very closely. Deadline: ${fmtDate(o.deadline as Date)}. Have you started?`
           : `"${o.title}" matches your profile. Deadline: ${fmtDate(o.deadline as Date)}. Worth a look before it closes.`,
-        link: `/opportunities/${o.id}`,
+        link: categoryMeta(o.category).href(o.id),
         kind: 'deadline',
         opportunityId: o.id,
         matchScore: score,
@@ -306,7 +323,7 @@ async function sendSnoozedFollowUps(now: Date) {
   const oppIds = Array.from(new Set(snoozed.map((s) => s.opportunityId).filter((v): v is string => !!v)))
   const userIds = Array.from(new Set(snoozed.map((s) => s.userId)))
   const [opps, profiles, apps] = await Promise.all([
-    prisma.opportunity.findMany({ where: { id: { in: oppIds } }, select: { id: true, title: true, deadline: true, status: true } }),
+    prisma.opportunity.findMany({ where: { id: { in: oppIds } }, select: { id: true, title: true, deadline: true, status: true, category: true } }),
     prisma.profile.findMany({ where: { userId: { in: userIds } }, select: { userId: true, ...profileSelect } }),
     prisma.application.findMany({ where: { userId: { in: userIds }, opportunityId: { in: oppIds }, status: { in: [...DONE_STATUSES] } }, select: { userId: true, opportunityId: true } }),
   ])
@@ -324,7 +341,7 @@ async function sendSnoozedFollowUps(now: Date) {
         userId: s.userId, type: 'DEADLINE_REMINDER',
         title: `Reminder: closes ${when(Math.max(d, 1))}`,
         message: `You asked us to remind you about "${o.title}". Deadline: ${fmtDate(o.deadline)}.`,
-        link: `/opportunities/${o.id}`, kind: 'deadline', opportunityId: o.id, matchScore: s.matchScore ?? undefined,
+        link: categoryMeta(o.category).href(o.id), kind: 'deadline', opportunityId: o.id, matchScore: s.matchScore ?? undefined,
         dedupeKey: `later:${s.id}`,
       })
     } else if (s.kind === 'profile') {

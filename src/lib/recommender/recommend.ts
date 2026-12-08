@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import prisma from '@/lib/prisma'
 import { scoreOpportunity, type MatchableOpportunity, type MatchableProfile, type OpportunityMatch } from '@/lib/matching'
+import { scoreJob, type JobProfile } from '@/lib/job-matching'
 import { blend, cosine, embed, listingVector, profileVector, type Vec } from './embed'
 import { FEATURES, activeModel, predict } from './model'
 
@@ -22,6 +23,12 @@ type Candidate = MatchableOpportunity & {
   fieldTags: string[]
   programLevel: string[]
   hostOrg?: string | null
+  // Job and internship fields (used when kind is 'job')
+  category?: string | null
+  remote?: boolean | null
+  jobType?: string | null
+  experienceLevel?: string | null
+  skills?: string[] | null
 }
 
 export type Ranked<T> = T & OpportunityMatch & { rank: number; explore?: boolean }
@@ -160,22 +167,26 @@ function featuresFor(o: Candidate, m: OpportunityMatch, ctx: { pv: Vec | null; b
  */
 export async function recommend<T extends Candidate>(opts: {
   userId: string
-  profile: (NonNullable<MatchableProfile> & { researchInterests?: string[] | null }) | null | undefined
+  profile: (NonNullable<MatchableProfile> & NonNullable<JobProfile> & { researchInterests?: string[] | null }) | null | undefined
   candidates: T[]
-  surface: 'dashboard' | 'home' | 'digest'
+  surface: 'dashboard' | 'home' | 'digest' | 'jobs'
+  /** 'job' ranks jobs and internships with the job scorer (role, skills, location, experience). */
+  kind?: 'scholarship' | 'job'
   limit: number
   /** Log impressions (off for emails and previews). */
   log?: boolean
 }): Promise<{ items: Ranked<T>[]; requestId: string; modelVersion: number }> {
   const requestId = randomUUID()
   const { userId, profile, candidates, surface, limit } = opts
+  const isJob = opts.kind === 'job'
+  const score = (c: T): OpportunityMatch => (isJob ? scoreJob(c, profile) : scoreOpportunity(c, profile))
   try {
     const ids = new Set(candidates.map((c) => c.id))
     const [s, pop, model] = await Promise.all([loadSignals(userId, ids), popularity(), activeModel()])
 
     const byId = new Map<string, Candidate>(candidates.map((c) => [c.id, c]))
     const textOf = (id: string) => byId.get(id) ?? s.extraText.get(id)
-    const pv = profileVector(profile)
+    const pv = isJob ? jobProfileVector(profile) : profileVector(profile)
     const bv = blend(Array.from(s.engaged.entries()).flatMap(([id, w]) => {
       const t = textOf(id)
       return t ? [{ v: listingVector(t), w: Math.max(-2, Math.min(w, 6)) }] : []
@@ -186,7 +197,7 @@ export async function recommend<T extends Candidate>(opts: {
     const scored = candidates
       .filter((c) => !s.dismissed.has(c.id) && !s.applied.has(c.id))
       .map((c) => {
-        const m = scoreOpportunity(c, profile)
+        const m = score(c)
         if (m.eligible === false) return null
         const x = featuresFor(c, m, { pv, bv, qv, s, pop, cfMax })
         return { c, m, x, p: predict(model, x) }
@@ -209,13 +220,21 @@ export async function recommend<T extends Candidate>(opts: {
   } catch (e) {
     console.error('[recommender] falling back to profile ranking', e)
     const items = candidates
-      .map((c) => ({ ...c, ...scoreOpportunity(c, profile) }))
+      .map((c) => ({ ...c, ...score(c) }))
       .filter((c) => c.eligible !== false)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
       .map((c, i) => ({ ...c, rank: i } as Ranked<T>))
     return { items, requestId, modelVersion: -1 }
   }
+}
+
+/** What work the person wants, as one vector (roles count most, then skills). */
+function jobProfileVector(p: JobProfile): Vec | null {
+  if (!p) return null
+  const roles = (p.jobRoles ?? []).join(' ')
+  const text = [roles, roles, (p.jobSkills ?? []).join(' '), p.courseOfStudy ?? '', (p.targetFields ?? []).join(' ')].join(' ').trim()
+  return text ? embed(text) : null
 }
 
 /**

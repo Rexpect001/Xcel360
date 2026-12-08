@@ -12,12 +12,12 @@ type Match = CardOpportunity & { score: number; reasons: string[] }
  * The dashboard's matched scholarships, each with a "Not for me" button.
  * Hiding one teaches the recommender: it won't come back, and similar ones rank lower.
  */
-export default function MatchedList({ items }: { items: Match[] }) {
+export default function MatchedList({ items, surface = 'dashboard' }: { items: Match[]; surface?: string }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set())
 
   const dismiss = (opp: Match, position: number) => {
     setHidden((h) => new Set(h).add(opp.id))
-    track({ type: 'DISMISS', opportunityId: opp.id, surface: 'dashboard', position })
+    track({ type: 'DISMISS', opportunityId: opp.id, surface, position })
     toast((t) => (
       <span className="flex items-center gap-3 text-sm">
         Hidden. We&apos;ll show fewer like it.
@@ -28,7 +28,7 @@ export default function MatchedList({ items }: { items: Match[] }) {
             toast.dismiss(t.id)
             setHidden((h) => { const n = new Set(h); n.delete(opp.id); return n })
             // Undo: a view cancels the dismissal's weight for the recommender
-            track({ type: 'VIEW', opportunityId: opp.id, surface: 'dashboard-undo', position })
+            track({ type: 'VIEW', opportunityId: opp.id, surface: `${surface}-undo`, position })
           }}
         >
           <Undo2 className="h-3.5 w-3.5" /> Undo
@@ -43,9 +43,9 @@ export default function MatchedList({ items }: { items: Match[] }) {
   }
 
   return (
-    <div className="grid md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {items.map((opp, i) => hidden.has(opp.id) ? null : (
-        <OpportunityCard key={opp.id} opp={opp} match={opp.score} from="dashboard" onDismiss={() => dismiss(opp, i)} />
+        <OpportunityCard key={opp.id} opp={opp} match={opp.score} from={surface} onDismiss={() => dismiss(opp, i)} />
       ))}
     </div>
   )

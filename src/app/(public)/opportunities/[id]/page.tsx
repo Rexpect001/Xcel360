@@ -74,6 +74,7 @@ import { shortenCacheAfterDbFailure } from '@/lib/isr'
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
 import TrackView from '@/components/opportunities/TrackView'
+import CommentsSection from '@/components/opportunities/CommentsSection'
 import SaveButton from '@/components/ui/SaveButton'
 import OpportunityMatch from '@/components/opportunities/OpportunityMatch'
 import GuestPrompt from '@/components/opportunities/GuestPrompt'
@@ -217,7 +218,7 @@ export default async function OpportunityDetailPage({ params }: { params: { id: 
         </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
             {/* ── Main column ── */}
             <div className="space-y-6 min-w-0">
               {opp.applicationLink && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(opp.applicationLink.trim()) && (
@@ -288,6 +289,8 @@ export default async function OpportunityDetailPage({ params }: { params: { id: 
               <div className="paper-card p-5">
                 <ShareButtons title={opp.title} url={pageUrl} applicationLink={opp.applicationLink || undefined} />
               </div>
+
+              <CommentsSection opportunityId={opp.id} kind={opp.category === 'JOB' ? 'job' : opp.category === 'INTERNSHIP' ? 'internship' : 'scholarship'} />
             </div>
 
             {/* ── Sticky action sidebar ── */}
@@ -368,7 +371,7 @@ export default async function OpportunityDetailPage({ params }: { params: { id: 
                   View all
                 </Link>
               </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {related.map((rel) => (
                   <OpportunityCard key={rel.id} opp={rel} />
                 ))}

@@ -8,6 +8,7 @@ import { PICKER_COUNTRIES } from './countries'
 
 export type QuestionKey =
   | 'nationality' | 'degreeClass' | 'birthYear' | 'fundingNeed' | 'englishProof' | 'workYears' | 'startYear' | 'residenceCountry' | 'gender'
+  | 'jobSeeking'
 
 export interface QuickQuestionDef {
   key: QuestionKey
@@ -65,6 +66,14 @@ export const QUESTIONS: QuickQuestionDef[] = [
     key: 'residenceCountry', title: 'Which country do you live in now?', kind: 'select',
     why: 'Some awards are for people living in a country, not citizens of it.',
     options: PICKER_COUNTRIES.map((c) => ({ value: c, label: c })),
+  },
+  {
+    key: 'jobSeeking', title: 'Are you also looking for work?', kind: 'choice',
+    why: 'We’ll match jobs and internships to your profile too, and remind you before they close.',
+    options: [
+      { value: 'JOB', label: 'Yes, a job' }, { value: 'INTERNSHIP', label: 'Yes, an internship' },
+      { value: 'BOTH', label: 'Either' }, { value: 'NOT_LOOKING', label: 'Not right now' },
+    ],
   },
   {
     key: 'gender', title: 'Would you like to see awards for women?', kind: 'choice',

@@ -21,6 +21,7 @@ import { Calendar, MapPin, BookOpen, FileText, CheckCircle, Briefcase, DollarSig
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
 import TrackView from '@/components/opportunities/TrackView'
+import CommentsSection from '@/components/opportunities/CommentsSection'
 import TailorApplication from '@/components/opportunities/TailorApplication'
 import SaveButton from '@/components/ui/SaveButton'
 import GuestPrompt from '@/components/opportunities/GuestPrompt'
@@ -118,8 +119,8 @@ export default async function InternshipDetailPage({ params }: { params: { id: s
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <div className="grid md:grid-cols-3 gap-8">
-          <div className="md:col-span-2 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="md:col-span-2 space-y-8 min-w-0">
             {job.description && (
               <section className="bg-white rounded-2xl border border-gray-100 p-6">
                 <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -162,6 +163,8 @@ export default async function InternshipDetailPage({ params }: { params: { id: s
                 </ul>
               </section>
             )}
+
+            <CommentsSection opportunityId={job.id} kind={job.category === 'INTERNSHIP' ? 'internship' : 'job'} />
           </div>
 
           <div className="space-y-5">

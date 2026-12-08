@@ -14,7 +14,7 @@ import { collapseVariants, getTopic } from '@/lib/scholarship-topics'
 export const listingSelect = {
   id: true, title: true, hostOrg: true, company: true, country: true, fundingType: true,
   deadline: true, field: true, fieldTags: true, programLevel: true, eligibility: true,
-  featured: true, category: true, createdAt: true, applicationLink: true, remote: true, jobType: true,
+  featured: true, category: true, createdAt: true, applicationLink: true, remote: true, jobType: true, experienceLevel: true, skills: true,
   // Eligibility rules (recommender): used for ranking, never sent to the app
   eligibleNationalities: true, minAge: true, maxAge: true, minDegreeClass: true, minWorkYears: true,
   maxYearsSinceGraduation: true, genderOnly: true, eligibilityParsedAt: true,

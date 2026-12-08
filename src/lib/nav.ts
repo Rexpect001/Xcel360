@@ -78,6 +78,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin/events',        section: '/events',        group: 'Community', label: 'Events',             icon: 'calendarDays' },
   { href: '/admin/programs',      section: '/programs',      group: 'Community', label: 'Programs',           icon: 'award' },
   { href: '/admin/mentorship',    section: '/mentorship',    group: 'Community', label: 'Mentorship',         icon: 'userCheck' },
+  { href: '/admin/comments',      section: '/comments',      group: 'Community', label: 'Comments',           icon: 'message' },
   { href: '/admin/certificates',  section: '/certificates',  group: 'Community', label: 'Certificates',       icon: 'badgeCheck' },
   { href: '/admin/users',         section: '/users',         group: 'Insights',  label: 'Users',              icon: 'users' },
   { href: '/admin/analytics',     section: '/analytics',     group: 'Insights',  label: 'Analytics',          icon: 'barChart' },
