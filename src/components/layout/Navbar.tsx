@@ -51,6 +51,8 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
+  // Phone menu: which group (Opportunities / About) is expanded
+  const [mobileGroup, setMobileGroup] = useState<string | null>(null)
   const navRef = useRef<HTMLElement>(null)
   const pathname = usePathname()
   const { data: session } = useSession()
@@ -64,6 +66,33 @@ export default function Navbar() {
 
   // Close any open menu on route change, outside click or Escape
   useEffect(() => { setOpenMenu(null); setMobileOpen(false) }, [pathname])
+
+  // Phone menu closes by itself when the page is scrolled or tapped outside the menu
+  useEffect(() => {
+    if (!mobileOpen) return
+    const startY = window.scrollY
+    const onScroll = () => { if (Math.abs(window.scrollY - startY) > 24) setMobileOpen(false) }
+    const onTouch = (e: TouchEvent | MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setMobileOpen(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    document.addEventListener('touchstart', onTouch, { passive: true })
+    document.addEventListener('mousedown', onTouch)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      document.removeEventListener('touchstart', onTouch)
+      document.removeEventListener('mousedown', onTouch)
+    }
+  }, [mobileOpen])
+
+  const toggleMobile = () => {
+    if (!mobileOpen) {
+      // Open with only the current page's group expanded
+      const current = NAV.find((e) => 'items' in e && isActive(pathname, e))
+      setMobileGroup(current ? current.label : null)
+    }
+    setMobileOpen(!mobileOpen)
+  }
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) setOpenMenu(null)
@@ -209,7 +238,8 @@ export default function Navbar() {
           <button
             type="button"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            onClick={() => setMobileOpen(!mobileOpen)}
+            onClick={toggleMobile}
+            aria-expanded={mobileOpen}
             className={cn('lg:hidden p-2 rounded-lg transition-colors', transparent ? 'text-white hover:bg-white/10' : 'text-ink-700 hover:bg-surface-100')}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -221,32 +251,49 @@ export default function Navbar() {
       {mobileOpen && (
         <div className="lg:hidden bg-white border-t border-surface-200 shadow-lg max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="px-4 py-3 space-y-1">
-            {NAV.map((entry) =>
-              'items' in entry ? (
-                <div key={entry.label} className="pt-2">
-                  <p className="px-3 pb-1 eyebrow !text-ink-400">{entry.label}</p>
-                  {entry.items.map(({ href, label, icon: Icon, external }) =>
-                    external ? (
-                      <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-ink-700 hover:bg-surface-50">
-                        <Icon className="h-4 w-4 text-ink-400" /> {label}
-                      </a>
-                    ) : (
-                      <Link key={href} href={href} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-ink-700 hover:bg-surface-50">
-                        <Icon className="h-4 w-4 text-ink-400" /> {label}
-                      </Link>
-                    )
+            {NAV.map((entry) => {
+              const active = isActive(pathname, entry)
+              if (!('items' in entry)) {
+                return (
+                  <Link
+                    key={entry.href}
+                    href={entry.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn('block px-3 py-2.5 rounded-xl text-sm font-semibold', active ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-surface-50')}
+                  >
+                    {entry.label}
+                  </Link>
+                )
+              }
+              const expanded = mobileGroup === entry.label
+              return (
+                <div key={entry.label}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setMobileGroup(expanded ? null : entry.label)}
+                    className={cn('flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold', active ? 'text-brand-700' : 'text-ink-700 hover:bg-surface-50')}
+                  >
+                    {entry.label}
+                    <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+                  </button>
+                  {expanded && (
+                    <div className="ml-3 pl-2 border-l border-surface-200 space-y-0.5 pb-1">
+                      {entry.items.map(({ href, label, icon: Icon, external }) => {
+                        const here = !external && (pathname === href || pathname.startsWith(href + '/'))
+                        const cls = cn('flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium', here ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-surface-50')
+                        const icon = <Icon className={cn('h-4 w-4', here ? 'text-brand-600' : 'text-ink-400')} />
+                        return external ? (
+                          <a key={href} href={href} target="_blank" rel="noopener noreferrer" className={cls}>{icon} {label}</a>
+                        ) : (
+                          <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={cls}>{icon} {label}</Link>
+                        )
+                      })}
+                    </div>
                   )}
                 </div>
-              ) : (
-                <Link
-                  key={entry.href}
-                  href={entry.href}
-                  className={cn('block px-3 py-2.5 rounded-xl text-sm font-semibold', isActive(pathname, entry) ? 'bg-surface-100 text-ink-900' : 'text-ink-700 hover:bg-surface-50')}
-                >
-                  {entry.label}
-                </Link>
               )
-            )}
+            })}
             <hr className="border-surface-200 !my-3" />
             {session ? (
               <>

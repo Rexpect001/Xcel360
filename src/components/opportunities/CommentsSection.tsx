@@ -86,12 +86,9 @@ export default function CommentsSection({ opportunityId, kind = 'scholarship' }:
       toast.error('Could not delete it')
       return
     }
-    setComments((list) => {
-      const top = list.find((t) => t.id === id)
-      if (top) setTotal((n) => n - 1 - top.replies.length)
-      else setTotal((n) => n - 1)
-      return list.filter((t) => t.id !== id).map((t) => ({ ...t, replies: t.replies.filter((r) => r.id !== id) }))
-    })
+    const top = comments.find((t) => t.id === id)
+    setTotal((n) => Math.max(0, n - 1 - (top ? top.replies.length : 0)))
+    setComments((list) => list.filter((t) => t.id !== id).map((t) => ({ ...t, replies: t.replies.filter((r) => r.id !== id) })))
     toast.success('Comment deleted')
   }
 
