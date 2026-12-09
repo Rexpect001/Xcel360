@@ -1,7 +1,7 @@
 'use client'
-import { useState, useMemo, useEffect, lazy, Suspense, Fragment } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, SlidersHorizontal, X, LayoutGrid, Map, GraduationCap, Briefcase, Building2 } from 'lucide-react'
+import { Search, SlidersHorizontal, X, GraduationCap, Briefcase, Building2 } from 'lucide-react'
 import Pagination from '@/components/ui/Pagination'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import GoogleAd from '@/components/ads/GoogleAd'
@@ -11,8 +11,6 @@ import { tokenizeQuery, searchScore } from '@/lib/opportunitySearch'
 import { track } from '@/lib/track'
 import { PROGRAM_LEVELS, FIELDS, FUNDING_TYPES, COUNTRIES } from '@/types'
 import type { OpportunityListItem } from '@/types/opportunity-list'
-
-const ScholarshipMap = lazy(() => import('./ScholarshipMap'))
 
 const PAGE_SIZE = 20
 
@@ -37,7 +35,6 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
   const [showFilters, setShowFilters] = useState(
     Boolean(searchParams.get('level') || searchParams.get('field') || searchParams.get('funding') || searchParams.get('country') || soonDays)
   )
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
   const [page, setPage] = useState(1)
 
   const filtered = useMemo(() => {
@@ -180,21 +177,6 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
           Filters
           {hasFilters && <span className="w-2 h-2 bg-orange-400 rounded-full" />}
         </button>
-        {/* List / Map toggle */}
-        <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
-          <button
-            onClick={() => setViewMode('list')}
-            className={cn('flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors', viewMode === 'list' ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-surface-50')}
-          >
-            <LayoutGrid className="h-4 w-4" /> List
-          </button>
-          <button
-            onClick={() => setViewMode('map')}
-            className={cn('flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors', viewMode === 'map' ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-surface-50')}
-          >
-            <Map className="h-4 w-4" /> Map
-          </button>
-        </div>
         <select
           value={filters.sortBy}
           onChange={(e) => setFilters((f) => ({ ...f, sortBy: e.target.value }))}
@@ -267,27 +249,20 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
       {/* Results count */}
       <p className="text-sm text-ink-500 mb-4" aria-live="polite">
         {filtered.length} opportunit{filtered.length !== 1 ? 'ies' : 'y'} found
-        {viewMode === 'list' && totalPages > 1 && (
+        {totalPages > 1 && (
           <span className="text-gray-400"> · page {page} of {totalPages}</span>
         )}
       </p>
 
-      {/* Map view */}
-      {viewMode === 'map' && (
-        <Suspense fallback={<div className="h-[520px] bg-gray-100 rounded-2xl flex items-center justify-center text-gray-400 text-sm">Loading map...</div>}>
-          <ScholarshipMap opportunities={filtered} />
-        </Suspense>
-      )}
-
       {/* Grid - shared snapshot cards with an ad after every 6th result */}
-      {viewMode === 'list' && filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="text-center py-20 paper-card">
           <Search className="h-10 w-10 mx-auto mb-3 text-ink-200" />
           <p className="text-lg font-semibold text-ink-800">No results yet</p>
           <p className="text-sm mt-1 text-ink-500">Try fewer keywords, or clear a filter.</p>
           <button onClick={clearFilters} className="mt-4 text-brand-700 text-sm font-semibold hover:underline">Clear all filters</button>
         </div>
-      ) : viewMode === 'list' ? (
+      ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {paginated.map((opp, i) => (
@@ -301,7 +276,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
           </div>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
-      ) : null}
+      )}
     </div>
   )
 }

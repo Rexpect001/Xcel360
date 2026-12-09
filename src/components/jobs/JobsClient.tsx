@@ -1,6 +1,6 @@
 'use client'
-import { Fragment, useState, useMemo, useEffect, lazy, Suspense } from 'react'
-import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, LayoutGrid, Map, Briefcase, DollarSign, Wifi } from 'lucide-react'
+import { Fragment, useState, useMemo, useEffect } from 'react'
+import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Briefcase, DollarSign, Wifi } from 'lucide-react'
 import { Calendar, MapPin } from 'lucide-react'
 import Link from 'next/link'
 import Badge from '@/components/ui/Badge'
@@ -12,8 +12,6 @@ import { FIELDS, COUNTRIES } from '@/types'
 import { useSession } from 'next-auth/react'
 import { toast } from 'react-hot-toast'
 import type { OpportunityListItem } from '@/types/opportunity-list'
-
-const ScholarshipMap = lazy(() => import('@/components/opportunities/ScholarshipMap'))
 
 const JOB_TYPES = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Remote']
 const EXPERIENCE_LEVELS = ['Entry Level', 'Mid Level', 'Senior Level', 'Internship']
@@ -37,7 +35,6 @@ export default function JobsClient({ initialJobs, mode }: Props) {
   })
   const [showFilters, setShowFilters] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
   const [page, setPage] = useState(1)
 
   const filtered = useMemo(() => {
@@ -138,20 +135,6 @@ export default function JobsClient({ initialJobs, mode }: Props) {
           Filters
           {hasFilters && <span className="w-2 h-2 bg-orange-400 rounded-full" />}
         </button>
-        <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
-          <button
-            onClick={() => setViewMode('list')}
-            className={cn('flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors', viewMode === 'list' ? 'bg-brand-600 text-white' : 'text-gray-600 hover:bg-gray-50')}
-          >
-            <LayoutGrid className="h-4 w-4" /> List
-          </button>
-          <button
-            onClick={() => setViewMode('map')}
-            className={cn('flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors', viewMode === 'map' ? 'bg-brand-600 text-white' : 'text-gray-600 hover:bg-gray-50')}
-          >
-            <Map className="h-4 w-4" /> Map
-          </button>
-        </div>
         <select
           value={filters.sortBy}
           onChange={(e) => setFilters((f) => ({ ...f, sortBy: e.target.value }))}
@@ -235,27 +218,20 @@ export default function JobsClient({ initialJobs, mode }: Props) {
       {/* Results count */}
       <p className="text-sm text-gray-500 mb-4">
         {filtered.length} position{filtered.length !== 1 ? 's' : ''} found
-        {viewMode === 'list' && totalPages > 1 && (
+        {totalPages > 1 && (
           <span className="text-gray-400"> · page {page} of {totalPages}</span>
         )}
       </p>
 
-      {/* Map view */}
-      {viewMode === 'map' && (
-        <Suspense fallback={<div className="h-[520px] bg-gray-100 rounded-2xl flex items-center justify-center text-gray-400 text-sm">Loading map...</div>}>
-          <ScholarshipMap opportunities={filtered} />
-        </Suspense>
-      )}
-
       {/* Grid */}
-      {viewMode === 'list' && filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-400">
           <Search className="h-12 w-12 mx-auto mb-3 opacity-30" />
           <p className="text-lg font-medium text-gray-500">No positions found</p>
           <p className="text-sm mt-1">Try adjusting your search or filters</p>
           <button onClick={clearFilters} className="mt-4 text-brand-600 text-sm font-medium">Clear filters</button>
         </div>
-      ) : viewMode === 'list' ? (
+      ) : (
         <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {paginated.map((job, i) => {
@@ -352,7 +328,7 @@ export default function JobsClient({ initialJobs, mode }: Props) {
         </div>
         <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
-      ) : null}
+      )}
     </div>
   )
 }
