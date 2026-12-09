@@ -1,5 +1,5 @@
 import type { Opportunity, Profile } from '@prisma/client'
-import { checkEligibility, type EligibilityListing } from '@/lib/recommender/eligibility'
+import { checkEligibility, type EligibilityListing } from '@/lib/recommender/eligibility-rules'
 
 export type MatchableProfile = (Pick<
   Profile,
