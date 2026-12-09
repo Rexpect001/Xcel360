@@ -109,9 +109,11 @@ export const authOptions: NextAuthOptions = {
       }
       
       // Handle session update
+      // Only fields that were sent change (an update with just a new picture must not
+      // wipe the name). NextAuth reads the picture from token.picture.
       if (trigger === 'update' && session) {
-        token.name = session.name
-        token.image = session.image
+        if (typeof session.name === 'string') token.name = session.name
+        if ('image' in session) token.picture = typeof session.image === 'string' ? session.image : null
       }
       
       return token

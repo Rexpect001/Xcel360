@@ -185,8 +185,13 @@ export default function Navbar() {
                     transparent ? 'text-white hover:bg-white/10' : 'text-ink-700 hover:bg-surface-100'
                   )}
                 >
-                  <span className="w-7 h-7 bg-accent-300 text-ink-900 rounded-full flex items-center justify-center text-xs font-bold">
-                    {session.user.name?.charAt(0).toUpperCase() ?? 'U'}
+                  <span className="w-7 h-7 bg-accent-300 text-ink-900 rounded-full flex items-center justify-center text-xs font-bold overflow-hidden">
+                    {session.user.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={session.user.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      session.user.name?.charAt(0).toUpperCase() ?? 'U'
+                    )}
                   </span>
                   <span className="max-w-[90px] truncate">{session.user.name?.split(' ')[0]}</span>
                   <ChevronDown className="h-3.5 w-3.5 opacity-70" />
@@ -297,7 +302,34 @@ export default function Navbar() {
             <hr className="border-surface-200 !my-3" />
             {session ? (
               <>
-                <Link href="/dashboard" className="block px-3 py-2.5 text-sm font-semibold text-ink-700 hover:bg-surface-50 rounded-xl">Dashboard</Link>
+                <div className="flex items-center gap-3 px-3 pb-2">
+                  <span className="w-9 h-9 bg-accent-300 text-ink-900 rounded-full flex items-center justify-center text-sm font-bold overflow-hidden shrink-0">
+                    {session.user.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={session.user.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      session.user.name?.charAt(0).toUpperCase() ?? 'U'
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink-900 truncate">{session.user.name}</span>
+                    <span className="block text-xs text-ink-400 truncate">{session.user.email}</span>
+                  </span>
+                </div>
+                {[
+                  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                  { href: '/dashboard/profile', label: 'My profile', icon: User },
+                  { href: '/dashboard/notifications', label: 'Notifications', icon: Bell },
+                ].map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={pathname === href ? 'page' : undefined}
+                    className={cn('flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-xl', pathname === href ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-surface-50')}
+                  >
+                    <Icon className="h-4 w-4" /> {label}
+                  </Link>
+                ))}
                 {session.user.role !== 'USER' && (
                   <Link href="/admin" className="block px-3 py-2.5 text-sm font-semibold text-ink-700 hover:bg-surface-50 rounded-xl">Admin panel</Link>
                 )}

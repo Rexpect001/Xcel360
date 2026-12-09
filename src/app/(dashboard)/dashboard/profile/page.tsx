@@ -1,15 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import Link from 'next/link'
 import {
   User, Globe, BookOpen, Bell, Save, Check, Phone, GraduationCap, Building2, CalendarRange, Award,
-  PenLine, X, Mail, Sparkles, ArrowRight, ShieldCheck, Briefcase,
+  PenLine, X, Mail, Sparkles, ArrowRight, ShieldCheck, Briefcase, Camera, Loader2,
 } from 'lucide-react'
 import { profileCompleteness } from '@/lib/matching'
 import { PICKER_COUNTRIES } from '@/lib/recommender/countries'
+import { cn } from '@/lib/utils'
 
 const DEGREE_CLASSES = [
   ['FIRST', 'First Class'], ['SECOND_UPPER', 'Second Class Upper (2:1)'], ['SECOND_LOWER', 'Second Class Lower (2:2)'],
@@ -276,9 +278,7 @@ export default function ProfilePage() {
       {/* Header: who you are and how complete the profile is */}
       <section className="dash-panel p-5 sm:p-6 mb-6 flex flex-col md:flex-row md:items-center gap-5">
         <div className="flex items-center gap-4 flex-1 min-w-0">
-          <span className="h-16 w-16 shrink-0 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-display text-2xl">
-            {initials}
-          </span>
+          <ProfilePhoto initials={initials} />
           <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl text-ink-900 truncate">{name}</h1>
             {session?.user?.email && (
@@ -476,7 +476,7 @@ export default function ProfilePage() {
                     <TagsInput id="jobroles" label="Roles you want" placeholder="e.g. Data analyst, then press Enter" max={8}
                       values={form.jobRoles} onChange={(v) => set('jobRoles', v)} />
                     <TagsInput id="jobskills" label="Your skills" placeholder="e.g. Excel, Python, Sales, then press Enter" max={20}
-                      values={form.jobSkills} onChange={(v) => set('jobSkills', v)} />
+                      values={form.jobSkills} onChange={(v) => set('jobSkills', v)} minLen={1} />
                     <MultiSelect label="Where would you work?" options={JOB_LOCATIONS} selected={form.jobLocations} onChange={(v) => set('jobLocations', v)} />
                   </>
                 )}
@@ -657,17 +657,19 @@ function SelectField({ id, label, value, onChange, options }: {
 }
 
 /** Free-text chips: type a value and press Enter or comma to add it. */
-function TagsInput({ id, label, placeholder, values, onChange, max }: {
+function TagsInput({ id, label, placeholder, values, onChange, max, minLen = 2 }: {
   id: string
   label: string
   placeholder: string
   values: string[]
   onChange: (v: string[]) => void
   max: number
+  /** Shortest accepted entry (1 for skills like "C" or "R"). */
+  minLen?: number
 }) {
   const [draft, setDraft] = useState('')
   const add = (raw: string) => {
-    const items = raw.split(',').map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => t.length >= 2 && t.length <= 60)
+    const items = raw.split(',').map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => t.length >= minLen && t.length <= (minLen === 1 ? 40 : 60))
     const next = [...values]
     for (const t of items) if (!next.some((v) => v.toLowerCase() === t.toLowerCase()) && next.length < max) next.push(t)
     onChange(next)
@@ -702,6 +704,116 @@ function TagsInput({ id, label, placeholder, values, onChange, max }: {
         onBlur={() => { if (draft.trim()) add(draft) }}
         className="w-full text-sm text-ink-900 border border-surface-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white placeholder:text-ink-400 disabled:bg-surface-50"
       />
+    </div>
+  )
+}
+
+/** Square-crops and shrinks a chosen photo in the browser (512px JPEG) before upload. */
+function cropToSquare(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight)
+      const size = Math.min(512, side)
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
+      if (!ctx) { URL.revokeObjectURL(url); reject(new Error('canvas')); return }
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.86))
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')) }
+    img.src = url
+  })
+}
+
+/** Profile picture with change / remove. Saved to the account, so the app and comments show it too. */
+function ProfilePhoto({ initials }: { initials: string }) {
+  const { data: session, update } = useSession()
+  const router = useRouter()
+  const [image, setImage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { setImage(session?.user?.image ?? null) }, [session?.user?.image])
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+      toast.error('Please choose a JPG, PNG or WebP photo.')
+      return
+    }
+    setBusy(true)
+    try {
+      const dataUrl = await cropToSquare(file)
+      const res = await fetch('/api/profile/avatar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: dataUrl }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error ?? 'Could not save your photo.')
+      setImage(data.image)
+      await update({ image: data.image })
+      router.refresh()
+      toast.success('Photo updated')
+    } catch (e) {
+      toast.error(e instanceof Error && e.message !== 'unreadable' && e.message !== 'canvas' ? e.message : 'That photo could not be read. Try another one.')
+    } finally {
+      setBusy(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm('Remove your profile photo?')) return
+    setBusy(true)
+    try {
+      const res = await fetch('/api/profile/avatar', { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+      setImage(null)
+      await update({ image: null })
+      router.refresh()
+      toast.success('Photo removed')
+    } catch {
+      toast.error('Could not remove it. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-1 shrink-0">
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={busy}
+        aria-label={image ? 'Change profile photo' : 'Add a profile photo'}
+        className="group relative h-16 w-16 rounded-2xl overflow-hidden bg-brand-600 text-white flex items-center justify-center font-display text-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+      >
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          initials
+        )}
+        <span className={cn('absolute inset-0 flex items-center justify-center bg-ink-900/45 transition-opacity', busy ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+        </span>
+        {!image && !busy && (
+          <span aria-hidden className="absolute bottom-0.5 right-0.5 h-5 w-5 rounded-full bg-white text-brand-700 flex items-center justify-center shadow">
+            <Camera className="h-3 w-3" />
+          </span>
+        )}
+      </button>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} onChange={(e) => choose(e.target.files?.[0])} />
+      {image ? (
+        <button type="button" onClick={remove} disabled={busy} className="text-[11px] font-semibold text-ink-500 hover:text-red-600">Remove</button>
+      ) : (
+        <button type="button" onClick={() => input.current?.click()} disabled={busy} className="text-[11px] font-semibold text-brand-700 hover:underline">Add photo</button>
+      )}
     </div>
   )
 }

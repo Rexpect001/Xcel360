@@ -92,6 +92,7 @@ interface AppShellProps {
   user: {
     name: string
     email: string
+    image?: string | null
     badgeLabel?: string
     badgeClass?: string
     admin?: boolean
@@ -255,8 +256,13 @@ export default function AppShell({
           </Link>
         )}
         <div className="flex items-center gap-3 px-2.5 py-2 rounded-2xl bg-surface-50 ring-1 ring-surface-200">
-          <div className="w-9 h-9 bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0">
-            {user.name?.charAt(0)?.toUpperCase() ?? 'U'}
+          <div className="w-9 h-9 bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              user.name?.charAt(0)?.toUpperCase() ?? 'U'
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-ink-900 truncate">{user.name}</div>

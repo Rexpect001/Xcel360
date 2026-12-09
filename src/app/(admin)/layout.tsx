@@ -22,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       user={{
         name: session.user.name ?? session.user.email ?? 'Admin',
         email: session.user.email ?? '',
+        image: session.user.image ?? null,
         badgeLabel: roleInfo?.label ?? role,
         badgeClass: roleInfo?.color,
         admin: true,

@@ -65,6 +65,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       user={{
         name: session.user?.name ?? 'User',
         email: session.user?.email ?? '',
+        image: session.user?.image ?? null,
         badgeLabel: isPrivileged ? roleInfo?.label ?? role : undefined,
         badgeClass: roleInfo?.color,
         admin: isPrivileged,
