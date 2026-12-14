@@ -1,12 +1,13 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { Plus, Pencil, Trash2, Calendar, Users, FileText, X, GripVertical, Clock, User, ChevronRight, Loader2, CheckSquare2, ImageIcon, Upload } from 'lucide-react'
+import { Plus, Pencil, Trash2, Calendar, Users, FileText, X, GripVertical, ChevronUp, ChevronDown, Clock, User, ChevronRight, Loader2, CheckSquare2, ImageIcon, Upload } from 'lucide-react'
 import { Event } from '@prisma/client'
 import { formatDate } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import Link from 'next/link'
 import { useRef } from 'react'
+import { DEFAULT_EVENT_TZ, EVENT_TIMEZONES, zonedInputToDate, dateToZonedInput, formatInWAT } from '@/lib/timezones'
 import { QUESTION_TYPES, CHOICE_TYPES, parseScale, scaleToOptions, type ScaleConfig } from '@/lib/event-questions'
 
 const emptyForm = {
@@ -29,7 +30,11 @@ interface Question {
   required: boolean
   _optionsText?: string // local textarea state for options
   _scale?: ScaleConfig // local state for linear-scale settings
+  _key: string // stable React key, so rows keep their state while being reordered
 }
+
+let questionKeySeq = 0
+const newQuestionKey = () => `q${++questionKeySeq}`
 
 const emptyQuestion = (): Question => ({
   label: '',
@@ -38,6 +43,7 @@ const emptyQuestion = (): Question => ({
   required: false,
   _optionsText: '',
   _scale: parseScale([]),
+  _key: newQuestionKey(),
 })
 
 export default function AdminEventsPage() {
@@ -55,6 +61,9 @@ export default function AdminEventsPage() {
   const [qEventId, setQEventId] = useState<string | null>(null)
   const [qEventTitle, setQEventTitle] = useState('')
   const [questions, setQuestions] = useState<Question[]>([])
+  // The zone the Date & Time box is typed in. Not saved: events are stored as
+  // an exact instant and shown to visitors in WAT. Each open starts on WAT.
+  const [tz, setTz] = useState<string>(DEFAULT_EVENT_TZ)
   const [qSaving, setQSaving] = useState(false)
 
   // Flyer upload
@@ -113,16 +122,18 @@ export default function AdminEventsPage() {
   const openAdd = () => {
     setEditEvent(null)
     setForm(emptyForm)
+    setTz(DEFAULT_EVENT_TZ)
     setModalOpen(true)
   }
 
   const openEdit = (e: Event) => {
     setEditEvent(e)
+    setTz(DEFAULT_EVENT_TZ)
     setForm({
       title: e.title,
       description: e.description ?? '',
       type: e.type,
-      date: new Date(e.date).toISOString().slice(0, 16),
+      date: dateToZonedInput(e.date, DEFAULT_EVENT_TZ),
       host: e.host ?? '',
       link: (e as any).link ?? '',
       meetingDetails: (e as any).meetingDetails ?? '',
@@ -134,8 +145,10 @@ export default function AdminEventsPage() {
 
   const handleSave = async () => {
     if (!form.title || !form.date) { toast.error('Title and date are required'); return }
+    const when = zonedInputToDate(form.date, tz)
+    if (!when) { toast.error('Pick a valid date and time'); return }
     setSaving(true)
-    const body = { ...form, date: new Date(form.date).toISOString() }
+    const body = { ...form, date: when.toISOString() }
     const url = editEvent ? `/api/admin/events/${editEvent.id}` : '/api/admin/events'
     const method = editEvent ? 'PATCH' : 'POST'
     const res = await fetch(url, {
@@ -194,6 +207,7 @@ export default function AdminEventsPage() {
           ...q,
           _optionsText: q.type === 'scale' ? '' : q.options?.join('\n') ?? '',
           _scale: parseScale(q.type === 'scale' ? q.options : []),
+          _key: newQuestionKey(),
         }))
       )
     }
@@ -202,6 +216,19 @@ export default function AdminEventsPage() {
   const addQuestion = () => setQuestions((p) => [...p, emptyQuestion()])
 
   const removeQuestion = (i: number) => setQuestions((p) => p.filter((_, idx) => idx !== i))
+
+  // Reordering: drag a question by its handle, or use the arrows (which also
+  // work on phones, where drag and drop does not). Order is saved on Save.
+  const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [dragOver, setDragOver] = useState<number | null>(null)
+  const moveQuestion = (from: number, to: number) =>
+    setQuestions((p) => {
+      if (to < 0 || to >= p.length || from === to) return p
+      const next = [...p]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
 
   const updateQuestion = (i: number, patch: Partial<Question>) =>
     setQuestions((p) => p.map((q, idx) => (idx === i ? { ...q, ...patch } : q)))
@@ -389,7 +416,7 @@ export default function AdminEventsPage() {
               <div className="bg-gray-50 rounded-xl p-3">
                 <p className="text-xs text-gray-400 mb-1 flex items-center gap-1"><Clock className="h-3 w-3" /> Time</p>
                 <p className="text-sm font-semibold text-gray-800">
-                  {new Date(detailEvent.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(detailEvent.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: DEFAULT_EVENT_TZ })} WAT
                 </p>
               </div>
               {detailEvent.host && (
@@ -526,14 +553,34 @@ export default function AdminEventsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Date & Time *</label>
-              <input
-                type="datetime-local"
-                value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
+            <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Date & Time *</label>
+                <input
+                  type="datetime-local"
+                  value={form.date}
+                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Time zone of that time</label>
+                <select
+                  value={tz}
+                  onChange={(e) => setTz(e.target.value)}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  {EVENT_TIMEZONES.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}
+                </select>
+              </div>
+              {(() => {
+                const when = form.date ? zonedInputToDate(form.date, tz) : null
+                return when ? (
+                  <p className="sm:col-span-2 -mt-2 text-xs text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
+                    Visitors will see: <strong>{formatInWAT(when)}</strong>
+                  </p>
+                ) : null
+              })()}
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Type</label>
@@ -628,9 +675,60 @@ export default function AdminEventsPage() {
 
           <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
             {questions.map((q, i) => (
-              <div key={i} className="border border-gray-200 rounded-xl p-4 space-y-3 bg-white">
+              <div
+                key={q._key}
+                data-qcard
+                onDragOver={(e) => {
+                  if (dragIndex === null) return
+                  e.preventDefault()
+                  if (dragOver !== i) setDragOver(i)
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (dragIndex !== null) moveQuestion(dragIndex, i)
+                  setDragIndex(null)
+                  setDragOver(null)
+                }}
+                className={`border rounded-xl p-4 space-y-3 bg-white transition ${
+                  dragIndex === i ? 'opacity-40' : ''
+                } ${dragOver === i && dragIndex !== null && dragIndex !== i ? 'border-brand-500 ring-2 ring-brand-200' : 'border-gray-200'}`}
+              >
                 <div className="flex items-start gap-2">
-                  <GripVertical className="h-4 w-4 text-gray-300 mt-2.5 shrink-0" />
+                  <div className="flex flex-col items-center shrink-0 -ml-1">
+                    <button
+                      type="button"
+                      onClick={() => moveQuestion(i, i - 1)}
+                      disabled={i === 0}
+                      aria-label="Move question up"
+                      className="p-0.5 text-gray-400 hover:text-brand-600 disabled:opacity-20 disabled:hover:text-gray-400"
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </button>
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        setDragIndex(i)
+                        e.dataTransfer.effectAllowed = 'move'
+                        // Drag the whole card, not just the handle.
+                        const card = e.currentTarget.closest('[data-qcard]') as HTMLElement | null
+                        if (card) e.dataTransfer.setDragImage(card, 20, 20)
+                      }}
+                      onDragEnd={() => { setDragIndex(null); setDragOver(null) }}
+                      title="Drag to reorder"
+                      className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 py-0.5"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => moveQuestion(i, i + 1)}
+                      disabled={i === questions.length - 1}
+                      aria-label="Move question down"
+                      className="p-0.5 text-gray-400 hover:text-brand-600 disabled:opacity-20 disabled:hover:text-gray-400"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </div>
                   <div className="flex-1 space-y-3">
                     <div className="flex gap-2">
                       <input
