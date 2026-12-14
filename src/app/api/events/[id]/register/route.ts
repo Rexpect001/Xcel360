@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { sendRegistrationConfirmation } from '@/lib/email'
+import { validateAnswer } from '@/lib/event-questions'
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -26,14 +27,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any
 
-    // Validate required custom questions
-    if (answers && typeof answers === 'object') {
-      const questions = await db.eventQuestion.findMany({ where: { eventId: params.id } })
-      for (const q of questions) {
-        if (q.required && !answers[q.id]?.trim()) {
-          return NextResponse.json({ error: `"${q.label}" is required` }, { status: 400 })
-        }
-      }
+    // Check every custom question: required ones answered, choices and scale
+    // values from the question's own list. Answers to unknown ids are dropped.
+    const questions: { id: string; label: string; type: string; options: string[]; required: boolean }[] =
+      await db.eventQuestion.findMany({ where: { eventId: params.id }, orderBy: { sortOrder: 'asc' } })
+    const given: Record<string, unknown> = answers && typeof answers === 'object' ? answers : {}
+    for (const q of questions) {
+      const error = validateAnswer(q, given[q.id])
+      if (error) return NextResponse.json({ error }, { status: 400 })
     }
 
     if (!phone?.trim()) {
@@ -51,19 +52,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     })
 
     // Save custom answers
-    if (answers && typeof answers === 'object') {
-      const answerEntries = Object.entries(answers) as [string, string][]
-      for (const [questionId, answer] of answerEntries) {
-        if (answer?.trim()) {
-          await db.eventAnswer.create({
-            data: {
-              registrationId: registration.id,
-              questionId,
-              answer: answer.trim(),
-            },
-          })
-        }
-      }
+    const toSave = questions
+      .map((q) => ({ questionId: q.id, answer: typeof given[q.id] === 'string' ? (given[q.id] as string).trim() : '' }))
+      .filter((a) => a.answer)
+    if (toSave.length) {
+      await db.eventAnswer.createMany({
+        data: toSave.map((a) => ({ registrationId: registration.id, ...a })),
+      })
     }
 
     // Send confirmation email (non-blocking)

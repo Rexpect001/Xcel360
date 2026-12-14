@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import Link from 'next/link'
 import { useRef } from 'react'
+import { QUESTION_TYPES, CHOICE_TYPES, parseScale, scaleToOptions, type ScaleConfig } from '@/lib/event-questions'
 
 const emptyForm = {
   title: '',
@@ -27,6 +28,7 @@ interface Question {
   options: string[]
   required: boolean
   _optionsText?: string // local textarea state for options
+  _scale?: ScaleConfig // local state for linear-scale settings
 }
 
 const emptyQuestion = (): Question => ({
@@ -35,6 +37,7 @@ const emptyQuestion = (): Question => ({
   options: [],
   required: false,
   _optionsText: '',
+  _scale: parseScale([]),
 })
 
 export default function AdminEventsPage() {
@@ -187,7 +190,11 @@ export default function AdminEventsPage() {
       const data = await res.json()
       setQuestions(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        data.map((q: any) => ({ ...q, _optionsText: q.options?.join('\n') ?? '' }))
+        data.map((q: any) => ({
+          ...q,
+          _optionsText: q.type === 'scale' ? '' : q.options?.join('\n') ?? '',
+          _scale: parseScale(q.type === 'scale' ? q.options : []),
+        }))
       )
     }
   }
@@ -205,11 +212,14 @@ export default function AdminEventsPage() {
     const payload = questions
       .filter((q) => q.label.trim())
       .map((q, i) => ({
+        id: q.id,
         label: q.label.trim(),
         type: q.type,
-        options: q.type === 'select'
-          ? (q._optionsText ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
-          : [],
+        options: q.type === 'scale'
+          ? scaleToOptions(q._scale ?? parseScale([]))
+          : CHOICE_TYPES.includes(q.type)
+            ? (q._optionsText ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
+            : [],
         required: q.required,
         sortOrder: i,
       }))
@@ -634,14 +644,40 @@ export default function AdminEventsPage() {
                         onChange={(e) => updateQuestion(i, { type: e.target.value })}
                         className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
                       >
-                        <option value="text">Short text</option>
-                        <option value="textarea">Long text</option>
-                        <option value="select">Dropdown</option>
+                        {QUESTION_TYPES.map((t) => (
+                          <option key={t.value} value={t.value}>{t.label}</option>
+                        ))}
                       </select>
                     </div>
-                    {q.type === 'select' && (
+                    {q.type === 'scale' && (() => {
+                      const sc = q._scale ?? parseScale([])
+                      const setSc = (patch: Partial<ScaleConfig>) => updateQuestion(i, { _scale: { ...sc, ...patch } })
+                      const fieldCls = 'px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2 text-sm text-gray-600">
+                            <select value={sc.min} onChange={(e) => setSc({ min: Number(e.target.value) })} className={fieldCls}>
+                              {[0, 1].map((n) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                            <span>to</span>
+                            <select value={sc.max} onChange={(e) => setSc({ max: Number(e.target.value) })} className={fieldCls}>
+                              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <input value={sc.lowLabel} onChange={(e) => setSc({ lowLabel: e.target.value })}
+                              placeholder={`Label for ${sc.min} (optional)`} className={fieldCls} />
+                            <input value={sc.highLabel} onChange={(e) => setSc({ highLabel: e.target.value })}
+                              placeholder={`Label for ${sc.max} (optional)`} className={fieldCls} />
+                          </div>
+                        </div>
+                      )
+                    })()}
+                    {CHOICE_TYPES.includes(q.type) && (
                       <div>
-                        <label className="text-xs text-gray-500 mb-1 block">Options (one per line)</label>
+                        <label className="text-xs text-gray-500 mb-1 block">
+                          Options (one per line){q.type !== 'select' && <>  -  add a line <strong>Other</strong> to let people type their own</>}
+                        </label>
                         <textarea
                           rows={3}
                           value={q._optionsText}

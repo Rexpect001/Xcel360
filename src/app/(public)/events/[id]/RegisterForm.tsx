@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { CheckCircle2, Loader2, User, Mail, Phone, MessageCircle, ChevronRight, CalendarCheck, Copy, Share2, Check } from 'lucide-react'
 import Link from 'next/link'
+import { OTHER_OPTION, MULTI_SEPARATOR, parseScale } from '@/lib/event-questions'
 
 interface Question {
   id: string
@@ -28,12 +29,37 @@ export default function RegisterForm({ eventId, eventTitle, questions }: Props) 
   const [whatsappPhone, setWhatsappPhone] = useState('')
   const [sameAsPhone, setSameAsPhone] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
+  // Checkbox questions: the ticked choices. "Other" choices: the typed text.
+  const [picks, setPicks] = useState<Record<string, string[]>>({})
+  const [otherText, setOtherText] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const setAnswer = (qId: string, value: string) =>
     setAnswers((prev) => ({ ...prev, [qId]: value }))
+
+  const togglePick = (qId: string, choice: string) =>
+    setPicks((prev) => {
+      const cur = prev[qId] ?? []
+      return { ...prev, [qId]: cur.includes(choice) ? cur.filter((c) => c !== choice) : [...cur, choice] }
+    })
+
+  const withOther = (qId: string, choice: string) =>
+    choice === OTHER_OPTION ? `${OTHER_OPTION}: ${(otherText[qId] ?? '').trim()}` : choice
+
+  // The answer as it is sent and stored, whatever kind of question it is.
+  const finalAnswer = (q: Question): string => {
+    if (q.type === 'checkbox') {
+      return (picks[q.id] ?? [])
+        .filter((c) => c !== OTHER_OPTION || (otherText[q.id] ?? '').trim())
+        .map((c) => withOther(q.id, c))
+        .join(MULTI_SEPARATOR)
+    }
+    const a = answers[q.id] ?? ''
+    if (a === OTHER_OPTION) return (otherText[q.id] ?? '').trim() ? withOther(q.id, a) : ''
+    return a.trim()
+  }
 
   const handleSameAsPhone = (checked: boolean) => {
     setSameAsPhone(checked)
@@ -85,12 +111,22 @@ export default function RegisterForm({ eventId, eventTitle, questions }: Props) 
       toast.error('WhatsApp number is required')
       return
     }
+    const finalAnswers: Record<string, string> = {}
+    for (const q of questions) {
+      const a = finalAnswer(q)
+      if (q.required && !a) {
+        const pickedOther = answers[q.id] === OTHER_OPTION || (picks[q.id] ?? []).includes(OTHER_OPTION)
+        toast.error(pickedOther ? `Please type your answer for "${q.label}"` : `Please answer "${q.label}"`)
+        return
+      }
+      if (a) finalAnswers[q.id] = a
+    }
     setSubmitting(true)
     try {
       const res = await fetch(`/api/events/${eventId}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, phone, whatsappPhone, answers }),
+        body: JSON.stringify({ fullName, email, phone, whatsappPhone, answers: finalAnswers }),
       })
       const data = await res.json()
       if (res.ok) {
@@ -170,7 +206,7 @@ export default function RegisterForm({ eventId, eventTitle, questions }: Props) 
 
   const totalFields = 4 + questions.length
   const filled = [fullName, email, phone, whatsappPhone].filter(Boolean).length +
-    Object.values(answers).filter(Boolean).length
+    questions.filter((q) => finalAnswer(q)).length
   const progress = Math.round((filled / totalFields) * 100)
 
   return (
@@ -300,7 +336,75 @@ export default function RegisterForm({ eventId, eventTitle, questions }: Props) 
                 <option key={opt} value={opt}>{opt}</option>
               ))}
             </select>
-          ) : (
+          ) : q.type === 'radio' || q.type === 'checkbox' ? (
+            <div className="space-y-2" role={q.type === 'radio' ? 'radiogroup' : 'group'} aria-label={q.label}>
+              {q.options.map((opt) => {
+                const checked = q.type === 'radio' ? answers[q.id] === opt : (picks[q.id] ?? []).includes(opt)
+                return (
+                  <div key={opt}>
+                    <label className={`flex items-center gap-3 px-4 py-2.5 border rounded-xl text-sm cursor-pointer transition ${checked ? 'border-brand-500 bg-brand-50' : 'border-gray-200 bg-gray-50 hover:bg-white'}`}>
+                      <input
+                        type={q.type}
+                        name={`q-${q.id}`}
+                        checked={checked}
+                        onChange={() => (q.type === 'radio' ? setAnswer(q.id, opt) : togglePick(q.id, opt))}
+                        className="w-4 h-4 text-brand-600 border-gray-300 shrink-0"
+                      />
+                      <span className="text-gray-700">{opt === OTHER_OPTION ? 'Other' : opt}</span>
+                    </label>
+                    {opt === OTHER_OPTION && checked && (
+                      <input
+                        value={otherText[q.id] ?? ''}
+                        onChange={(e) => setOtherText((p) => ({ ...p, [q.id]: e.target.value }))}
+                        placeholder="Please specify"
+                        autoFocus
+                        className={`${inputCls} mt-2`}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+              {q.type === 'radio' && !q.required && answers[q.id] && (
+                <button type="button" onClick={() => setAnswer(q.id, '')} className="text-xs text-gray-400 hover:text-gray-600">
+                  Clear selection
+                </button>
+              )}
+            </div>
+          ) : q.type === 'scale' ? (() => {
+            const { min, max, lowLabel, highLabel } = parseScale(q.options)
+            const values = Array.from({ length: max - min + 1 }, (_, k) => String(min + k))
+            return (
+              <div>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.label}>
+                  {values.map((v) => {
+                    const checked = answers[q.id] === v
+                    return (
+                      <label
+                        key={v}
+                        className={`flex-1 min-w-[2.75rem] text-center focus-within:ring-2 focus-within:ring-brand-500 py-2.5 border rounded-xl text-sm font-semibold cursor-pointer transition ${checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-white'}`}
+                      >
+                        <input
+                          type="radio"
+                          name={`q-${q.id}`}
+                          value={v}
+                          checked={checked}
+                          onChange={() => setAnswer(q.id, v)}
+                          className="sr-only"
+                        />
+                        {v}
+                      </label>
+                    )
+                  })}
+                </div>
+                {(lowLabel || highLabel) && (
+                  <div className="flex justify-between text-xs text-gray-400 mt-1.5">
+                    <span>{lowLabel}</span>
+                    <span>{highLabel}</span>
+                  </div>
+                )}
+              </div>
+            )
+          })() : (
             <input
               value={answers[q.id] ?? ''}
               onChange={(e) => setAnswer(q.id, e.target.value)}
