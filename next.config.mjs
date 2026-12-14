@@ -45,6 +45,13 @@ const nextConfig = {
         destination: 'https://edifier.thexcel360.com/volunteer',
         permanent: false,
       },
+      // Branded short link → Clarity Zone Google Form. Paths are
+      // case-sensitive, so the lowercase spelling is forwarded too.
+      ...['/ClarityZone', '/clarityzone'].map((source) => ({
+        source,
+        destination: 'https://forms.gle/r9aW1xtYRbV2HdqG9',
+        permanent: false,
+      })),
     ]
   },
 
