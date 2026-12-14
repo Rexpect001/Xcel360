@@ -8,7 +8,7 @@ export function generateStaticParams() {
 import { DEFAULT_OG_IMAGE } from '@/lib/og'
 import prisma from '@/lib/prisma'
 import { notFound } from 'next/navigation'
-import { Calendar, Clock, User, Video, MapPin, ArrowLeft, Users, Sparkles } from 'lucide-react'
+import { Calendar, Clock, User, Video, MapPin, ArrowLeft, ArrowDown, Users, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import RegisterForm from './RegisterForm'
 import GoogleAd from '@/components/ads/GoogleAd'
@@ -98,77 +98,76 @@ export default async function EventDetailPage({ params }: { params: { id: string
       <JsonLd data={[jsonLd, breadcrumbLd([{ name: 'Events', path: '/events' }, { name: event.title, path: `/events/${event.id}` }])]} />
       <div className="min-h-screen bg-gray-50">
 
-        {/* Hero */}
-        <div className={`relative bg-gradient-to-br ${heroGrad} pt-28 pb-24 px-4 overflow-hidden`}>
-          {/* Decorative blobs */}
-          <div className="absolute -top-20 -right-20 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-black/10 rounded-full blur-2xl" />
+        {/* Hero: compact, so the event details and the form come into view fast */}
+        <div className={`grain relative bg-gradient-to-br ${heroGrad} pt-24 pb-10 px-4 overflow-hidden`}>
+          <div className="absolute -top-24 -right-16 w-80 h-80 bg-emerald-400/10 rounded-full blur-3xl" />
 
-          <div className="max-w-3xl mx-auto relative">
-            <Link href="/events" className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-6 transition-colors">
-              <ArrowLeft className="h-4 w-4" /> Back to Events
+          <div className="max-w-5xl mx-auto relative">
+            <Link href="/events" className="inline-flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-5 transition-colors">
+              <ArrowLeft className="h-4 w-4" /> All events
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2 mb-5">
-              <span className="text-xs font-semibold text-white bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/20">
-                {event.type}
-              </span>
-              {isPast ? (
-                <span className="text-xs font-semibold text-gray-300 bg-black/20 px-3 py-1 rounded-full">Past Event</span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-300 bg-green-500/20 px-3 py-1.5 rounded-full border border-green-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  Registration Open
-                </span>
-              )}
-            </div>
+            <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+              <div>
+                {isPast ? (
+                  <span className="inline-block text-xs font-semibold text-gray-300 bg-black/20 px-3 py-1 rounded-full mb-4">Past event</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-950 bg-emerald-400 px-3 py-1 rounded-full mb-4">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse" />
+                    Registration open
+                  </span>
+                )}
 
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-8 leading-tight">
-              {event.title}
-            </h1>
+                <h1 className="text-3xl md:text-4xl lg:text-[2.75rem] font-bold text-white leading-[1.1] tracking-tight max-w-2xl">
+                  {event.title}
+                </h1>
 
-            {/* Countdown */}
-            {!isPast && (
-              <div className="mb-8">
-                <p className="text-white/80 text-xs font-medium uppercase tracking-widest mb-3">Starts in</p>
-                <CountdownTimer targetDate={event.date} />
+                {/* Event details in one slim line */}
+                <ul className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/85">
+                  <li className="flex items-center gap-1.5">
+                    <Calendar className="h-4 w-4 text-emerald-300" /> {dateStr}
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-emerald-300" /> {timeStr}
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    {event.type === 'In-person' || event.type === 'Workshop'
+                      ? <MapPin className="h-4 w-4 text-emerald-300" />
+                      : <Video className="h-4 w-4 text-emerald-300" />}
+                    {event.type}
+                  </li>
+                  {event.host && (
+                    <li className="flex items-center gap-1.5">
+                      <User className="h-4 w-4 text-emerald-300" /> Hosted by {event.host}
+                    </li>
+                  )}
+                </ul>
               </div>
-            )}
 
-            {/* Event meta chips */}
-            <div className="flex flex-wrap gap-3">
-              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                <Calendar className="h-4 w-4 text-white/70" />
-                <span className="text-sm text-white font-medium">{dateStr}</span>
-              </div>
-              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                <Clock className="h-4 w-4 text-white/70" />
-                <span className="text-sm text-white font-medium">{timeStr}</span>
-              </div>
-              {event.host && (
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                  <User className="h-4 w-4 text-white/70" />
-                  <span className="text-sm text-white font-medium">{event.host}</span>
+              {/* Countdown + jump to the form */}
+              {!isPast && (
+                <div className="rounded-2xl bg-black/20 ring-1 ring-white/10 p-4 lg:min-w-[260px]">
+                  <p className="text-emerald-300 text-[11px] font-bold uppercase tracking-widest mb-2.5">Starts in</p>
+                  <CountdownTimer targetDate={event.date} tone="green" />
+                  <a
+                    href="#register"
+                    className="mt-4 flex items-center justify-center gap-1.5 w-full rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 text-sm font-bold py-2.5 transition-colors"
+                  >
+                    Register now <ArrowDown className="h-4 w-4" />
+                  </a>
                 </div>
               )}
-              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                {event.type === 'In-person' || event.type === 'Workshop'
-                  ? <MapPin className="h-4 w-4 text-white/70" />
-                  : <Video className="h-4 w-4 text-white/70" />
-                }
-                <span className="text-sm text-white font-medium">{event.type}</span>
-              </div>
             </div>
           </div>
         </div>
 
         {/* Body */}
-        <div className="max-w-3xl mx-auto px-4 py-12 space-y-6">
+        <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
 
           {/* Flyer image */}
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {(event as any).coverImage && (
-            <div className="rounded-2xl overflow-hidden shadow-lg -mt-6">
+            <div className="rounded-2xl overflow-hidden shadow-lg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={(event as any).coverImage}
@@ -212,8 +211,8 @@ export default async function EventDetailPage({ params }: { params: { id: string
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className={`h-1.5 bg-gradient-to-r ${heroGrad.replace('from-', 'from-').split(' ').slice(0, 2).join(' ')}`} />
+            <div id="register" className="scroll-mt-24 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="h-1.5 bg-gradient-to-r from-emerald-400 to-brand-600" />
               <div className="p-8">
                 {/* Form header */}
                 <div className="flex items-center gap-3 mb-6 pb-6 border-b border-gray-100">

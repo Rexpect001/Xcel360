@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 interface Props {
   targetDate: string | Date
   className?: string
+  /** "green": emerald boxes for the event page's countdown card. */
+  tone?: 'default' | 'green'
 }
 
 interface TimeLeft {
@@ -23,23 +25,26 @@ function calc(target: Date): TimeLeft {
   }
 }
 
-export default function CountdownTimer({ targetDate, className = '' }: Props) {
+export default function CountdownTimer({ targetDate, className = '', tone = 'default' }: Props) {
   const target = new Date(targetDate)
-  const [time, setTime] = useState<TimeLeft>(calc(target))
+  // Null until mounted: the server's "now" is never the browser's, so working
+  // the time out during server render made every visit fail hydration.
+  const [time, setTime] = useState<TimeLeft | null>(null)
 
   useEffect(() => {
+    setTime(calc(target))
     const id = setInterval(() => setTime(calc(target)), 1000)
     return () => clearInterval(id)
   }, [target.getTime()])
 
   const units = [
-    { label: 'Days', value: time.days },
-    { label: 'Hrs', value: time.hours },
-    { label: 'Min', value: time.minutes },
-    { label: 'Sec', value: time.seconds },
+    { label: 'Days', value: time?.days },
+    { label: 'Hrs', value: time?.hours },
+    { label: 'Min', value: time?.minutes },
+    { label: 'Sec', value: time?.seconds },
   ]
 
-  const allZero = time.days === 0 && time.hours === 0 && time.minutes === 0 && time.seconds === 0
+  const allZero = !!time && time.days === 0 && time.hours === 0 && time.minutes === 0 && time.seconds === 0
 
   if (allZero) return null
 
@@ -47,9 +52,11 @@ export default function CountdownTimer({ targetDate, className = '' }: Props) {
     <div className={`flex items-center gap-2 ${className}`}>
       {units.map(({ label, value }) => (
         <div key={label} className="flex flex-col items-center">
-          <div className="bg-white/20 backdrop-blur-sm rounded-lg px-2.5 py-1.5 min-w-[44px] text-center">
-            <span className="text-xl font-bold text-white tabular-nums leading-none">
-              {String(value).padStart(2, '0')}
+          <div className={tone === 'green'
+            ? 'bg-emerald-400/15 ring-1 ring-emerald-300/30 rounded-lg px-2.5 py-1.5 min-w-[48px] text-center'
+            : 'bg-white/20 backdrop-blur-sm rounded-lg px-2.5 py-1.5 min-w-[44px] text-center'}>
+            <span className={`text-xl font-bold tabular-nums leading-none ${tone === 'green' ? 'text-emerald-200' : 'text-white'}`}>
+              {value === undefined ? '--' : String(value).padStart(2, '0')}
             </span>
           </div>
           <span className="text-[10px] font-medium text-white/70 mt-1 uppercase tracking-wide">{label}</span>
@@ -62,13 +69,17 @@ export default function CountdownTimer({ targetDate, className = '' }: Props) {
 // Compact version for cards
 export function CountdownBadge({ targetDate }: { targetDate: string | Date }) {
   const target = new Date(targetDate)
-  const [time, setTime] = useState<TimeLeft>(calc(target))
+  // Null until mounted: the server's "now" is never the browser's, so working
+  // the time out during server render made every visit fail hydration.
+  const [time, setTime] = useState<TimeLeft | null>(null)
 
   useEffect(() => {
+    setTime(calc(target))
     const id = setInterval(() => setTime(calc(target)), 1000)
     return () => clearInterval(id)
   }, [target.getTime()])
 
+  if (!time) return null
   const allZero = time.days === 0 && time.hours === 0 && time.minutes === 0 && time.seconds === 0
   if (allZero) return null
 
