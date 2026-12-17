@@ -349,11 +349,6 @@ export default async function ImpactPage() {
             </Link>
           </div>
         </div>
-        <p className="mt-6 text-xs text-gray-400 text-center max-w-2xl mx-auto">
-          How we count: members, opportunities, certificates and 2026 registrations are read live from our database.
-          The 2026 competition figures come from our judging and payment records. Earlier events, costs, awards and
-          alumni results come from our founder&apos;s records. Money figures are lower bounds, rounded down.
-        </p>
       </section>
     </div>
   )
