@@ -3,6 +3,7 @@ import { DEFAULT_OG_IMAGE } from '@/lib/og'
 import { GraduationCap, Target, Heart, Globe, Quote, Landmark } from 'lucide-react'
 import { FOUNDATION } from '@/lib/org'
 import Link from 'next/link'
+import Image from 'next/image'
 import PageHero from '@/components/layout/PageHero'
 import HowItWorks from '@/components/landing/HowItWorks'
 
@@ -30,8 +31,21 @@ export default function AboutPage() {
       />
 
       {/* Founder's story */}
-      <div className="max-w-4xl mx-auto px-4 pt-16">
-        <div className="relative bg-brand-50 border border-brand-100 rounded-3xl p-8 md:p-10">
+      <div className="max-w-5xl mx-auto px-4 pt-16">
+        <div className="relative bg-brand-50 border border-brand-100 rounded-3xl overflow-hidden grid md:grid-cols-5">
+          {/* Portrait: transparent cut-out, sits on the card's bottom edge */}
+          <div className="md:col-span-2 relative flex items-end justify-center pt-8 md:pt-12 px-6 md:px-0 bg-gradient-to-b from-brand-50 to-brand-100/70">
+            <Image
+              src="/brand/founder-alabi-johnson.webp"
+              alt="Alabi Johnson Sunday, founder of Xcel360"
+              width={1200}
+              height={1122}
+              sizes="(min-width: 768px) 400px, 80vw"
+              className="w-full max-w-xs md:max-w-none h-auto"
+              priority
+            />
+          </div>
+          <div className="md:col-span-3 p-8 md:p-10 md:pl-8">
           <Quote className="h-8 w-8 text-brand-300 mb-4" />
           <p className="text-lg md:text-xl text-gray-800 leading-relaxed font-medium">
             Xcel360 was founded by Alabi Johnson Sunday. The idea came from a simple, personal
@@ -46,14 +60,10 @@ export default function AboutPage() {
             especially in places where that information rarely reaches - so that no talented
             student misses a fully funded opportunity simply because they never heard about it.
           </p>
-          <div className="mt-6 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-              AJ
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-gray-900">Alabi Johnson Sunday</p>
-              <p className="text-xs text-gray-500">Founder, Xcel360</p>
-            </div>
+          <div className="mt-6 border-l-4 border-brand-600 pl-4">
+            <p className="font-semibold text-gray-900">Alabi Johnson Sunday</p>
+            <p className="text-sm text-gray-500">Founder, Xcel360 &middot; {FOUNDATION.name}</p>
+          </div>
           </div>
         </div>
       </div>
