@@ -1,6 +1,7 @@
 // ISR: served from cache, refreshed at most every 5 minutes (see src/lib/isr.ts)
 export const revalidate = 300
 import type { Metadata } from 'next'
+import { FOUNDATION } from '@/lib/org'
 import Hero from '@/components/landing/Hero'
 import ChooseYourPath from '@/components/landing/ChooseYourPath'
 import TopScholarships from '@/components/landing/TopScholarships'
@@ -29,6 +30,7 @@ const orgJsonLd = {
   name: 'Xcel360',
   url: BASE,
   logo: `${BASE}/brand/xcel-blue.png`,
+  parentOrganization: { '@type': 'Organization', name: FOUNDATION.name },
   sameAs: [
     'https://www.youtube.com/@Xcel_360',
     'https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30',

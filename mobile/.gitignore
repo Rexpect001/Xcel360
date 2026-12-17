@@ -7,3 +7,8 @@ expo-env.d.ts
 .env.local
 ios/
 android/
+
+# Signing keys downloaded from EAS - never commit
+credentials.json
+credentials/
+*.jks

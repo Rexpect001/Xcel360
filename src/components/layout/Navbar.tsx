@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
 import {
   Menu, X, ChevronDown, Bell, LogOut, User, LayoutDashboard, Shield,
-  GraduationCap, Briefcase, Star, Award, Youtube, MessageCircle, Info, CirclePlay,
+  GraduationCap, Briefcase, Star, Award, Youtube, MessageCircle, Info, CirclePlay, TrendingUp,
   type LucideIcon,
 } from 'lucide-react'
 import Logo from '@/components/brand/Logo'
@@ -31,9 +31,10 @@ const NAV: NavEntry[] = [
   { label: 'News', href: '/news' },
   {
     label: 'About',
-    match: ['/about', '/how-to-search', '/success-stories'],
+    match: ['/about', '/impact', '/how-to-search', '/success-stories'],
     items: [
       { href: '/about', label: 'About Xcel360', icon: Info, desc: 'Our story and mission' },
+      { href: '/impact', label: 'Our impact', icon: TrendingUp, desc: 'What we have done since 2023' },
       { href: '/how-to-search', label: 'How to search', icon: CirclePlay, desc: 'A 60-second walkthrough' },
       { href: '/success-stories', label: 'Success stories', icon: Award, desc: 'Wins from our community' },
       { href: 'https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30', label: 'WhatsApp channel', icon: MessageCircle, desc: 'Daily opportunity drops', external: true },

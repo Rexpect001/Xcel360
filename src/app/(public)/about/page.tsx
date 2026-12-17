@@ -1,6 +1,7 @@
 export const revalidate = 60
 import { DEFAULT_OG_IMAGE } from '@/lib/og'
-import { GraduationCap, Target, Heart, Globe, Quote } from 'lucide-react'
+import { GraduationCap, Target, Heart, Globe, Quote, Landmark } from 'lucide-react'
+import { FOUNDATION } from '@/lib/org'
 import Link from 'next/link'
 import PageHero from '@/components/layout/PageHero'
 import HowItWorks from '@/components/landing/HowItWorks'
@@ -57,6 +58,29 @@ export default function AboutPage() {
         </div>
       </div>
 
+      {/* The legal entity behind the brand - funders and partners look for this */}
+      <div id="foundation" className="max-w-4xl mx-auto px-4 pt-12 scroll-mt-24">
+        <div className="flex flex-col md:flex-row gap-6 md:items-center border border-gray-200 rounded-3xl p-8 md:p-10">
+          <div className="w-14 h-14 bg-brand-600 rounded-2xl flex items-center justify-center shrink-0">
+            <Landmark className="h-7 w-7 text-white" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 mb-2">Who we are</p>
+            <h2 className="text-2xl font-bold text-gray-900 mb-3">An initiative of the {FOUNDATION.name}</h2>
+            <p className="text-gray-600 leading-relaxed">
+              Xcel360 is run by the {FOUNDATION.name}
+              {FOUNDATION.registrationNumber && `, registered in Nigeria (${FOUNDATION.registrationNumber})`}.
+              The Foundation&apos;s work is to widen access to education and global opportunities for
+              African students. Xcel360 is how most people meet that work: the scholarship platform,
+              the app, mentorship, cohort programmes, competitions and events all sit under it.
+            </p>
+            <Link href="/impact" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
+              See our track record &rarr;
+            </Link>
+          </div>
+        </div>
+      </div>
+
       <div className="max-w-4xl mx-auto px-4 pt-12 pb-16">
         <div className="grid md:grid-cols-2 gap-12 mb-16">
           <div>
@@ -72,7 +96,7 @@ export default function AboutPage() {
             <h2 className="text-2xl font-bold text-gray-900 mb-4">What we do</h2>
             <ul className="space-y-3">
               {[
-                { icon: Globe, text: 'Aggregate 500+ scholarships from 50+ countries' },
+                { icon: Globe, text: 'Share thousands of hand-checked scholarships, jobs and internships' },
                 { icon: Target, text: 'Help students track applications and deadlines' },
                 { icon: Heart, text: 'Connect students with scholars and mentors' },
                 { icon: GraduationCap, text: 'Send smart reminders before deadlines' },
