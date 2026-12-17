@@ -107,6 +107,10 @@ export default async function ImpactPage() {
   const totalCost = entries.reduce((s, e) => s + (e.costNaira ?? 0), 0)
   const totalPrizes = entries.reduce((s, e) => s + (e.prizesNaira ?? 0), 0)
   const cohorts = h.cohorts ?? entries.filter((e) => e.kind === 'cohort').length
+  // Students coached: the "Participants" figure of every cohort, including one hidden only for missing dates.
+  const mentees = content.entries
+    .filter((e) => e.kind === 'cohort')
+    .reduce((s, e) => s + (parseInt(e.figures?.find((f) => /participant/i.test(f.label))?.value.replace(/\D/g, '') ?? '', 10) || 0), 0)
   // Set by hand in Admin > Impact, or past events plus registrations tracked on the platform, rounded down.
   const eventRegs = h.eventRegistrations ?? floorTo(h.pastEventRegistrations + (live?.registrations ?? 0), 100)
 
@@ -122,7 +126,11 @@ export default async function ImpactPage() {
     live && { value: fmt(live.members), label: 'Registered members', note: 'on the platform since Feb 2026' },
     live && { value: `${fmt(floorTo(live.opportunities, 100))}+`, label: 'Opportunities shared', note: 'scholarships, jobs and internships' },
     live && { value: fmt(live.certificates), label: 'Certificates issued', note: 'each one verifiable online' },
-    cohorts > 0 && { value: String(cohorts), label: 'Mentorship cohorts', note: 'three months of coaching each' },
+    cohorts > 0 && {
+      value: String(cohorts),
+      label: 'Mentorship cohorts',
+      note: mentees > 0 ? `${fmt(mentees)}+ students coached` : 'three months of coaching each',
+    },
   ].filter(Boolean) as { value: string; label: string; note: string }[]
 
   return (
@@ -197,6 +205,15 @@ export default async function ImpactPage() {
                       </div>
                       <h3 className="mt-2 text-lg font-semibold text-gray-900">{e.title}</h3>
                       <p className="mt-1 text-gray-600 leading-relaxed">{e.summary}</p>
+                      {e.link && (
+                        <a
+                          href={e.link}
+                          {...(e.link.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                          className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
+                        >
+                          {e.link.includes('edifier.') ? 'Visit the competition portal' : 'Learn more'} <ArrowRight className="h-3.5 w-3.5" />
+                        </a>
+                      )}
 
                       {figuresFor(e, h.showCosts).length > 0 && (
                         <dl className="mt-4 flex flex-wrap gap-3">

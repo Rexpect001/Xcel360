@@ -17,12 +17,12 @@ const footerLinks = {
     { label: 'Get the app', href: '/app' },
     { label: 'Resources', href: '/resources' },
     { label: 'Events & Programs', href: '/events' },
+    { label: 'Poster competition', href: 'https://edifier.thexcel360.com' },
     { label: 'News', href: '/news' },
   ],
   Company: [
     { label: 'About', href: '/about' },
     { label: 'Our impact', href: '/impact' },
-    { label: 'Success stories', href: '/success-stories' },
     { label: 'Contact', href: '/contact' },
     { label: 'Privacy policy', href: '/privacy' },
     { label: 'Terms of service', href: '/terms' },
