@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Save, ExternalLink, Plus, Trash2, ChevronDown, Eye, EyeOff, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Loader2, Save, ExternalLink, Plus, Trash2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, RotateCcw, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { TRACK_KINDS, type ImpactContent, type TrackEntry, type TrackKind } from '@/data/track-record'
 
@@ -34,6 +34,83 @@ const textToWinners = (t: string) =>
 
 const optional = (s: string) => (s.trim() ? s.trim() : undefined)
 const optionalNumber = (s: string) => (s.trim() === '' ? undefined : Math.max(0, Math.round(Number(s.replace(/[^\d.]/g, '')) || 0)))
+
+const MAX_FLYERS = 6
+
+function FlyerField({ flyers, onChange }: { flyers: string[]; onChange: (f: string[]) => void }) {
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  async function upload(files: FileList) {
+    const room = MAX_FLYERS - flyers.length
+    const picked = Array.from(files).slice(0, room)
+    if (files.length > room) toast.error(`Up to ${MAX_FLYERS} flyers per activity`)
+    if (!picked.length) return
+    setUploading(true)
+    const added: string[] = []
+    for (const file of picked) {
+      try {
+        const fd = new FormData()
+        fd.append('file', file)
+        const res = await fetch('/api/admin/events/upload', { method: 'POST', body: fd })
+        const d = await res.json()
+        if (!res.ok) { toast.error(`${file.name}: ${d.error ?? 'upload failed'}`); continue }
+        added.push(d.url)
+      } catch {
+        toast.error(`${file.name}: upload failed`)
+      }
+    }
+    setUploading(false)
+    if (added.length) {
+      onChange([...flyers, ...added])
+      toast.success(`${added.length} flyer${added.length > 1 ? 's' : ''} added. Save to publish.`)
+    }
+  }
+
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...flyers]
+    ;[next[i], next[i + d]] = [next[i + d], next[i]]
+    onChange(next)
+  }
+
+  return (
+    <div className="sm:col-span-2">
+      <label className={label}>Flyers / posters (JPG, PNG or WebP, max 5 MB each, up to {MAX_FLYERS}; the first is the cover)</label>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        multiple
+        className="hidden"
+        onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = '' }}
+      />
+      <div className="flex flex-wrap gap-3">
+        {flyers.map((url, i) => (
+          <div key={url} className="relative w-28 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={`Flyer ${i + 1}`} className="h-36 w-full object-cover" />
+            <div className="flex items-center justify-between bg-white px-1 py-0.5 text-gray-500">
+              <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30" title="Move left"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => onChange(flyers.filter((_, j) => j !== i))} className="p-1 text-red-600" title="Remove flyer"><X className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={i === flyers.length - 1} onClick={() => move(i, 1)} className="p-1 disabled:opacity-30" title="Move right"><ChevronRight className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+        ))}
+        {flyers.length < MAX_FLYERS && (
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            className="flex h-[10.5rem] w-28 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-xs text-gray-500 hover:border-brand-400 hover:text-brand-700 disabled:opacity-60"
+          >
+            {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+            {uploading ? 'Uploading...' : 'Add flyer'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function EntryEditor({ entry, onChange, onDelete }: { entry: TrackEntry; onChange: (e: TrackEntry) => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false)
@@ -92,6 +169,7 @@ function EntryEditor({ entry, onChange, onDelete }: { entry: TrackEntry; onChang
             <label className={label}>Link (optional, e.g. /ClarityZone)</label>
             <input className={input} value={entry.link ?? ''} onChange={(e) => set('link', optional(e.target.value))} />
           </div>
+          <FlyerField flyers={entry.flyers ?? []} onChange={(f) => set('flyers', f.length ? f : undefined)} />
           <div className="sm:col-span-2">
             <label className={label}>Summary</label>
             <textarea rows={3} className={input} value={entry.summary} onChange={(e) => set('summary', e.target.value)} />

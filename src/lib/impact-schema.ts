@@ -31,6 +31,7 @@ const entry = z.object({
   costNaira: money,
   prizesNaira: money,
   link: z.string().trim().max(300).regex(/^(\/|https:\/\/)/, 'Links start with / or https://').optional(),
+  flyers: z.array(z.string().trim().max(500).regex(/^(\/|https:\/\/)/, 'Flyer links start with / or https://')).max(6, 'Up to 6 flyers per activity').optional(),
   verified: z.boolean(),
   source: z.string().trim().max(300).optional(),
   todo: z.string().trim().max(600).optional(),

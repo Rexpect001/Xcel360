@@ -205,6 +205,28 @@ export default async function ImpactPage() {
                       </div>
                       <h3 className="mt-2 text-lg font-semibold text-gray-900">{e.title}</h3>
                       <p className="mt-1 text-gray-600 leading-relaxed">{e.summary}</p>
+                      {e.flyers && e.flyers.length > 0 && (
+                        <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+                          {e.flyers.map((url, i) => (
+                            <a
+                              key={url}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 shadow-sm transition hover:shadow-md"
+                              title="Open the full flyer"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt={`${e.title}: flyer${e.flyers!.length > 1 ? ` ${i + 1}` : ''}`}
+                                loading="lazy"
+                                className="h-56 sm:h-64 w-auto max-w-[16rem] sm:max-w-[22rem] object-contain"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
                       {e.link && (
                         <a
                           href={e.link}

@@ -49,6 +49,8 @@ export interface TrackEntry {
   /** The part of costNaira paid to students as prizes or awards. */
   prizesNaira?: number
   link?: string
+  /** Flyer / poster image URLs (uploaded from /admin/impact). The first is the cover. */
+  flyers?: string[]
   verified: boolean
   source?: string
   todo?: string
