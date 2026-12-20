@@ -173,10 +173,8 @@ export const TRACK_RECORD: TrackEntry[] = [
     date: '2026-02-26',
     summary:
       'The free website and Android app: verified scholarships, jobs and internships, deadline reminders, profile matching and application-writing tools.',
-    figures: [
-      { label: 'Website build', value: '$1,500+' },
-      { label: 'Mobile app build', value: '\u20a6800,000+' },
-    ],
+    // Build costs are not shown publicly (Dec 2026): what was spent stays private
+    figures: [],
     // $1,500-1,600 for the website, about N1.5m at the time, plus N800,000 for the app.
     costNaira: 2300000,
     verified: true,
@@ -320,7 +318,7 @@ export const DEFAULT_IMPACT: ImpactContent = {
     alumniStudents: 3,
     alumniValueUsd: 500000,
     alumniPeriod: '2024 to 2025',
-    showCosts: true,
+    showCosts: false, // amounts spent stay private (Dec 2026); prizes to students are always shown
   },
   entries: TRACK_RECORD,
 }

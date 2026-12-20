@@ -210,8 +210,8 @@ const Next: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, background: c.white, color: c.brand800, borderRadius: 22, padding: '18px 30px', marginTop: 10, ...pop(ask) }}>
         <Handshake size={36} color={c.brand600} />
         <div>
-          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 28 }}>&#8358;4m+ of programmes delivered so far</div>
-          <div style={{ fontFamily: sans, fontWeight: 600, fontSize: 19, color: c.ink600 }}>Partners help us reach the next thousand students</div>
+          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 28 }}>Partner with us</div>
+          <div style={{ fontFamily: sans, fontWeight: 600, fontSize: 19, color: c.ink600 }}>Help us reach the next thousand students</div>
         </div>
       </div>
     </div>
@@ -227,6 +227,6 @@ export const WRAP: Scene[] = [
   { id: 'won', dark: true, dur: 240, Visual: Won, text: 'Three of our alumni won more than 500,000 dollars in fully funded scholarships.' },
   { id: 'talent', dur: 250, Visual: Talent, text: 'We have paid 425,000 naira to students in prizes and awards, through our AI poster competition and best graduating student awards.' },
   { id: 'platform', dur: 270, Visual: Platform, text: 'Today: 3,600 opportunities, 840 members, 470 certificates, our Android app on Google Play, and iPhone early next year.' },
-  { id: 'next', dark: true, dur: 300, Visual: Next, text: 'Next: every student, every location, every medium. Four million naira of programmes so far. Partners help us reach the next thousand.' },
+  { id: 'next', dark: true, dur: 300, Visual: Next, text: 'Next: every student, every location, every medium. Partners help us reach the next thousand.' },
   { id: 'end', dark: true, dur: 160, Visual: End, text: 'Partner with us at thexcel360.com.' },
 ]
