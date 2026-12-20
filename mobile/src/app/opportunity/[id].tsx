@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { AppState, Pressable, ScrollView, Share, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { router } from '@/lib/router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -11,7 +11,7 @@ import { deadlineInfo, levels, urgencyColors } from '@/lib/format'
 import { useListing, useSaveToggle, useTrackerAction, useTrackerItem } from '@/lib/queries'
 import { stageColors, stageMeta } from '@/lib/tracker'
 import { useAuth } from '@/providers/auth-provider'
-import { maybeShowInterstitial, noteListingView, useAdConfig } from '@/lib/ads'
+import { maybeShowInterstitial, noteListingView, prepareInterstitial, useAdConfig } from '@/lib/ads'
 import { track } from '@/lib/track'
 import { AdBanner } from '@/components/ad-banner'
 import { Comments } from '@/components/comments'
@@ -44,6 +44,15 @@ export default function OpportunityScreen() {
     noteListingView()
     return () => { void maybeShowInterstitial(adsRef.current) }
   }, [id])
+  // Load the full-screen ad while they read, so leaving shows it at once or not at all
+  useEffect(() => { prepareInterstitial(ads.data) }, [ads.data])
+  // While typing a comment, hide the sticky Save/Apply bar so it can't cover the text box
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const b = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => { a.remove(); b.remove() }
+  }, [])
   // Teach the recommender: opened, and how long it was read (time in the foreground only)
   useEffect(() => {
     if (!id) return
@@ -73,7 +82,10 @@ export default function OpportunityScreen() {
   // The one place the app sends people out: the official application page
   const apply = () => {
     track({ type: 'APPLY_CLICK', opportunityId: o.id })
+    // In-app browser for web pages; anything else (mailto:, a bad link) goes to the phone
     return WebBrowser.openBrowserAsync(o.applicationLink)
+      .catch(() => Linking.openURL(o.applicationLink))
+      .catch(() => Alert.alert("Couldn't open the application page", 'Please try again, or open this listing on thexcel360.com.'))
   }
   const share = () => Share.share({ message: `${o.title} (${o.org})\nDeadline: ${dl.date}\n${o.webUrl}` })
     .then((r) => { if (r.action === Share.sharedAction) track({ type: 'SHARE', opportunityId: o.id }) })
@@ -89,13 +101,13 @@ export default function OpportunityScreen() {
   ]
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={90} style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ title: CATEGORY_LABEL[o.category], headerRight: () => (
         <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share" hitSlop={10} style={{ padding: 6 }}>
           <Ionicons name="share-social-outline" size={22} color={c.text} />
         </Pressable>
       ) }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: (typing ? space.lg : 120) + insets.bottom }} keyboardShouldPersistTaps="handled">
         <View style={{ backgroundColor: c.hero, padding: space.lg, paddingBottom: space.xl, gap: space.sm, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 5 }}>
             <Text variant="caption" color={c.onHero} style={{ fontFamily: fonts.display }}>{o.org}</Text>
@@ -224,8 +236,8 @@ export default function OpportunityScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky action bar, within thumb reach */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: space.sm, padding: space.md, paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line }}>
+      {/* Sticky action bar, within thumb reach (hidden while the keyboard is open) */}
+      {!typing && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: space.sm, padding: space.md, paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isSaved ? 'Remove from saved' : 'Save'}
@@ -236,8 +248,8 @@ export default function OpportunityScreen() {
           <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={20} color={isSaved ? c.onBrand : c.text} />
         </Pressable>
         <Button label={o.closed ? 'Closed' : 'Apply on official site'} icon="open-outline" onPress={apply} disabled={o.closed} style={{ flex: 1 }} />
-      </View>
-    </View>
+      </View>}
+    </KeyboardAvoidingView>
   )
 }
 

@@ -54,7 +54,7 @@ async function loadBilling(): Promise<BillingInfo> {
 
 export function useRefreshAfterPurchase() {
   const qc = useQueryClient()
-  return () => { for (const k of ['me", "billing", "ads']) qc.invalidateQueries({ queryKey: [k] }) }
+  return () => { for (const k of ['me', 'billing', 'ads']) qc.invalidateQueries({ queryKey: [k] }) }
 }
 
 /** Server check of a Play purchase, then consume it. Safe to call again for the same purchase. */

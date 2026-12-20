@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, post } from '@/lib/api'
 import { getPref, setPref } from '@/lib/storage'
 import { useAuth } from '@/providers/auth-provider'
-import { showInterstitial, showRewarded } from '@/lib/ad-sdk'
+import { preloadInterstitial, showInterstitial, showRewarded } from '@/lib/ad-sdk'
 
 /**
  * When and where ads appear. The rules live on the server (src/lib/monetization.ts) so they
@@ -69,8 +69,15 @@ export function noteListingView() {
   sessionViews++
 }
 
+/** Load a full-screen ad ahead of time while the student reads a scholarship page. */
+export function prepareInterstitial(cfg: AdConfig | undefined) {
+  if (Platform.OS === 'web' || !cfg?.showAds || !cfg.interstitial.enabled) return
+  void preloadInterstitial(cfg.units.interstitial).catch(() => {})
+}
+
 /**
- * Show a full-screen ad when leaving a scholarship page, if allowed:
+ * Show a full-screen ad when leaving a scholarship page, if allowed and already loaded
+ * (never waits for one: see preloadInterstitial):
  * enough views this session, under the daily cap, and past the cooldown, which grows
  * with each ad seen today: base x (1 + seenToday x growth).
  */
@@ -87,7 +94,7 @@ export async function maybeShowInterstitial(cfg: AdConfig | undefined) {
     if (saved.last && Date.now() - saved.last < cooldownMs) return
     // Claim the slot before showing, so two quick exits can't both show one
     await setPref(COUNTER, JSON.stringify({ day: today, count: count + 1, last: Date.now() }))
-    const shown = await showInterstitial(cfg.units.interstitial)
+    const shown = await showInterstitial()
     if (!shown) await setPref(COUNTER, JSON.stringify({ day: today, count, last: saved.last ?? 0 }))
   } catch {
     // Ads must never break the app

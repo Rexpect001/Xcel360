@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
+import { Image, KeyboardAvoidingView, ScrollView, View } from 'react-native'
 import { router } from '@/lib/router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BrandBackdrop } from '@/components/brand-backdrop'
@@ -13,7 +13,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
   const c = useColors()
   const insets = useSafeAreaInsets()
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#0e2643' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#0e2643' }} behavior="padding">
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
         <View style={{ paddingTop: insets.top + space.md, paddingHorizontal: space.xl, paddingBottom: 56, overflow: 'hidden' }}>
           <BrandBackdrop intensity={0.8} />

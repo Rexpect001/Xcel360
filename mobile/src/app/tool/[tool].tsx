@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
+import { Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/lib/router'
 import { CreditsSheet } from '@/components/credits-sheet'
 import { shareDraftFile } from '@/lib/draft-files'
@@ -73,6 +73,22 @@ export default function ToolScreen() {
   const missing = fields.filter((fl) => fl.required && !values[fl.id]?.trim())
   const dirty = !!draftId && output !== savedOutput
   const fixable = checks.some((ch) => ch.level === 'warn')
+  // Answers typed but not generated yet (prefilled values don't count)
+  const formTouched = !!f && !output && Object.keys(values).some((k) => (values[k] ?? '').trim() !== (f.values[k] ?? '').trim())
+
+  // Android back / swipe: ask before throwing away typed answers or unsaved edits.
+  // Must stay above the early returns below (hooks run in the same order every render).
+  const navigation = useNavigation()
+  usePreventRemove((dirty || formTouched) && busy === null, ({ data }) => {
+    Alert.alert(
+      dirty ? 'Leave without saving?' : 'Leave this form?',
+      dirty ? 'Your edits to this draft are not saved yet.' : 'The answers you typed will be lost.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        { text: 'Leave', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      ],
+    )
+  })
 
   if (status !== 'authenticated') return <SignInPrompt title="Sign in to use the writing tools" text="Your drafts are saved to your account, so you can also open them on thexcel360.com." />
   if (form.isPending) return <Loading />
@@ -135,7 +151,7 @@ export default function ToolScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding" keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: '' }} />
       <CreditsSheet visible={sheet} onClose={() => setSheet(false)} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">

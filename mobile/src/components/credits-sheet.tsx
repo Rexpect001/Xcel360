@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
-import { Button, Card, Loading, Text } from '@/components/ui'
+import { Button, Card, Loading, Message, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { useAdConfig, useWatchForCredits } from '@/lib/ads'
 import { startPurchase, useBilling, useRefreshAfterPurchase, type CreditPackOffer } from '@/lib/billing'
@@ -56,7 +56,10 @@ export function CreditsSheet({ visible, onClose }: { visible: boolean; onClose: 
             <Ionicons name="close" size={24} color={c.muted} />
           </Pressable>
         </View>
-        {!info ? <Loading /> : (
+        {!info && billing.isError ? (
+          <Message icon="cloud-offline-outline" title="Couldn't load credit packs" text="Check your connection and try again."
+            action={<Button label="Try again" onPress={() => billing.refetch()} />} />
+        ) : !info ? <Loading /> : (
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.lg }}>
             {info.suggestion.nudge ? (
               <Card style={{ backgroundColor: c.warnSoft, flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>

@@ -14,7 +14,7 @@ interface AuthValue {
   status: Status
   user: SessionUser | null
   signIn: (email: string, password: string) => Promise<void>
-  signUp: (name: string, email: string, password: string) => Promise<void>
+  signUp: (name: string, email: string, password: string, ref?: string) => Promise<void>
   /** Resolves true when signed in, false when the student closed the Google window. */
   signInWithGoogle: () => Promise<boolean>
   signOut: () => Promise<void>
@@ -57,8 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await start(await api<Session>('/auth/login', post({ email, password }), { auth: false }))
   }, [start])
 
-  const signUp = useCallback(async (name: string, email: string, password: string) => {
-    await start(await api<Session>('/auth/register', post({ name, email, password }), { auth: false }))
+  // ref: a friend's invite code; both get referral credits (the server ignores an unknown code)
+  const signUp = useCallback(async (name: string, email: string, password: string, ref?: string) => {
+    await start(await api<Session>('/auth/register', post({ name, email, password, ...(ref?.trim() ? { ref: ref.trim().toUpperCase() } : {}) }), { auth: false }))
   }, [start])
 
   // Google: website sign-in in a browser sheet, then a one-time code (PKCE) back to the app.

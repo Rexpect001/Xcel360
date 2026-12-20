@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView, Linking, ScrollView, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Field, Loading, Message, Text } from '@/components/ui'
@@ -69,7 +69,7 @@ function LegalView({ doc }: { doc: LegalDoc }) {
 function Legal({ kind }: { kind: 'terms' | 'privacy' }) {
   const q = useLegal(kind)
   if (q.isPending) return <Loading />
-  if (q.isError || !q.data) return <Message icon="cloud-offline-outline" title="Couldn't load this page" text={q.error?.message} />
+  if (q.isError || !q.data) return <Message icon="cloud-offline-outline" title="Couldn't load this page" text={q.error?.message ?? 'Check your connection and try again.'} action={<Button label="Try again" onPress={() => q.refetch()} />} />
   return <LegalView doc={q.data} />
 }
 
@@ -100,7 +100,7 @@ function Contact() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding" keyboardVerticalOffset={90}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 4 }}>
           <Text variant="display" accessibilityRole="header">Contact us</Text>

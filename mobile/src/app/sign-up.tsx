@@ -13,6 +13,8 @@ export default function SignUp() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [invite, setInvite] = useState('')
+  const [showInvite, setShowInvite] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const emailRef = useRef<InputRef>(null)
@@ -25,7 +27,7 @@ export default function SignUp() {
     if (password.length < 8) return setError('Password must be at least 8 characters.')
     setBusy(true); setError('')
     try {
-      await signUp(name.trim(), email.trim(), password)
+      await signUp(name.trim(), email.trim(), password, invite)
       if (router.canGoBack()) router.back()
       else router.replace('/home')
     } catch (e) {
@@ -44,6 +46,14 @@ export default function SignUp() {
         keyboardType="email-address" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} placeholder="you@email.com" />
       <Field ref={passwordRef} label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password"
         textContentType="newPassword" returnKeyType="go" onSubmitEditing={submit} placeholder="At least 8 characters" />
+      {showInvite ? (
+        <Field label="Invite code (optional)" icon="gift-outline" value={invite} onChangeText={(v) => setInvite(v.toUpperCase())} autoCapitalize="characters"
+          autoCorrect={false} maxLength={20} returnKeyType="go" onSubmitEditing={submit} hint="From a friend's invite. You both get free AI credits." />
+      ) : (
+        <Text variant="small" color={c.link} accessibilityRole="button" style={{ fontFamily: fonts.semibold }} onPress={() => setShowInvite(true)}>
+          Have an invite code?
+        </Text>
+      )}
       {error ? <Text color={c.bad} accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold }}>{error}</Text> : null}
       <Button label="Create account" onPress={submit} loading={busy} />
       <Text variant="small" muted style={{ textAlign: 'center' }}>

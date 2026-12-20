@@ -5,11 +5,19 @@ export function adsLib(): typeof AdsModule | null {
   return null
 }
 
-export function initAds() {
-  return Promise.resolve()
+export function initAds(): Promise<boolean> {
+  return Promise.resolve(false)
 }
 
-export async function showInterstitial(_unitId: string): Promise<boolean> {
+export async function adPrivacyOptionsRequired(): Promise<boolean> {
+  return false
+}
+
+export async function showAdPrivacyOptions(): Promise<void> {}
+
+export async function preloadInterstitial(_unitId: string): Promise<void> {}
+
+export async function showInterstitial(): Promise<boolean> {
   return false
 }
 

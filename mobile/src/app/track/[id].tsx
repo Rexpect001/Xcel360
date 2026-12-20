@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as WebBrowser from 'expo-web-browser'
@@ -30,8 +30,9 @@ export default function TrackScreen() {
 
   useEffect(() => { if (item?.application && notes === null) setNotes(item.application.notes) }, [item, notes])
 
-  if (t.isPending || item === undefined) return <><Stack.Screen options={{ title: '' }} /><Loading /></>
+  // Error first: a failed load leaves item undefined, which would otherwise spin forever
   if (t.isError) return <Message icon="cloud-offline-outline" title="Couldn't load this application" text={t.error.message} action={<Button label="Try again" onPress={() => t.refetch()} />} />
+  if (t.isPending || item === undefined) return <><Stack.Screen options={{ title: '' }} /><Loading /></>
   if (!item) {
     return <Message icon="file-tray-outline" title="Not in your tracker" text="This listing is no longer in your tracker." action={<Button label="Open the listing" onPress={() => router.replace(`/opportunity/${id}`)} />} />
   }
@@ -67,7 +68,7 @@ export default function TrackScreen() {
   const tailor = item.category === 'SCHOLARSHIP' ? [['sop', 'SOP', 'reader-outline'], ['cv', 'CV', 'document-text-outline']] as const : [['cover-letter', 'Cover letter', 'mail-outline'], ['cv', 'CV', 'document-text-outline']] as const
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
       <Stack.Screen options={{ title: 'Application', headerRight: () => (
         <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Remove from tracker" hitSlop={10} style={{ padding: 6 }}>
           <Ionicons name="trash-outline" size={21} color={c.text} />

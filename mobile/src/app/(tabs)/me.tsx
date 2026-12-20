@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
 import { router } from '@/lib/router'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
@@ -7,7 +7,7 @@ import Constants from 'expo-constants'
 import { useQueryClient } from '@tanstack/react-query'
 import { TabScreen } from '@/components/screen'
 import { SignInPrompt } from '@/components/sign-in-prompt'
-import { Avatar, Button, Card, Chip, Field, Loading, ProgressRing, SectionHeader, Text, Toggle } from '@/components/ui'
+import { Avatar, Button, Card, Chip, Field, Loading, Message, ProgressRing, SectionHeader, Text, Toggle } from '@/components/ui'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
 import { api, apiBody } from '@/lib/api'
 import { useMe, useProfile, useReferral } from '@/lib/queries'
@@ -15,6 +15,7 @@ import { useAuth } from '@/providers/auth-provider'
 import type { Profile } from '@/lib/types'
 import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/theme-pref'
 import { pickAndUploadAvatar, removeAvatar } from '@/lib/avatar'
+import { adPrivacyOptionsRequired, showAdPrivacyOptions } from '@/lib/ad-sdk'
 
 const WHATSAPP = 'https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30'
 const LEVELS: NonNullable<Profile['level']>[] = ['Undergrad', 'Masters', 'PhD', 'Postdoc']
@@ -37,10 +38,18 @@ function Row({ icon, label, onPress, last }: { icon: IconName; label: string; on
 }
 
 function HelpCard() {
+  // Google requires a way to change ad consent where the consent message applies (EEA, UK, Switzerland)
+  const [adChoices, setAdChoices] = useState(false)
+  useEffect(() => {
+    let live = true
+    adPrivacyOptionsRequired().then((r) => { if (live) setAdChoices(r) }).catch(() => {})
+    return () => { live = false }
+  }, [])
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <Row icon="chatbubble-ellipses-outline" label="Contact us" onPress={() => router.push('/info/contact')} />
       <Row icon="shield-checkmark-outline" label="Privacy" onPress={() => router.push('/info/privacy')} />
+      {adChoices && <Row icon="options-outline" label="Ad privacy choices" onPress={() => { void showAdPrivacyOptions().catch(() => {}) }} />}
       <Row icon="document-text-outline" label="Terms" onPress={() => router.push('/info/terms')} last />
     </Card>
   )
@@ -175,6 +184,18 @@ function ProfileForm({ initialName, onDone }: { initialName: string; onDone: () 
   }, [p])
 
   if (profile.isPending) return <Loading />
+  // Never show the form empty after a failed load: saving it would blank the real profile
+  if (profile.isError || !p) {
+    return (
+      <Card>
+        <Message icon="cloud-offline-outline" title="Couldn't load your profile" text="Check your connection and try again."
+          action={<View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button label="Cancel" kind="secondary" onPress={onDone} />
+            <Button label="Try again" onPress={() => profile.refetch()} />
+          </View>} />
+      </Card>
+    )
+  }
 
   const save = async () => {
     if (!name.trim()) return setError('Please enter your name.')
@@ -257,7 +278,7 @@ function InviteCard() {
           label="Share the app"
           kind="secondary"
           icon="phone-portrait-outline"
-          onPress={() => Share.share({ message: `I get scholarship deadline reminders on my phone with the Xcel360 app. Sign up with my link and we both get ${r.perFriend} free AI credits: ${r.appLink}` }).catch(() => {})}
+          onPress={() => Share.share({ message: `I get scholarship deadline reminders on my phone with the Xcel360 app. Sign up with my link and we both get ${r.perFriend} free AI credits: ${r.appLink} (in the app, enter invite code ${r.code} when you sign up)` }).catch(() => {})}
         />
       ) : null}
     </Card>
@@ -335,6 +356,7 @@ export default function Me() {
 
   return (
     <TabScreen title="Profile" showGreeting={false}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         {me.isPending ? <Loading /> : m ? (
           <View style={{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.lg, gap: space.lg }}>
@@ -356,6 +378,9 @@ export default function Me() {
             </View>
             {!editing && <Button label="Edit profile" kind="light" icon="create-outline" onPress={() => setEditing(true)} style={{ minHeight: 48 }} />}
           </View>
+        ) : me.isError ? (
+          <Message icon="cloud-offline-outline" title="Couldn't load your profile" text="Check your connection and try again."
+            action={<Button label="Try again" onPress={() => me.refetch()} />} />
         ) : null}
 
         {editing && <ProfileForm initialName={m?.name ?? ''} onDone={() => setEditing(false)} />}
@@ -374,6 +399,7 @@ export default function Me() {
         <ManageAccount />
         <Text variant="caption" muted style={{ textAlign: 'center' }}>Xcel360 {version}</Text>
       </ScrollView>
+      </KeyboardAvoidingView>
     </TabScreen>
   )
 }
