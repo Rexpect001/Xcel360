@@ -4,7 +4,8 @@ import GoogleProvider from 'next-auth/providers/google'
 import { PrismaAdapter } from '@next-auth/prisma-adapter'
 import bcrypt from 'bcryptjs'
 import prisma from './prisma'
-import { trackFailedLogin, resetLoginAttempts } from './security/rate-limiter'
+import { trackFailedLogin, resetLoginAttempts, isLoginLockedOut } from './security/rate-limiter'
+import { clientIp } from './security/client-ip'
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as any,
@@ -40,10 +41,15 @@ export const authOptions: NextAuthOptions = {
 
         // Get IP from request
         const headers = req?.headers as Record<string, string> | undefined
-        const ip = headers?.['x-forwarded-for'] ?? headers?.['x-real-ip'] ?? 'unknown'
+        const ip = clientIp(headers)
         const userAgent = headers?.['user-agent'] ?? 'unknown'
 
-        // (rate limiting handled by trackFailedLogin on failed attempts only)
+        // Too many failed sign-ins from this address: refuse before checking the password
+        // (trackFailedLogin below counts them; before Dec 2026 nothing acted on the count)
+        const limiterReq = { headers: { get: (h: string) => headers?.[h.toLowerCase()] } } as any // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (await isLoginLockedOut(limiterReq)) {
+          throw new Error('Too many failed sign-in attempts. Please wait 15 minutes and try again.')
+        }
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const db = prisma as any

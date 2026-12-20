@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { timingSafeEqual } from 'crypto'
 import { getAuth } from '@/lib/auth'
+import { clientIp as clientIpFromHeaders } from '@/lib/security/client-ip'
 
 // Who may use the poster page at /post:
 //  1. Anyone with a poster password. POSTER_PASSWORDS holds named entries,
@@ -38,7 +39,7 @@ const MAX_FAILS = 8
 const failures = new Map<string, { count: number; first: number }>()
 
 function clientIp(req: NextRequest): string {
-  return req.ip ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown'
+  return clientIpFromHeaders(req.headers)
 }
 
 function isLockedOut(ip: string): boolean {

@@ -1,5 +1,6 @@
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible'
 import { NextRequest, NextResponse } from 'next/server'
+import { clientIp } from './client-ip'
 
 // General API rate limiter: 5 requests per second per IP
 const apiLimiter = new RateLimiterMemory({
@@ -26,7 +27,7 @@ export async function rateLimit(
   req: NextRequest,
   type: 'api' | 'auth' | 'auth_lockout' = 'api'
 ): Promise<{ success: boolean; limiterRes?: RateLimiterRes }> {
-  const ip = req.ip ?? req.headers.get('x-forwarded-for') ?? 'unknown'
+  const ip = clientIp(req.headers)
   const key = `${type}_${ip}`
 
   try {
@@ -77,7 +78,7 @@ export function rateLimitMiddleware(type: 'api' | 'auth' | 'auth_lockout' = 'api
 
 // Track failed login attempts
 export async function trackFailedLogin(req: NextRequest): Promise<boolean> {
-  const ip = req.ip ?? req.headers.get('x-forwarded-for') ?? 'unknown'
+  const ip = clientIp(req.headers)
   const key = `failed_login_${ip}`
 
   try {
@@ -88,9 +89,19 @@ export async function trackFailedLogin(req: NextRequest): Promise<boolean> {
   }
 }
 
+/** True when this client has used up its failed sign-ins (5 per 15 minutes). Doesn't count an attempt. */
+export async function isLoginLockedOut(req: NextRequest): Promise<boolean> {
+  try {
+    const res = await authLockoutLimiter.get(`failed_login_${clientIp(req.headers)}`)
+    return !!res && res.consumedPoints >= 5
+  } catch {
+    return false
+  }
+}
+
 // Reset failed login attempts on successful login
 export async function resetLoginAttempts(req: NextRequest): Promise<void> {
-  const ip = req.ip ?? req.headers.get('x-forwarded-for') ?? 'unknown'
+  const ip = clientIp(req.headers)
   const key = `failed_login_${ip}`
   
   try {

@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { generatePasswordResetToken, sendPasswordResetEmail } from '@/lib/security/email-verification'
+import { clientIp } from '@/lib/security/client-ip'
 
 // Simple in-memory rate limiter: max 5 requests per IP per 15 minutes
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
@@ -20,10 +21,7 @@ function isRateLimited(ip: string): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
+  const ip = clientIp(req.headers)
 
   if (isRateLimited(ip)) {
     // Return generic message  -  don't reveal rate limiting to avoid abuse
