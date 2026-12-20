@@ -42,6 +42,7 @@ import { SMART_AI } from './smartai'
 import { TRACKER } from './tracker'
 import { MENTORSHIP } from './mentorship'
 import { WRITING } from './writing'
+import { WRAP } from './wrap'
 
 export const VIDEOS = {
   Journey: { scenes: JOURNEY, voiceover: 'voiceover-journey.mp3' },
@@ -52,6 +53,8 @@ export const VIDEOS = {
   Tracker: { scenes: TRACKER, voiceover: 'voiceover-tracker.mp3' },
   Mentorship: { scenes: MENTORSHIP, voiceover: 'voiceover-mentorship.mp3' },
   WritingSuite: { scenes: WRITING, voiceover: 'voiceover-writing.mp3' },
+  // Dec 2026 'Since 2023' wrap for partners and funders
+  Wrap: { scenes: WRAP, voiceover: 'voiceover-wrap.mp3' },
 }
 export type VideoId = keyof typeof VIDEOS
 
