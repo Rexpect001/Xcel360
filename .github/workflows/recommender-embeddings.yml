@@ -26,6 +26,9 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
+      # Checkout first: the default working directory (scripts/embeddings) only exists after it
+      - uses: actions/checkout@v4
+
       - name: Check configuration
         id: cfg
         run: |
@@ -33,9 +36,6 @@ jobs:
             echo "DATABASE_URL secret is not set; skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - uses: actions/checkout@v4
-        if: steps.cfg.outputs.skip != 'true'
 
       - uses: actions/setup-node@v4
         if: steps.cfg.outputs.skip != 'true'
