@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { cn } from '@/lib/utils'
+import { isFestiveSeason } from '@/lib/festive'
+import SantaCap from './SantaCap'
 
 /**
  * The official XCEL wordmark (extracted from the brand files into
@@ -19,14 +21,20 @@ export default function Logo({ className, tone = 'ink', tag, size = 'h-6' }: Log
   const light = tone === 'light'
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <img
-        src={light ? '/brand/xcel-white.png' : '/brand/xcel-blue.png'}
-        alt="Xcel360"
-        width={120}
-        height={24}
-        className={cn(size, 'w-auto select-none')}
-        draggable={false}
-      />
+      <span className="relative inline-block">
+        <img
+          src={light ? '/brand/xcel-white.png' : '/brand/xcel-blue.png'}
+          alt="Xcel360"
+          width={120}
+          height={24}
+          className={cn(size, 'block w-auto select-none')}
+          draggable={false}
+        />
+        {/* Christmas season only (src/lib/festive.ts): a cap on the X's top-left arm */}
+        {isFestiveSeason() && (
+          <SantaCap className="absolute left-[-3%] top-[-40%] w-[18%] -rotate-[18deg] origin-[42%_81%]" />
+        )}
+      </span>
       {tag && (
         <span
           className={cn(
