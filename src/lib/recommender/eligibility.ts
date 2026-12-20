@@ -33,10 +33,10 @@ Record only rules the text states. When the text does not mention a rule, return
 Do not guess from the host country or the organisation.`
 
 /** The model is set by RECOMMENDER_AI_MODEL; claude-haiku-5-5 costs far less per listing. */
-const MODEL = process.env.RECOMMENDER_AI_MODEL || 'claude-opus-5-5'
+export const MODEL = process.env.RECOMMENDER_AI_MODEL || 'claude-opus-5-5'
 
 let client: Anthropic | null = null
-function anthropic() {
+export function anthropic() {
   if (!process.env.ANTHROPIC_API_KEY) return null
   client ??= new Anthropic()
   return client

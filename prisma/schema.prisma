@@ -738,6 +738,17 @@ model ItemSimilarity {
   @@id([opportunityId, neighborId])
 }
 
+/// Recommender: embedding vectors for open listings ("opp:<id>") and student profiles
+/// ("user:<id>"), written nightly by scripts/embeddings (outside the web app). The site
+/// only reads them, and only when RECOMMENDER_EMBEDDINGS=on.
+model TextEmbedding {
+  key       String   @id
+  model     String
+  textHash  String
+  vector    Float[]
+  updatedAt DateTime @updatedAt
+}
+
 /// A comment (or a reply to one) on a scholarship, job or internship page.
 /// Signed-in users only; shown at once, hidden by admins or after 3 reports.
 model OpportunityComment {

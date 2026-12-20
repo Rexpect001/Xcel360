@@ -50,3 +50,7 @@ Other Resources/
 
 # DNS zone exports (kept outside the repo)
 *-cloudflare.txt
+
+# Embeddings job has its own (large) install; never part of the web app
+/scripts/embeddings/node_modules
+/scripts/embeddings/.cache

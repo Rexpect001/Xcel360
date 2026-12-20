@@ -15,3 +15,6 @@ node_modules
 Other Resources
 video
 mobile
+
+# Embeddings job runs outside the web image
+scripts/embeddings

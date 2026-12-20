@@ -4,6 +4,7 @@ import { scoreOpportunity, type MatchableOpportunity, type MatchableProfile, typ
 import { scoreJob, type JobProfile } from '@/lib/job-matching'
 import { blend, cosine, embed, listingVector, profileVector, type Vec } from './embed'
 import { FEATURES, activeModel, predict } from './model'
+import { semanticScores } from './semantic'
 
 /**
  * Phases 3 + 4 at serving time: rank listings for one student with the active model.
@@ -135,7 +136,7 @@ async function popularity(): Promise<Map<string, number>> {
 
 // ─── Features ────────────────────────────────────────────────────────────────
 
-function featuresFor(o: Candidate, m: OpportunityMatch, ctx: { pv: Vec | null; bv: Vec | null; qv: Vec | null; s: Signals; pop: Map<string, number>; cfMax: number }) {
+function featuresFor(o: Candidate, m: OpportunityMatch, ctx: { pv: Vec | null; bv: Vec | null; qv: Vec | null; s: Signals; pop: Map<string, number>; cfMax: number; sem: Map<string, number> | null }) {
   const v = listingVector(o)
   const days = o.deadline ? (new Date(o.deadline).getTime() - Date.now()) / DAY : null
   const age = o.createdAt ? (Date.now() - new Date(o.createdAt).getTime()) / DAY : 365
@@ -157,6 +158,8 @@ function featuresFor(o: Candidate, m: OpportunityMatch, ctx: { pv: Vec | null; b
     featured: o.featured ? 1 : 0,
     seen_no_click: Math.min((ctx.s.seen.get(o.id) ?? 0) / 5, 1) * ((ctx.s.engaged.get(o.id) ?? 0) > 0 ? 0 : 1),
     eligible_known: m.eligible && o.eligibilityParsedAt ? 1 : 0,
+    position: 0, // training learns the position effect; live ranking never uses it
+    semantic_sim: Math.max(0, ctx.sem?.get(o.id) ?? 0),
   }
   return FEATURES.map((f) => Number.isFinite(x[f]) ? Math.round(x[f] * 1000) / 1000 : 0)
 }
@@ -182,7 +185,10 @@ export async function recommend<T extends Candidate>(opts: {
   const score = (c: T): OpportunityMatch => (isJob ? scoreJob(c, profile) : scoreOpportunity(c, profile))
   try {
     const ids = new Set(candidates.map((c) => c.id))
-    const [s, pop, model] = await Promise.all([loadSignals(userId, ids), popularity(), activeModel()])
+    const [s, pop, model, sem] = await Promise.all([
+      loadSignals(userId, ids), popularity(), activeModel(),
+      isJob ? Promise.resolve(null) : semanticScores(userId, Array.from(ids)),
+    ])
 
     const byId = new Map<string, Candidate>(candidates.map((c) => [c.id, c]))
     const textOf = (id: string) => byId.get(id) ?? s.extraText.get(id)
@@ -199,7 +205,7 @@ export async function recommend<T extends Candidate>(opts: {
       .map((c) => {
         const m = score(c)
         if (m.eligible === false) return null
-        const x = featuresFor(c, m, { pv, bv, qv, s, pop, cfMax })
+        const x = featuresFor(c, m, { pv, bv, qv, s, pop, cfMax, sem })
         return { c, m, x, p: predict(model, x) }
       })
       .filter((r): r is NonNullable<typeof r> => r !== null)

@@ -5,6 +5,7 @@ import { getAuth } from '@/lib/auth'
 import { parseEligibilityBatch } from '@/lib/recommender/eligibility'
 import { buildItemSimilarity } from '@/lib/recommender/jobs'
 import { activateVersion, trainRanker } from '@/lib/recommender/train'
+import { tagListingsBatch } from '@/lib/recommender/tags'
 
 /** Admin controls for the recommender: run a job now, or switch the live model version. */
 export async function POST(req: NextRequest) {
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await trainRanker())
       case 'eligibility':
         return NextResponse.json(await parseEligibilityBatch({ limit: 25, budgetMs: 90_000 }))
+      case 'tags':
+        return NextResponse.json(await tagListingsBatch({ limit: 40, budgetMs: 90_000 }))
       case 'similarity':
         return NextResponse.json(await buildItemSimilarity())
       case 'activate':

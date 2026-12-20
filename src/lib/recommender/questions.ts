@@ -16,7 +16,12 @@ export interface QuickQuestionDef {
   why: string
   kind: 'choice' | 'select'
   options: { value: string | number; label: string }[]
+  /** For long lists: the common answers as one-tap buttons above the dropdown. */
+  quickPicks?: string[]
 }
+
+/** Most Xcel360 students are from these countries (every nationality answered by Dec 2026 was Nigeria). */
+const COMMON_COUNTRIES = ['Nigeria', 'Ghana', 'Kenya', 'South Africa']
 
 const YEAR = new Date().getFullYear()
 
@@ -25,6 +30,7 @@ export const QUESTIONS: QuickQuestionDef[] = [
     key: 'nationality', title: 'Which country are you a citizen of?', kind: 'select',
     why: 'Most scholarships are only open to some nationalities. This hides the ones you can’t apply for.',
     options: PICKER_COUNTRIES.map((c) => ({ value: c, label: c })),
+    quickPicks: COMMON_COUNTRIES,
   },
   {
     key: 'degreeClass', title: 'What class of degree do you have (or expect)?', kind: 'choice',
@@ -66,6 +72,7 @@ export const QUESTIONS: QuickQuestionDef[] = [
     key: 'residenceCountry', title: 'Which country do you live in now?', kind: 'select',
     why: 'Some awards are for people living in a country, not citizens of it.',
     options: PICKER_COUNTRIES.map((c) => ({ value: c, label: c })),
+    quickPicks: COMMON_COUNTRIES,
   },
   {
     key: 'jobSeeking', title: 'Are you also looking for work?', kind: 'choice',

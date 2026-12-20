@@ -74,6 +74,35 @@ const DEGREE_LEVEL_HINTS: Record<string, string> = {
   'phd': 'PhD',
 }
 
+/**
+ * Study levels are spelled many ways ("Undergrad", "Undergraduate", "Bachelor's",
+ * "Master's/PhD", "Postdoctoral"). Reduce each to one key so a profile's level
+ * matches every listing that offers it. "Any" matches all levels.
+ */
+export function levelKeys(value: string | null | undefined): string[] {
+  return normalize(value)
+    .split(/[/,;&]|\band\b|\bor\b/)
+    .map((part) => {
+      const v = part.replace(/[^a-z]/g, '')
+      if (!v) return ''
+      if (v.startsWith('postdoc')) return 'postdoc'
+      if (v.startsWith('phd') || v.startsWith('doctor')) return 'phd'
+      if (v.startsWith('master') || v === 'msc' || v === 'ma' || v === 'mba' || v === 'llm') return 'masters'
+      if (v.startsWith('undergrad') || v.startsWith('bachelor') || v === 'bsc' || v === 'ba') return 'undergrad'
+      if (v === 'any' || v === 'all' || v.startsWith('alllevel')) return 'any'
+      return v
+    })
+    .filter(Boolean)
+}
+
+/** True when the listing offers the student's level (or is open to any level). */
+export function levelMatches(listingLevels: string[] | null | undefined, level: string | null | undefined): boolean {
+  const want = levelKeys(level)[0]
+  if (!want) return false
+  const offered = new Set((listingLevels ?? []).flatMap(levelKeys))
+  return offered.has(want) || offered.has('any')
+}
+
 export function profileCompleteness(profile: MatchableProfile): number {
   if (!profile) return 0
   let filled = 0
@@ -107,7 +136,7 @@ export function scoreOpportunity(opp: MatchableOpportunity, profile: MatchablePr
 
   // 1. Study level (with a soft fallback to the degree they graduated with)
   const effectiveLevel = profile.level ?? (profile.degree ? DEGREE_LEVEL_HINTS[normalize(profile.degree)] : undefined)
-  if (effectiveLevel && includesAny(opp.programLevel ?? [], [effectiveLevel])) {
+  if (effectiveLevel && levelMatches(opp.programLevel, effectiveLevel)) {
     score += 30
     parts.level = true
     reasons.push(`${effectiveLevel} level`)

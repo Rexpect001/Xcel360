@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma'
 import { parseEligibilityBatch } from './eligibility'
 import { trainRanker } from './train'
+import { tagListingsBatch } from './tags'
 
 const DAY = 864e5
 
@@ -91,6 +92,7 @@ export async function runRecommenderJobs({ eligibilityBudgetMs = 40_000 } = {}) 
     }
   }
   await run('eligibility', () => parseEligibilityBatch({ budgetMs: eligibilityBudgetMs }))
+  await run('tags', () => tagListingsBatch({ budgetMs: 25_000 })) // short: the daily request has other work to do
   await run('similarity', buildItemSimilarity)
   await run('training', trainRanker)
   await run('prune', pruneRecommenderData)

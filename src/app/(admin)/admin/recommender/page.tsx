@@ -8,7 +8,7 @@ import { ActivateVersion, RecommenderActions } from '@/components/admin/Recommen
 
 const DAY = 864e5
 
-type Metrics = { samples?: number; positives?: number; testPositives?: number; aucNew?: number; aucCurrent?: number; clickRate?: number }
+type Metrics = { samples?: number; positives?: number; testPositives?: number; aucNew?: number; aucCurrent?: number; clickRate?: number; mrrNew?: number; winRate?: number }
 
 const EVENT_LABEL: Record<string, string> = {
   VIEW: 'Listing opened', DWELL: 'Time on page', APPLY_CLICK: 'Apply clicked', SEARCH: 'Searches', DISMISS: '"Not for me"', SHARE: 'Shared',
@@ -104,14 +104,16 @@ export default async function RecommenderPage() {
         <h2 className="font-semibold text-ink-900 mb-1">Model versions</h2>
         <p className="text-xs text-ink-500 mb-3">
           AUC is how often the model scores a scholarship the student acted on above one they ignored (0.5 = guessing, 1 = perfect),
-          measured on the most recent fifth of the data, which the model did not train on.
+          measured on the most recent fifth of the data, which the model did not train on. MRR is how high the first scholarship a
+          student acted on sits in each list (1 = always first, 0.5 = second). &ldquo;Wins&rdquo; is how often the new version beat the live one
+          across resamples of that test data; a version goes live only at 70% or more.
         </p>
         {models.length === 0 ? <p className="text-sm text-ink-500">No training runs yet. Training needs at least 400 suggestions shown and 40 acted on.</p> : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-ink-500">
                 <th className="py-2 pr-4">Version</th><th className="pr-4">Trained</th><th className="pr-4">Examples</th><th className="pr-4">Acted on</th>
-                <th className="pr-4">AUC (new)</th><th className="pr-4">AUC (was)</th><th />
+                <th className="pr-4">AUC (new)</th><th className="pr-4">AUC (was)</th><th className="pr-4">MRR</th><th className="pr-4">Wins</th><th />
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-100">
@@ -125,13 +127,15 @@ export default async function RecommenderPage() {
                     <td className="pr-4 tabular-nums">{x.positives?.toLocaleString() ?? '–'} <span className="text-ink-500">({x.clickRate != null ? `${(x.clickRate * 100).toFixed(1)}%` : '–'})</span></td>
                     <td className="pr-4 tabular-nums font-semibold">{x.aucNew ?? '–'}</td>
                     <td className="pr-4 tabular-nums text-ink-600">{x.aucCurrent ?? '–'}</td>
+                    <td className="pr-4 tabular-nums">{x.mrrNew ?? '–'}</td>
+                    <td className="pr-4 tabular-nums">{x.winRate != null ? `${Math.round(x.winRate * 100)}%` : '–'}</td>
                     <td className="text-right"><ActivateVersion version={m.version} active={m.active} /></td>
                   </tr>
                 )
               })}
               <tr>
                 <td className="py-2 pr-4 font-semibold">0</td>
-                <td className="pr-4 text-ink-600" colSpan={5}>Starting weights (hand-set)</td>
+                <td className="pr-4 text-ink-600" colSpan={7}>Starting weights (hand-set)</td>
                 <td className="text-right"><ActivateVersion version={0} active={!live} /></td>
               </tr>
             </tbody>

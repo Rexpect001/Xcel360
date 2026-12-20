@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { cosine, embed } from '../src/lib/recommender/embed'
 import { checkEligibility, classFromCgpa } from '../src/lib/recommender/eligibility'
 import { nationalityAllowed, canonicalCountry } from '../src/lib/recommender/countries'
-import { auc, fit } from '../src/lib/recommender/train'
-import { FEATURES, PRIOR, predict } from '../src/lib/recommender/model'
+import { auc, fit, hitWeight, mrr, splitByList, winRate } from '../src/lib/recommender/train'
+import { FEATURES, PRIOR, positionFeature, predict } from '../src/lib/recommender/model'
 import { nextQuestion } from '../src/lib/recommender/questions'
-import { scoreOpportunity } from '../src/lib/matching'
+import { levelMatches, scoreOpportunity } from '../src/lib/matching'
+import { needsLevel, needsTags } from '../src/lib/recommender/tags'
 
 let passed = 0
 const ok = (name: string, fn: () => void) => { fn(); passed++; console.log('  ✓', name) }
@@ -88,6 +89,26 @@ ok('ineligible listing drops to the bottom with the reason', () => {
   assert.ok(m.score <= 5 && m.eligible === false)
 })
 
+ok('levels match however they are spelled', () => {
+  assert.equal(levelMatches(['Undergraduate'], 'Undergrad'), true)
+  assert.equal(levelMatches(["Master's/PhD"], 'PhD'), true)
+  assert.equal(levelMatches(["Master's"], 'Masters'), true)
+  assert.equal(levelMatches(['Postdoctoral'], 'Postdoc'), true)
+  assert.equal(levelMatches(['Any'], 'Masters'), true)
+  assert.equal(levelMatches(['Masters'], 'Undergrad'), false)
+  assert.equal(levelMatches(['Bachelors'], 'Undergrad'), true)
+})
+ok('an Undergraduate listing now earns the level points for an Undergrad profile', () => {
+  const m = scoreOpportunity({ ...opp, programLevel: ['Undergraduate'] }, { ...profile, level: 'Undergrad' })
+  assert.equal(m.parts?.level, true)
+})
+ok('tagging picks out listings with no subject tag or no clear level', () => {
+  assert.equal(needsTags(['Business Development', 'Leadership']), true)
+  assert.equal(needsTags(['Engineering', 'Leadership']), false)
+  assert.equal(needsLevel(['Professional']), true)
+  assert.equal(needsLevel(["Master's/PhD"]), false)
+})
+
 console.log('Quick questions')
 ok('asks nationality first, then skips what was skipped', () => {
   assert.equal(nextQuestion({ nationality: null })?.key, 'nationality')
@@ -119,4 +140,57 @@ console.log(`  ✓ training learns a preference the starting weights don't know
 assert.ok(aNew > aPrior + 0.02, 'trained model should beat the prior')
 assert.ok(learned.weights[FEATURES.indexOf('popularity')] < 0, 'should learn popularity is negative here')
 passed++
+
+console.log('Training data and evaluation')
+ok('a view counts most when it came from the same list', () => {
+  assert.equal(hitWeight({ t: 0, w: 0, viewFrom: 'dashboard' }, 'dashboard'), 1.5)
+  assert.equal(hitWeight({ t: 0, w: 0, viewFrom: 'detail' }, 'dashboard'), 0.75)
+  assert.equal(hitWeight({ t: 0, w: 0, viewFrom: 'explore' }, 'dashboard'), 0.5)
+  assert.equal(hitWeight({ t: 0, w: 0, viewFrom: 'dashboard-jobs' }, 'jobs'), 1.5)
+  assert.equal(hitWeight({ t: 0, w: 2.5 }, 'dashboard'), 2.5)
+})
+ok('MRR: 1 when the success is first, 0.5 when second', () => {
+  const smp = [{ x: [], y: 1, w: 1, t: 0, req: 'a' }, { x: [], y: 0, w: 1, t: 0, req: 'a' }, { x: [], y: 0, w: 1, t: 0, req: 'b' }, { x: [], y: 1, w: 1, t: 0, req: 'b' }]
+  assert.equal(mrr(smp, [0.9, 0.1, 0.9, 0.1]), 0.75)
+})
+ok('split never puts half a list in each part', () => {
+  const smp = Array.from({ length: 50 }, (_, i) => ({ x: [], y: 0, w: 1, t: i, req: `r${Math.floor(i / 5)}` }))
+  const { train: tr, test: te } = splitByList(smp)
+  const trReq = new Set(tr.map((s) => s.req))
+  assert.ok(te.length === 10 && te.every((s) => !trReq.has(s.req)))
+})
+ok('win rate: clearly better model wins nearly always, a copy about half the time', () => {
+  const labels = Array.from({ length: 400 }, (_, i) => (i % 8 === 0 ? 1 : 0))
+  const good = labels.map((y, i) => y * 0.5 + ((i * 7919) % 100) / 200)
+  const noise = labels.map((_, i) => ((i * 104729) % 100) / 100)
+  const r = (() => { let s = 3; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
+  assert.ok(winRate(good, noise, labels, 100, r) > 0.95)
+  const same = winRate(noise, noise, labels, 100, r)
+  assert.ok(same > 0.3 && same < 0.7)
+})
+ok('position feature: 1 at the top, smaller further down', () => {
+  assert.equal(positionFeature(0), 1)
+  assert.ok(positionFeature(10) < 0.3)
+})
+{
+  // Position bias: students click the top of the list whatever is there. The old ranking put
+  // high rule scores on top, so rule_score *looks* predictive. With position in training, the
+  // model should give rule_score far less credit, because here it has no real effect.
+  const R = FEATURES.indexOf('rule_score'), P = FEATURES.indexOf('position')
+  const r2 = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
+  const biased = Array.from({ length: 8000 }, (_, k) => {
+    const pos = k % 12
+    const x = FEATURES.map(() => 0)
+    x[R] = Math.max(0, Math.min(1, 1 - pos / 12 + (r2() - 0.5) * 0.3)) // higher on top
+    const y = r2() < 0.02 + 0.14 * positionFeature(pos) ** 3 ? 1 : 0     // clicks depend on position only
+    return { x, y, w: 1, t: k }
+  })
+  const start = { ...PRIOR, weights: PRIOR.weights.map(() => 0), bias: -2 }
+  const blind = fit(biased.map((s) => ({ ...s, x: s.x.map((v, j) => (j === P ? 0 : v)) })), start)
+  const aware = fit(biased.map((s) => ({ ...s, x: s.x.map((v, j) => (j === P ? positionFeature(s.t % 12) : v)) })), start)
+  console.log(`  ✓ position in training removes credit the rule score didn't earn
+    rule_score weight without position ${blind.weights[R].toFixed(2)} -> with position ${aware.weights[R].toFixed(2)} (position ${aware.weights[P].toFixed(2)})`)
+  assert.ok(Math.abs(aware.weights[R]) < blind.weights[R] * 0.5, 'rule_score should lose most of its credit')
+  passed++
+}
 console.log(`\n${passed} checks passed`)

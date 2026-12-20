@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 
-type Action = 'train' | 'eligibility' | 'similarity'
+type Action = 'train' | 'eligibility' | 'tags' | 'similarity'
 
 const LABELS: Record<Action, string> = {
   train: 'Train now',
   eligibility: 'Read eligibility (25 listings)',
+  tags: 'Tag subjects and levels (40 listings)',
   similarity: 'Rebuild "also liked"',
 }
 
@@ -22,8 +23,10 @@ async function call(body: Record<string, unknown>) {
 function summary(action: Action, r: Record<string, unknown>) {
   if (action === 'train') {
     if (r.trained === false) return String(r.reason)
-    return r.promoted ? `Version ${r.version} is now live (AUC ${r.aucNew} vs ${r.aucCurrent}).` : `Version ${r.version} trained but kept off: not better (AUC ${r.aucNew} vs ${r.aucCurrent}).`
+    const vs = `AUC ${r.aucNew} vs ${r.aucCurrent}, better in ${Math.round(Number(r.winRate ?? 0) * 100)}% of resamples`
+    return r.promoted ? `Version ${r.version} is now live (${vs}).` : `Version ${r.version} trained but kept off: not clearly better (${vs}).`
   }
+  if (action === 'tags') return r.skipped ? String(r.skipped) : `Tagged ${r.tagged} listings (${r.nothingFound} had nothing to add, ${r.failed} failed). ${r.remaining} left.`
   if (action === 'eligibility') return r.skipped ? String(r.skipped) : `Read ${r.parsed} listings (${r.failed} failed). ${r.remaining} left.`
   return `Linked ${r.pairs} pairs across ${r.listings} listings.`
 }

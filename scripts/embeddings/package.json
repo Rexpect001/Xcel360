@@ -1,0 +1,13 @@
+{
+  "name": "xcel360-embeddings",
+  "private": true,
+  "description": "Nightly job: embeds listings and student profiles for the recommender. Kept out of the web app so its native ML runtime never ships in the server image.",
+  "type": "module",
+  "scripts": {
+    "build": "node build-embeddings.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "pg": "^8.13.0"
+  }
+}

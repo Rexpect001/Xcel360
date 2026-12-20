@@ -59,6 +59,22 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
               ))}
             </div>
           ) : (
+            <>
+            {question.quickPicks?.length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {question.quickPicks.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => answer(v)}
+                    className="rounded-full border border-surface-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-800 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <form
               className="mt-3 flex flex-wrap gap-2"
               onSubmit={(e) => {
@@ -74,13 +90,14 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
                 onChange={(e) => setSelected(e.target.value)}
                 className="min-w-[220px] rounded-xl border border-surface-200 bg-white px-3 py-2 text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                <option value="">Choose…</option>
+                <option value="">{question.quickPicks?.length ? 'Another country…' : 'Choose…'}</option>
                 {question.options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
               </select>
               <button type="submit" disabled={busy || !selected} className="btn-primary !py-2 disabled:opacity-50">
                 <Check className="h-4 w-4" /> Save
               </button>
             </form>
+            </>
           )}
         </div>
         <button type="button" onClick={skip} disabled={busy} className="shrink-0 text-xs font-semibold text-ink-500 hover:text-ink-900 disabled:opacity-50">

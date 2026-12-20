@@ -26,7 +26,19 @@ export const FEATURES = [
   'featured',
   'seen_no_click',   // shown to this student before without a click (fatigue)
   'eligible_known',  // the rules were checked and the student meets them
+  'position',        // where the suggestion was shown (training only; always 0 when ranking, see positionFeature)
+  'semantic_sim',    // profile vs listing similarity from the embedding model (0 when embeddings are off)
 ] as const
+
+/**
+ * Students click the top of a list far more than the bottom whatever is there
+ * (14% at position 0 vs 1-3% at 10-12 in Dec 2026). Training sees where each
+ * suggestion was shown, so the other weights only learn what is left over;
+ * live ranking sets this to 0 for every listing, so position never decides order.
+ */
+export function positionFeature(position: number): number {
+  return 1 / Math.log2(Math.max(0, position) + 2)
+}
 
 export type FeatureName = (typeof FEATURES)[number]
 
@@ -54,6 +66,8 @@ export const PRIOR: RankModel = {
     0.2,  // featured
     -1.2, // seen_no_click
     0.4,  // eligible_known
+    0,    // position (learned from data; 0 at serving time anyway)
+    0,    // semantic_sim: must earn its weight from data (offline check Dec 2026 showed no clear gain yet)
   ],
 }
 
