@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto'
+import { createHmac, timingSafeEqual } from 'crypto'
 import { Resend } from 'resend'
 import prisma from '@/lib/prisma'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
@@ -8,12 +8,26 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 // ── Unsubscribe token ─────────────────────────────────────────────────────────
 
 export function unsubscribeToken(email: string): string {
-  const secret = process.env.NEXTAUTH_SECRET ?? 'fallback-secret'
+  // No fallback: a guessable default would let anyone unsubscribe anyone
+  const secret = process.env.NEXTAUTH_SECRET
+  if (!secret) throw new Error('NEXTAUTH_SECRET is not configured')
   return createHmac('sha256', secret).update(email.toLowerCase()).digest('hex')
 }
 
+export function validUnsubscribeToken(email: string, token: string): boolean {
+  const expected = Buffer.from(unsubscribeToken(email))
+  const given = Buffer.from(token)
+  return given.length === expected.length && timingSafeEqual(given, expected)
+}
+
+/** The page link in the footer (shows a confirmation). */
 export function unsubscribeUrl(email: string): string {
   return `${APP_URL}/unsubscribe?email=${encodeURIComponent(email)}&token=${unsubscribeToken(email)}`
+}
+
+/** The List-Unsubscribe header target: mail apps POST here for one-click unsubscribe (RFC 8058). */
+export function unsubscribeApiUrl(email: string): string {
+  return `${APP_URL}/api/unsubscribe?email=${encodeURIComponent(email)}&token=${unsubscribeToken(email)}`
 }
 
 export function injectUnsubscribeFooter(html: string, email: string): string {

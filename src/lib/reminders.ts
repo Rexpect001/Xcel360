@@ -4,6 +4,8 @@ import { hasJobPreferences, scoreJob, wantedJobCategories } from '@/lib/job-matc
 import { categoryMeta } from '@/lib/opportunity-display'
 import { sendPush, type PushMessage } from '@/lib/push'
 import { sendDeadlineReminderEmail } from '@/lib/email'
+import { sendPaced } from '@/lib/mailer'
+import { filterUnsubscribed } from '@/lib/email-utils'
 import { logActivity, type LogSource } from '@/lib/activity-logger'
 import { DEFAULT_CHECKLIST_ITEMS } from '@/types'
 
@@ -92,7 +94,9 @@ type Draft = {
  * Inserts reminders in one query (duplicates from a re-run are skipped by dedupeKey),
  * then pushes only the rows that are new, with their answer buttons.
  */
-async function deliver(drafts: Draft[]): Promise<number> {
+/** Creates the notifications (skipping ones already sent) and pushes the new ones. `fresh`, when
+ * given, receives the dedupe keys actually created on this run. */
+async function deliver(drafts: Draft[], fresh?: Set<string>): Promise<number> {
   if (!drafts.length) return 0
   const startedAt = new Date(Date.now() - 1000)
   let created = 0
@@ -101,11 +105,12 @@ async function deliver(drafts: Draft[]): Promise<number> {
     const res = await prisma.notification.createMany({ data: chunk, skipDuplicates: true })
     created += res.count
   }
-  const fresh = await prisma.notification.findMany({
+  const created_ = await prisma.notification.findMany({
     where: { dedupeKey: { in: drafts.map((d) => d.dedupeKey) }, createdAt: { gte: startedAt } },
-    select: { id: true, userId: true, title: true, message: true, link: true, kind: true, opportunityId: true },
+    select: { id: true, userId: true, title: true, message: true, link: true, kind: true, opportunityId: true, dedupeKey: true },
   })
-  const pushes: PushMessage[] = fresh.map((n) => ({
+  for (const n of created_) if (n.dedupeKey) fresh?.add(n.dedupeKey)
+  const pushes: PushMessage[] = created_.map((n) => ({
     userId: n.userId,
     title: n.title,
     body: n.message,
@@ -185,7 +190,7 @@ export async function runSmartReminders(now = new Date()) {
   for (const n of answered) if (n.opportunityId) done.add(`${n.userId}:${n.opportunityId}`)
 
   const drafts: Draft[] = []
-  const emails: Parameters<typeof sendDeadlineReminderEmail>[0][] = []
+  const emails: { key: string; mail: Parameters<typeof sendDeadlineReminderEmail>[0] }[] = []
   let trackedCount = 0
   let matchCount = 0
 
@@ -217,7 +222,7 @@ export async function runSmartReminders(now = new Date()) {
         dedupeKey: `deadline:${user.id}:${o.id}:${o.days}`,
       })
       if (profile?.notifyEmail !== false && user.email) {
-        emails.push({ to: user.email, name: user.name ?? 'there', opportunityTitle: o.title, opportunityId: o.id, daysLeft: o.days })
+        emails.push({ key: `deadline:${user.id}:${o.id}:${o.days}`, mail: { to: user.email, name: user.name ?? 'there', opportunityTitle: o.title, opportunityId: o.id, daysLeft: o.days } })
       }
     }
 
@@ -252,8 +257,13 @@ export async function runSmartReminders(now = new Date()) {
     }
   }
 
-  const deadlineSent = await deliver(drafts)
-  for (const e of emails) sendDeadlineReminderEmail(e).catch(console.error)
+  const freshKeys = new Set<string>()
+  const deadlineSent = await deliver(drafts, freshKeys)
+  // Email only reminders created on this run: re-running the job the same day (or calling
+  // both reminder routes) used to email everyone again even though the in-app one was skipped
+  const toEmail = emails.filter((e) => freshKeys.has(e.key)).map((e) => e.mail)
+  const allowed = new Set(await filterUnsubscribed(toEmail.map((m) => m.to)))
+  void sendPaced(toEmail.filter((m) => allowed.has(m.to)), sendDeadlineReminderEmail)
 
   const profileSent = await sendProfileNudges(users, now, today)
   const followUps = await sendSnoozedFollowUps(now)

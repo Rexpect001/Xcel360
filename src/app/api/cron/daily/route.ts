@@ -88,7 +88,7 @@ export async function GET(req: Request) {
 
   // 4. Weekly digest batch (internally no-ops once this week's run completes)
   try {
-    results.weeklyDigest = await sendWeeklyDigestBatch(100)
+    results.weeklyDigest = await sendWeeklyDigestBatch()
   } catch (err) {
     console.error('[cron/daily] weekly-digest failed', err)
     results.weeklyDigest = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }

@@ -10,6 +10,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const result = await sendWeeklyDigestBatch(100)
+  const result = await sendWeeklyDigestBatch()
   return NextResponse.json(result)
 }

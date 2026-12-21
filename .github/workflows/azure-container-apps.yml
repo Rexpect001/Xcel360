@@ -101,6 +101,43 @@ jobs:
           echo "image=$previous_image" >> "$GITHUB_OUTPUT"
           echo "Current image: $previous_image"
 
+      # The schema goes first: new code reading a column the database doesn't have yet broke
+      # pages and sign-in before (deploys used to depend on a manual db push). Without
+      # --accept-data-loss, db push refuses any change that would delete data, which stops the
+      # deploy here, before the new image goes out. The database URLs are read from the
+      # container app's own secrets, so none are stored in GitHub.
+      - name: Check out the Prisma schema
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: prisma/schema.prisma
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Update the database schema
+        shell: bash
+        env:
+          PRISMA_VERSION: 5.22.0
+        run: |
+          set -Eeuo pipefail
+          read_secret() {
+            az containerapp secret show \
+              --name "$AZURE_CONTAINER_APP" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --secret-name "$1" \
+              --query value \
+              --output tsv
+          }
+          database_url="$(read_secret database-url)"
+          direct_url="$(read_secret direct-url)"
+          echo "::add-mask::$database_url"
+          echo "::add-mask::$direct_url"
+          DATABASE_URL="$database_url" DIRECT_URL="$direct_url" \
+            npx --yes "prisma@${PRISMA_VERSION}" db push --skip-generate --schema prisma/schema.prisma
+
       - name: Deploy the immutable image
         id: deploy
         shell: bash
@@ -129,7 +166,8 @@ jobs:
               --query 'properties.configuration.ingress.fqdn' \
               --output tsv
           )"
-          health_url="https://${fqdn}/api/auth/providers"
+          # Reads core tables, so a database or schema problem fails the deploy (and rolls back)
+          health_url="https://${fqdn}/api/health"
 
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error --location \

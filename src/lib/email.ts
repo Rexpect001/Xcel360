@@ -89,6 +89,7 @@ export async function sendDeadlineReminderEmail({
 
   await sendMail({
     to,
+    bulk: true,
     subject: `Deadline ${label}: ${opportunityTitle}`,
     html: `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
@@ -141,6 +142,7 @@ export async function sendNewOpportunityEmail({
 
   await sendMail({
     to,
+    bulk: true,
     subject: `${matchScore !== undefined ? `${matchScore}% match - ` : ''}New opportunity matches your profile: ${opportunityTitle}`,
     html: `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
