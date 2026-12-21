@@ -7,17 +7,10 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { BrandBackdrop } from '@/components/brand-backdrop'
 import { Button, Text } from '@/components/ui'
 import { fonts, space } from '@/constants/theme'
-import { Ionicons } from '@expo/vector-icons'
 
 const LOGO = require('../../assets/xcel-white.png')
 
-const PILLS: { icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
-  { icon: 'sparkles', label: 'Matched to you' },
-  { icon: 'alarm-outline', label: 'Deadline alerts' },
-  { icon: 'create-outline', label: 'AI CV & SOP' },
-]
-
-/** First screen for anyone signed out: the logo, three things it does, and three ways in. */
+/** First screen for anyone signed out: the logo, one line on what it is, and the ways in. */
 export default function Welcome() {
   const insets = useSafeAreaInsets()
   const reduce = useReducedMotion()
@@ -47,22 +40,22 @@ export default function Welcome() {
         <Animated.View style={[{ alignItems: 'center' }, logoStyle]}>
           <Image source={LOGO} style={{ width: 236, height: 47 }} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Xcel360" />
         </Animated.View>
-        <Animated.View style={[{ alignItems: 'center', marginTop: space.xl }, actionsStyle]}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
-            {PILLS.map((p) => (
-              <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }}>
-                <Ionicons name={p.icon} size={14} color="#f5c451" />
-                <Text style={{ fontFamily: fonts.display, fontSize: 12.5 }} color="#ffffff">{p.label}</Text>
-              </View>
-            ))}
-          </View>
+        <Animated.View style={[{ alignItems: 'center', marginTop: space.xl }, logoStyle]}>
+          <Text
+            accessibilityRole="text"
+            style={{ fontFamily: fonts.displaySemi, fontSize: 27, lineHeight: 34, textAlign: 'center' }}
+            color="#ffffff"
+          >
+            {'Scholarships,\n'}
+            <Text style={{ fontFamily: fonts.display, fontSize: 27, lineHeight: 34 }} color="#f5c451">matched to you.</Text>
+          </Text>
         </Animated.View>
       </View>
       <Animated.View style={[{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + space.xl, gap: space.md }, actionsStyle]}>
-        <Button label="Create a free account" kind="light" onPress={() => go('/sign-up')} />
+        <Button label="Get started" kind="light" onPress={() => go('/sign-up')} />
         <Button label="Sign in" kind="outlineLight" onPress={() => go('/sign-in')} />
         <Pressable accessibilityRole="button" onPress={() => go('/home')} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 15 }} color="#dbeaf8">Browse for free</Text>
+          <Text style={{ fontFamily: fonts.display, fontSize: 15 }} color="#dbeaf8">Just browse</Text>
         </Pressable>
       </Animated.View>
     </View>
