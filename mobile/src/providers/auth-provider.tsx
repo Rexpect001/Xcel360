@@ -10,6 +10,9 @@ import type { Session, SessionUser } from '@/lib/types'
 
 type Status = 'loading' | 'guest' | 'authenticated'
 
+/** Data that is the same for everyone and can survive a sign-out. Everything else is dropped. */
+const PUBLIC_QUERIES = ['topics', 'topic', 'tools', 'resources', 'open-count', 'legal']
+
 interface AuthValue {
   status: Status
   user: SessionUser | null
@@ -35,13 +38,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getStoredSession().then((s) => {
       setUser(s?.user ?? null)
       setStatus(s ? 'authenticated' : 'guest')
+      // Signed out but a push token is still registered (a sign-out that happened offline)
+      if (!s) void unregisterPush()
     })
     // A refresh the server refused (expired, revoked) signs the student out everywhere.
     return onSessionCleared(() => {
       setUser(null)
       setStatus('guest')
-      // Forget everything personal so the next person on this phone never sees it
-      queryClient.removeQueries({ predicate: (q) => ['me', 'saved', 'notifications', 'drafts', 'tool', 'profile', 'referral'].includes(String(q.queryKey[0])) })
+      // Also covers a forced sign-out (refresh refused), which never ran signOut()
+      void unregisterPush()
+      // Forget everything personal so the next person on this phone never sees it. A keep-list,
+      // not a remove-list: the old remove-list missed 'billing' (the Play account id, so the next
+      // person's purchase was refused as someone else's) and 'tracker'.
+      queryClient.removeQueries({ predicate: (q) => !PUBLIC_QUERIES.includes(String(q.queryKey[0])) })
     })
   }, [queryClient])
 

@@ -16,6 +16,25 @@ export class ApiError extends Error {
 }
 
 const OFFLINE = "Can't reach Xcel360. Check your connection and try again."
+const TIMED_OUT = 'Xcel360 is taking too long to answer. Check your connection and try again.'
+
+// React Native's fetch never gives up on its own, so a stalled connection left screens
+// spinning forever. AI drafts and photo uploads legitimately take longer.
+const DEFAULT_TIMEOUT_MS = 30_000
+const SLOW_TIMEOUT_MS = 90_000
+const SLOW_PATHS = ['/tools/generate', '/me/avatar']
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ms)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch {
+    throw new ApiError(controller.signal.aborted ? TIMED_OUT : OFFLINE, 0)
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 // One refresh at a time: parallel requests that all hit 401 share it.
 let refreshing: Promise<Session | null> | null = null
@@ -25,13 +44,13 @@ function refreshSession(): Promise<Session | null> {
     if (!current?.refreshToken) return null
     let res: Response
     try {
-      res = await fetch(`${BASE}/auth/refresh`, {
+      res = await fetchWithTimeout(`${BASE}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
-      })
-    } catch {
-      throw new ApiError(OFFLINE, 0) // offline: keep the session, try again later
+      }, DEFAULT_TIMEOUT_MS)
+    } catch (e) {
+      throw e instanceof ApiError ? e : new ApiError(OFFLINE, 0) // offline: keep the session, try again later
     }
     if (res.status === 401) {
       // The server refused it (expired, revoked, account blocked): sign out,
@@ -57,12 +76,8 @@ export async function apiBody<T>(path: string, init: RequestInit = {}, opts: Opt
   if (init.body) headers.set('Content-Type', 'application/json')
   if (session?.token) headers.set('Authorization', `Bearer ${session.token}`)
 
-  let res: Response
-  try {
-    res = await fetch(`${BASE}${path}`, { ...init, headers })
-  } catch {
-    throw new ApiError(OFFLINE, 0)
-  }
+  const timeout = SLOW_PATHS.some((p) => path.startsWith(p)) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
+  const res = await fetchWithTimeout(`${BASE}${path}`, { ...init, headers }, timeout)
   if (res.status === 401 && session?.refreshToken && !opts.retried) {
     const fresh = await refreshSession()
     if (fresh) return apiBody<T>(path, init, { ...opts, retried: true })

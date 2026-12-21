@@ -104,12 +104,20 @@ export async function registerForPush(): Promise<PushStatus> {
   }
 }
 
-/** Stop pushes to this phone (on sign-out). */
+/**
+ * Stop pushes to this phone (on sign-out). The token is forgotten only once the server has
+ * removed it; otherwise it is retried on the next launch (the server accepts this without a
+ * session, so it also works after the sign-out itself).
+ */
 export async function unregisterPush() {
   const token = await getPref(TOKEN_PREF)
   if (!token) return
-  await api(`/push?token=${encodeURIComponent(token)}`, { method: 'DELETE' }).catch(() => {})
-  await setPref(TOKEN_PREF, '')
+  try {
+    await api(`/push?token=${encodeURIComponent(token)}`, { method: 'DELETE' })
+    await setPref(TOKEN_PREF, '')
+  } catch {
+    // Offline: keep the token so the next launch tries again
+  }
 }
 
 /** Keep the app-icon badge in step with unread notifications. */

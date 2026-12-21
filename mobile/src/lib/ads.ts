@@ -64,6 +64,19 @@ export function withFeedAds<T extends { id: string }>(items: T[], cfg: AdConfig 
 let sessionViews = 0
 const COUNTER = 'adsInterstitial'
 
+// Today's full-screen ad count, kept in memory (loaded once at launch, saved after each ad).
+// Reading and writing storage before showing used to delay the ad by a moment, long enough
+// for it to appear under a finger already tapping the next screen (an AdMob invalid click).
+type Counter = { day?: string; count?: number; last?: number }
+let counter: Counter | null = null
+void getPref(COUNTER).then((v) => {
+  try {
+    counter ??= JSON.parse(v || '{}') as Counter
+  } catch {
+    counter ??= {}
+  }
+})
+
 /** Count a scholarship page view this session (full-screen ads wait for a few). */
 export function noteListingView() {
   sessionViews++
@@ -84,18 +97,20 @@ export function prepareInterstitial(cfg: AdConfig | undefined) {
 export async function maybeShowInterstitial(cfg: AdConfig | undefined) {
   try {
     if (Platform.OS === 'web' || !cfg?.showAds || !cfg.interstitial.enabled) return
+    if (!counter) return // count not loaded yet (first seconds after launch): skip this one
     const rule = cfg.interstitial
     if (sessionViews < rule.minViews) return
     const today = new Date().toDateString()
-    const saved = JSON.parse((await getPref(COUNTER)) || '{}') as { day?: string; count?: number; last?: number }
-    const count = saved.day === today ? saved.count ?? 0 : 0
+    const count = counter.day === today ? counter.count ?? 0 : 0
     if (count >= rule.maxPerDay) return
     const cooldownMs = rule.baseCooldownSec * (1 + count * rule.growth) * 1000
-    if (saved.last && Date.now() - saved.last < cooldownMs) return
+    if (counter.last && Date.now() - counter.last < cooldownMs) return
     // Claim the slot before showing, so two quick exits can't both show one
-    await setPref(COUNTER, JSON.stringify({ day: today, count: count + 1, last: Date.now() }))
+    const before = counter
+    counter = { day: today, count: count + 1, last: Date.now() }
     const shown = await showInterstitial()
-    if (!shown) await setPref(COUNTER, JSON.stringify({ day: today, count, last: saved.last ?? 0 }))
+    if (!shown) counter = before
+    void setPref(COUNTER, JSON.stringify(counter))
   } catch {
     // Ads must never break the app
   }
