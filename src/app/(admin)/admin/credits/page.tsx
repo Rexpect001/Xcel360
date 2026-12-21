@@ -20,6 +20,7 @@ const REASON_LABEL: Record<string, string> = {
   ADMIN: 'Admin gift / adjustment',
   REFERRAL: 'Referral reward',
   AD_REWARD: 'Watched an ad',
+  PAYMENT_REVERSED: 'Payment refunded (credits removed)',
 }
 
 const PERIODS = [

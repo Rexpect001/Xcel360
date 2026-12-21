@@ -20,6 +20,8 @@ const REASON_LABEL: Record<string, string> = {
   REFUND: 'Refund (draft failed)',
   ADMIN: 'Gift from Xcel360',
   REFERRAL: 'Referral reward',
+  AD_REWARD: 'Watched an ad',
+  PAYMENT_REVERSED: 'Payment refunded',
 }
 
 export default async function BillingPage({ searchParams }: { searchParams: { reference?: string } }) {

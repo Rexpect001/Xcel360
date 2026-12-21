@@ -9,11 +9,14 @@ import prisma from '@/lib/prisma'
  *  - a refresh token (random, 30 days) that is swapped for new tokens when the
  *    access token expires. Only its SHA-256 hash is stored, in the Session
  *    table (unused by the website, which keeps its sessions in the JWT cookie).
- * Refresh tokens rotate on every use and are revoked on sign-out.
+ * Refresh tokens rotate on every use (the old one works for one more minute) and are
+ * revoked on sign-out.
  */
 const ACCESS_TTL_SECONDS = 15 * 60
 const REFRESH_TTL_MS = 30 * 864e5
 const PREFIX = 'mobile:'
+/** How long a refresh token still works after it has been swapped for a new one. */
+const ROTATION_GRACE_MS = 60_000
 const ISSUER = 'xcel360-mobile'
 
 export interface MobileUser {
@@ -77,12 +80,16 @@ export async function rotateMobileSession(rawRefreshToken: string): Promise<Mobi
   }
   const next = randomBytes(32).toString('base64url')
   const expires = new Date(Date.now() + REFRESH_TTL_MS)
-  // Conditional update: if two refreshes race, only one wins and the other must sign in again.
-  const rotated = await prisma.session.updateMany({
-    where: { id: session.id, sessionToken },
-    data: { sessionToken: hashToken(next), expires },
-  })
-  if (rotated.count !== 1) return null
+  const graceEnd = new Date(Date.now() + ROTATION_GRACE_MS)
+  // The old token keeps working for a minute instead of dying at once: if the response with
+  // the new pair is lost on a weak network, the app's retry with the old token still succeeds
+  // rather than signing the student out. Parallel refreshes both succeed for the same reason.
+  await prisma.$transaction([
+    prisma.session.create({ data: { userId: session.userId, sessionToken: hashToken(next), expires } }),
+    prisma.session.updateMany({ where: { id: session.id, expires: { gt: graceEnd } }, data: { expires: graceEnd } }),
+    // Rotation leaves one short-lived row per refresh; tidy this user's expired ones
+    prisma.session.deleteMany({ where: { userId: session.userId, sessionToken: { startsWith: PREFIX }, expires: { lte: new Date() } } }),
+  ])
   return sessionPayload(session.user, next, expires)
 }
 

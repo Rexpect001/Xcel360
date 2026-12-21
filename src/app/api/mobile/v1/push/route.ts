@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
+import { getMobileUser } from '@/lib/mobile/auth'
 import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
@@ -28,14 +29,17 @@ export async function POST(req: Request) {
   })
 }
 
-/** DELETE ?token= -> stop pushing to this phone (on sign-out). */
+/**
+ * DELETE ?token= -> stop pushing to this phone (on sign-out). Works without a session too:
+ * only the phone itself knows its push token, and after a forced sign-out (or a sign-out
+ * whose request failed) there is no session left to send. Without this, a signed-out phone
+ * kept receiving the previous person's reminders.
+ */
 export async function DELETE(req: Request) {
-  return withUser(req, async (user) => {
-    const token = new URL(req.url).searchParams.get('token') ?? ''
-    if (token) {
-      const { count } = await prisma.pushToken.deleteMany({ where: { token, userId: user.id } })
-      if (count) trackActivity({ userId: user.id, userEmail: user.email, userRole: user.role, action: 'PUSH_DISABLED', resource: 'device', details: 'Signed out on the phone', req })
-    }
-    return ok({ registered: false })
-  })
+  const token = new URL(req.url).searchParams.get('token') ?? ''
+  if (!EXPO_TOKEN.test(token)) return ok({ registered: false })
+  const user = await getMobileUser(req)
+  const { count } = await prisma.pushToken.deleteMany({ where: user ? { token, userId: user.id } : { token } })
+  if (count && user) trackActivity({ userId: user.id, userEmail: user.email, userRole: user.role, action: 'PUSH_DISABLED', resource: 'device', details: 'Signed out on the phone', req })
+  return ok({ registered: false })
 }

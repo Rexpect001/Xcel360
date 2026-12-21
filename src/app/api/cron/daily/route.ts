@@ -10,6 +10,7 @@ import prisma from '@/lib/prisma'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 import { runDraftLifecycle } from '@/lib/writing-drafts'
 import { runRecommenderJobs } from '@/lib/recommender/jobs'
+import { syncPlayVoidedPurchases } from '@/lib/payment-reversals'
 
 /**
  * Consolidated daily cron. The fast jobs (deadline reminders, campaign batches, closing
@@ -40,6 +41,14 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error('[cron/daily] draft-lifecycle failed', err)
     results.draftLifecycle = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }
+  }
+
+  // 1c. Google Play refunds and chargebacks: take back the credits (fast, one API call)
+  try {
+    results.playVoided = await syncPlayVoidedPurchases()
+  } catch (err) {
+    console.error('[cron/daily] play-voided failed', err)
+    results.playVoided = { ok: false, error: err instanceof Error ? err.message : 'Unknown' }
   }
 
   // 2. Advance any in-progress email campaigns (batched sends)

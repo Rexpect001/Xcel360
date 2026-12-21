@@ -270,7 +270,7 @@ const PACKAGE_NAME = 'com.thexcel360.app'
 export const playAccountId = (userId: string) => createHash('sha256').update(`xcel360:${userId}`).digest('hex').slice(0, 64)
 
 let playToken: { token: string; exp: number } | null = null
-async function googlePlayAccessToken(): Promise<string | null> {
+export async function googlePlayAccessToken(): Promise<string | null> {
   const raw = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
   if (!raw) return null
   if (playToken && playToken.exp > Date.now() + 60e3) return playToken.token
@@ -313,13 +313,18 @@ export async function verifyPlayPurchase(userId: string, productId: string, purc
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
   if (res.status === 404 || res.status === 400) return { ok: false, status: 'invalid', error: 'This purchase could not be found.' }
   if (!res.ok) return { ok: false, status: 'error', error: 'Could not reach Google Play. Your purchase is safe; we will retry.' }
-  const p = (await res.json()) as { purchaseState?: number; orderId?: string; obfuscatedExternalAccountId?: string; purchaseTimeMillis?: string; regionCode?: string }
+  const p = (await res.json()) as { purchaseState?: number; consumptionState?: number; orderId?: string; obfuscatedExternalAccountId?: string; purchaseTimeMillis?: string; regionCode?: string }
 
   if (p.purchaseState === 2) return { ok: false, status: 'pending', error: 'Your payment is still pending. Credits arrive when it completes.' }
   if (p.purchaseState !== 0) return { ok: false, status: 'invalid', error: 'This purchase was cancelled or refunded.' }
-  if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== playAccountId(userId)) {
+  // The app always sends this account id with a purchase; without it a purchase token
+  // could be claimed by any signed-in account, so a missing id is refused too.
+  if (p.obfuscatedExternalAccountId !== playAccountId(userId)) {
     return { ok: false, status: 'invalid', error: 'This purchase belongs to another account.' }
   }
+  // After the credits are recorded (now or before), consume it on Google's side too, so Play
+  // never auto-refunds it after 3 days if the app's own finish step fails.
+  const consume = () => (p.consumptionState === 1 ? Promise.resolve() : consumePlayPurchase(token, productId, purchaseToken))
 
   const orderId = p.orderId ?? createHash('sha256').update(purchaseToken).digest('hex').slice(0, 40)
   const reference = `play:${orderId}`
@@ -338,10 +343,27 @@ export async function verifyPlayPurchase(userId: string, productId: string, purc
         prisma.creditEntry.create({ data: { userId, delta: pack.credits, reason: 'PURCHASE', reference, note: `${pack.credits} credits (${pack.id}, Google Play${pack.bonusCredits ? `, incl. ${pack.bonusCredits} bonus` : ''})` } }),
       ])
       await logActivity({ userId, action: 'PURCHASE', resource: 'credits', resourceName: `${pack.name} (${pack.credits} credits)`, details: `Google Play order ${orderId}`, source: 'app' })
+      await consume()
       return { ok: true, status: 'credited', credits: pack.credits, balance: await getBalance(userId) }
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
     }
   }
+  await consume()
   return { ok: true, status: 'already', credits: pack.credits, balance: await getBalance(userId) }
+}
+
+/**
+ * Consume a Play purchase from the server. Consuming also acknowledges it, which is what stops
+ * Google refunding it after 3 days. Failure is only logged: the credits are already recorded,
+ * and the app's finish step and the next check retry it.
+ */
+async function consumePlayPurchase(accessToken: string, productId: string, purchaseToken: string) {
+  try {
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`
+    const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } })
+    if (!res.ok) console.error('[play] consume failed', res.status, (await res.text().catch(() => '')).slice(0, 200))
+  } catch (error) {
+    console.error('[play] consume failed', error)
+  }
 }
