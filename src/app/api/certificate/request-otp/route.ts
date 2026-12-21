@@ -1,6 +1,9 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
+import { randomInt } from 'crypto'
 import prisma from '@/lib/prisma'
+import { clientIp } from '@/lib/security/client-ip'
+import { limitKey } from '@/lib/security/rate-limiter'
 import { sendCertificateOtpEmail } from '@/lib/certificates/email'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -14,6 +17,7 @@ const THROTTLE_MS = 60 * 1000 // one code per email per minute
 // endpoint never reveals whether an email exists.
 export async function POST(req: NextRequest) {
   try {
+    if (!(await limitKey('cert-otp-send-ip', clientIp(req.headers), 10, 3600))) return NextResponse.json({ error: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 })
     const { email } = await req.json()
     const clean = String(email ?? '').trim().toLowerCase()
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -39,7 +43,7 @@ export async function POST(req: NextRequest) {
     })
     if (recent) return generic
 
-    const code = String(Math.floor(100000 + Math.random() * 900000))
+    const code = String(randomInt(100000, 1000000))
     await db.certificateOtp.create({
       data: { email: clean, code, expiresAt: new Date(Date.now() + OTP_TTL_MS) },
     })

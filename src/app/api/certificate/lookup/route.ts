@@ -1,6 +1,8 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { clientIp } from '@/lib/security/client-ip'
+import { limitKey } from '@/lib/security/rate-limiter'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -8,6 +10,8 @@ const db = prisma as any
 // Return all issued certificates for an email  -  no OTP (frictionless access).
 export async function POST(req: NextRequest) {
   try {
+    // Lookup has no code step (by choice), so cap how many emails one network can try
+    if (!(await limitKey('cert-lookup-ip', clientIp(req.headers), 20, 3600))) return NextResponse.json({ error: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 })
     const { email } = await req.json()
     const clean = String(email ?? '').trim().toLowerCase()
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

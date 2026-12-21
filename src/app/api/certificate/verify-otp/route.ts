@@ -1,6 +1,8 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { clientIp } from '@/lib/security/client-ip'
+import { limitKey } from '@/lib/security/rate-limiter'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -16,6 +18,11 @@ export async function POST(req: NextRequest) {
 
     if (!clean || !/^\d{6}$/.test(cleanCode)) {
       return NextResponse.json({ error: 'Enter the 6-digit code' }, { status: 400 })
+    }
+
+    // A 6-digit code can't be guessed in 5 tries per email (or 30 per network) every 15 minutes
+    if (!(await limitKey('cert-otp-ip', clientIp(req.headers), 30, 900)) || !(await limitKey('cert-otp-email', clean, 5, 900))) {
+      return NextResponse.json({ error: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 })
     }
 
     const otp = await db.certificateOtp.findFirst({
@@ -47,7 +54,8 @@ export async function POST(req: NextRequest) {
       eventDate: c.event?.date ?? null,
       certificateType: c.certificateType,
       issuedAt: c.issuedAt,
-      pdfUrl: c.pdfUrl,
+      // Serve via the app proxy so the raw Blob storage URL is never exposed.
+      pdfUrl: c.pdfUrl ? `/api/certificate/download/${c.certificateId}` : null,
       verifyUrl: `/verify/${c.certificateId}`,
     }))
 

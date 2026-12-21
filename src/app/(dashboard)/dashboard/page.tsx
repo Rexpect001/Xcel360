@@ -9,7 +9,7 @@ import {
   UserCircle, Sparkles, Headset, Check, Briefcase,
 } from 'lucide-react'
 import { profileCompleteness, scoreOpportunity } from '@/lib/matching'
-import { recommend } from '@/lib/recommender/recommend'
+import { recommend, prefetchSignals } from '@/lib/recommender/recommend'
 import { hasJobPreferences, wantedJobCategories } from '@/lib/job-matching'
 import MatchedList from '@/components/dashboard/MatchedList'
 import QuickQuestion from '@/components/dashboard/QuickQuestion'
@@ -79,21 +79,31 @@ export default async function DashboardPage() {
   const session = await getAuth()
   if (!session) redirect('/signin')
 
+  // The student's history (views, saves, applications) loads alongside the page data and is
+  // shared by both rankings below, instead of being fetched twice, one after the other.
+  const signals = prefetchSignals(session.user.id)
+  signals.catch(() => {}) // recommend() falls back to profile ranking if this fails
   const [{ profile, savedCount, applicationCount, unreadNotifications, latestNotice, openOpportunities, upcoming }, credits, welcome] =
     await Promise.all([getDashboardData(session.user.id), pageCredits(session), welcomeState(session.user.id)])
 
   const completion = profileCompleteness(profile)
   const matchedCount = openOpportunities.filter((o) => scoreOpportunity(o, profile).score >= 50).length
-  const { items: ranked } = await recommend({ userId: session.user.id, profile, candidates: openOpportunities, surface: 'dashboard', limit: MATCHES_SHOWN })
-  const display = ranked.map(toCardProps)
 
-  // Jobs and internships, ranked by the job scorer (role, skills, location, experience)
+  // Scholarships and jobs are ranked at the same time. Jobs use the job scorer (role, skills, location, experience).
   const jobCategories = wantedJobCategories(profile)
-  const jobCandidates = (await Promise.all(jobCategories.map((c) => liveListings(c)))).flat()
   const jobPrefs = hasJobPreferences(profile)
-  const jobs = jobPrefs && jobCandidates.length
-    ? (await recommend({ userId: session.user.id, profile, candidates: jobCandidates, surface: 'jobs', kind: 'job', limit: JOBS_SHOWN })).items.map(toCardProps)
-    : []
+  const rankJobs = async () => {
+    const jobCandidates = (await Promise.all(jobCategories.map((c) => liveListings(c)))).flat()
+    const jobs = jobPrefs && jobCandidates.length
+      ? (await recommend({ userId: session.user.id, profile, candidates: jobCandidates, surface: 'jobs', kind: 'job', limit: JOBS_SHOWN, signals })).items.map(toCardProps)
+      : []
+    return { jobCandidates, jobs }
+  }
+  const [{ items: ranked }, { jobCandidates, jobs }] = await Promise.all([
+    recommend({ userId: session.user.id, profile, candidates: openOpportunities, surface: 'dashboard', limit: MATCHES_SHOWN, signals }),
+    rankJobs(),
+  ])
+  const display = ranked.map(toCardProps)
   const question = nextQuestion(profile)
   const firstName = session.user.name?.split(' ')[0] ?? 'there'
   const hour = new Date().getHours()

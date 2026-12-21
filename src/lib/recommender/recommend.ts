@@ -114,6 +114,16 @@ async function loadSignals(userId: string, candidateIds: Set<string>): Promise<S
   }
 }
 
+/**
+ * Start loading a student's history before the candidates are known, so a page can fetch it
+ * alongside its own data and share it between several recommend() calls (the dashboard ranks
+ * scholarships and jobs from the same history). Text for engaged listings is fetched for all of
+ * them, since we don't yet know which will be candidates.
+ */
+export function prefetchSignals(userId: string): Promise<Signals> {
+  return loadSignals(userId, new Set())
+}
+
 // ─── Popularity across all students (cached) ─────────────────────────────────
 
 let popular: { at: number; map: Map<string, number> } | null = null
@@ -178,6 +188,8 @@ export async function recommend<T extends Candidate>(opts: {
   limit: number
   /** Log impressions (off for emails and previews). */
   log?: boolean
+  /** History from prefetchSignals(), shared between calls; loaded here when absent. */
+  signals?: Promise<Signals>
 }): Promise<{ items: Ranked<T>[]; requestId: string; modelVersion: number }> {
   const requestId = randomUUID()
   const { userId, profile, candidates, surface, limit } = opts
@@ -186,7 +198,7 @@ export async function recommend<T extends Candidate>(opts: {
   try {
     const ids = new Set(candidates.map((c) => c.id))
     const [s, pop, model, sem] = await Promise.all([
-      loadSignals(userId, ids), popularity(), activeModel(),
+      opts.signals ?? loadSignals(userId, ids), popularity(), activeModel(),
       isJob ? Promise.resolve(null) : semanticScores(userId, Array.from(ids)),
     ])
 
