@@ -9,7 +9,7 @@ const db = prisma as any
 // Export the certificate list for an event as CSV.
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const eventId = req.nextUrl.searchParams.get('eventId')
     if (!eventId) return NextResponse.json({ error: 'eventId is required' }, { status: 400 })
 

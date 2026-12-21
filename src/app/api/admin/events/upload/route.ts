@@ -8,7 +8,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
 
     const formData = await req.formData()
     const file = formData.get('file') as File | null

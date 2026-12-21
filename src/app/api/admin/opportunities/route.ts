@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   if (rateLimitResponse) return rateLimitResponse
 
   try {
-    const session = await requireAdmin()
+    const session = await requireAdmin('/opportunities')
 
     // Log admin action
     await logAction(req, 'OPPORTUNITY_LIST', {
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
   if (rateLimitResponse) return rateLimitResponse
 
   try {
-    const session = await requireAdmin()
+    const session = await requireAdmin('/opportunities')
 
     const body = await req.json()
 

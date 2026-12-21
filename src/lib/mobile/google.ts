@@ -22,7 +22,9 @@ export const COOKIE_PATH = '/api/mobile/v1/auth/google'
 export function allowedRedirect(value: string | null): string | null {
   if (!value || value.length > 300) return null
   if (/^(xcel360|exp\+xcel360):\/\/[\w\-./]*$/i.test(value)) return value
-  if (/^exps?:\/\/[\w\-.:]+\/--\/[\w\-./]*$/i.test(value)) return value
+  // Expo Go (exp://host/--/...) only in development: in production any host could be
+  // named here and would receive the sign-in code
+  if (process.env.NODE_ENV !== 'production' && /^exps?:\/\/[\w\-.:]+\/--\/[\w\-./]*$/i.test(value)) return value
   return null
 }
 

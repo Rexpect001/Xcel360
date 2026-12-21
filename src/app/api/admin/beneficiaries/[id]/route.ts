@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/programs')
     await (prisma as any).beneficiary.delete({ where: { id: params.id } })
     return NextResponse.json({ ok: true })
   } catch {

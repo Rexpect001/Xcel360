@@ -7,7 +7,7 @@ import prisma from '@/lib/prisma'
 // body: { action: 'available' | 'unavailable' | 'delete', ids: string[] }
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/mentorship')
     const { action, ids } = await req.json()
 
     if (!Array.isArray(ids) || ids.length === 0) {

@@ -9,7 +9,7 @@ const db = prisma as any
 // Get the design template for an event (eventId omitted = global default).
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const eventId = req.nextUrl.searchParams.get('eventId') || null
     const template = await db.certificateTemplate.findFirst({ where: { eventId } })
     return NextResponse.json({ template })
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 // Create or update the design template for an event (upsert by eventId).
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const body = await req.json()
     const eventId = body.eventId || null
 

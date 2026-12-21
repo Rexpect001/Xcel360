@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     const { ids, action } = await req.json()
 
     if (!Array.isArray(ids) || ids.length === 0) return NextResponse.json({ error: 'No events selected' }, { status: 400 })

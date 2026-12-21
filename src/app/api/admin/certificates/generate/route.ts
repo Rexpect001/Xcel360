@@ -15,7 +15,7 @@ const db = prisma as any
  */
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireAdmin()
+    const session = await requireAdmin('/certificates')
     const body = await req.json()
     const { eventId, registrationIds, regenerate = false, sendEmail = true } = body
 

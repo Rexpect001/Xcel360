@@ -90,6 +90,11 @@ export async function revokeMobileSession(rawRefreshToken: string) {
   await prisma.session.deleteMany({ where: { sessionToken: hashToken(rawRefreshToken) } })
 }
 
+/** Sign a user out of the app on every device (after a password reset). */
+export async function revokeAllMobileSessions(userId: string) {
+  await prisma.session.deleteMany({ where: { userId, sessionToken: { startsWith: PREFIX } } })
+}
+
 /** The signed-in app user from `Authorization: Bearer <access token>`, or null. */
 export async function getMobileUser(req: Request): Promise<MobileUser | null> {
   const header = req.headers.get('authorization') ?? ''

@@ -7,7 +7,7 @@ import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/opportunities')
     const rawRows: any[] = await req.json()
 
     if (!Array.isArray(rawRows) || rawRows.length === 0) {

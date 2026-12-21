@@ -8,7 +8,7 @@ const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/
 
 // GET  -  preview how many would be removed
 export async function GET() {
-  try { await requireAdmin() } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  try { await requireAdmin('/opportunities') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const db = prisma as any
   const all = await db.opportunity.findMany({
@@ -26,7 +26,7 @@ export async function GET() {
 
 // POST  -  actually delete them
 export async function POST() {
-  try { await requireAdmin() } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  try { await requireAdmin('/opportunities') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const db = prisma as any
   const all = await db.opportunity.findMany({

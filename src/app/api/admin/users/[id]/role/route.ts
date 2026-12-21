@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { forgetAccount } from '@/lib/security/account-check'
 import { NextResponse } from 'next/server'
 import { logActivity } from '@/lib/activity-logger'
 
@@ -37,6 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     data: { role: role as ValidRole },
     select: { id: true, name: true, email: true, role: true, createdAt: true },
   })
+  forgetAccount(params.id)
 
   await logActivity({
     userId: session.user.id,

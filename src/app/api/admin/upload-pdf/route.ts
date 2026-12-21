@@ -6,7 +6,7 @@ import { putBlob } from '@/lib/blob-storage'
 const MAX_SIZE = 20 * 1024 * 1024 // 20 MB
 
 export async function POST(req: NextRequest) {
-  try { await requireAdmin() } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  try { await requireAdmin('/opportunities') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const form = await req.formData()
   const file = form.get('file') as File | null

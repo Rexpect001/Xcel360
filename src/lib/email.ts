@@ -1,4 +1,5 @@
 import { sendMail } from '@/lib/mailer'
+import { escapeHtml } from '@/lib/security/escape-html'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -49,9 +50,9 @@ export async function sendRegistrationConfirmation({
     </div>
     <div style="padding:40px;">
       <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">Registration Confirmed</p>
-      <h2 style="color:#111827;margin:0 0 24px 0;font-size:24px;font-weight:700;">You're in, ${fullName}!</h2>
+      <h2 style="color:#111827;margin:0 0 24px 0;font-size:24px;font-weight:700;">You're in, ${escapeHtml(fullName)}!</h2>
       <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
-        <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${eventTitle}</p>
+        <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${escapeHtml(eventTitle)}</p>
         <p style="margin:4px 0 0 0;font-size:13px;color:#005fc9;">${dateStr}</p>
       </div>
       ${meetingBlock}
@@ -98,7 +99,7 @@ export async function sendDeadlineReminderEmail({
     </div>
     <div style="padding:40px;">
       <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">Deadline Reminder</p>
-      <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${name}, don't miss this!</h2>
+      <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, don't miss this!</h2>
       <div style="background:#fef2f2;border-left:4px solid ${urgency};border-radius:8px;padding:16px 20px;margin-bottom:24px;">
         <p style="margin:0;font-size:15px;font-weight:600;color:#111827;">${opportunityTitle}</p>
         <p style="margin:6px 0 0 0;font-size:14px;font-weight:700;color:${urgency};">Deadline closes ${label}</p>
@@ -150,7 +151,7 @@ export async function sendNewOpportunityEmail({
     </div>
     <div style="padding:40px;">
       <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">New Match</p>
-      <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${name}, this one's for you</h2>
+      <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, this one's for you</h2>
       <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
         <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${opportunityTitle}</p>
         <p style="margin:4px 0 0 0;font-size:13px;color:#6b7280;">${hostOrg} · ${country}</p>${matchBlock}
@@ -166,9 +167,6 @@ export async function sendNewOpportunityEmail({
   })
 }
 
-function escapeHtml(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
 
 /** Sent whenever credits land in a user's balance (admin gift, referral reward). */
 export async function sendCreditsReceivedEmail({

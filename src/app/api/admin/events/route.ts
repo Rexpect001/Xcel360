@@ -8,7 +8,7 @@ const APP_URL = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '
 
 export async function GET() {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any
     const events = await db.event.findMany({
@@ -25,7 +25,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     const body = await req.json()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any

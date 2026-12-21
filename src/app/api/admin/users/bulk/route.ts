@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { forgetAccount } from '@/lib/security/account-check'
 import { accountDeletes } from '@/lib/account-deletion'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     } else {
       const status = action === 'suspend' ? 'SUSPENDED' : action === 'disable' ? 'DISABLED' : 'ACTIVE'
       await db.user.updateMany({ where: { id: { in: safeIds } }, data: { status } })
+      safeIds.forEach(forgetAccount)
     }
 
     return NextResponse.json({ ok: true, count: safeIds.length })

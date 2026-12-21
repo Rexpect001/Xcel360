@@ -8,7 +8,7 @@ import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 // body: { action: 'delete' | 'feature' | 'unfeature' | 'open' | 'close', ids: string[] }
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/opportunities')
     const { action, ids } = await req.json()
 
     if (!Array.isArray(ids) || ids.length === 0) {

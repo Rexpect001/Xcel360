@@ -8,7 +8,7 @@ const db = prisma as any
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/resources')
     const body = await req.json()
     const resource = await db.resource.update({
       where: { id: params.id },
@@ -33,7 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/resources')
     await db.resource.delete({ where: { id: params.id } })
     return NextResponse.json({ ok: true })
   } catch {

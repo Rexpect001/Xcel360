@@ -1,3 +1,4 @@
+import { escapeHtml } from './escape-html'
 import crypto from 'crypto'
 import prisma from '@/lib/prisma'
 import { sendMail } from '@/lib/mailer'
@@ -140,7 +141,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
       <h1 style="color:#fff;margin:0;font-size:22px;font-weight:700;">Xcel360</h1>
     </div>
     <div style="padding:40px;">
-      <h2 style="color:#111827;margin:0 0 16px 0;">Welcome, ${name}!</h2>
+      <h2 style="color:#111827;margin:0 0 16px 0;">Welcome, ${escapeHtml(name)}!</h2>
       <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 28px 0;">Please verify your email address to activate your account.</p>
       <a href="${verificationUrl}" style="display:inline-block;background:linear-gradient(135deg,#004ca3,#005fc9);color:#fff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;">Verify Email →</a>
       <p style="color:#9ca3af;font-size:12px;margin:28px 0 0 0;">Link expires in 24 hours. If you didn't sign up, ignore this email.</p>

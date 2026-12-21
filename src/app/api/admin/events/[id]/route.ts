@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     const body = await req.json()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any
@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     await prisma.event.delete({ where: { id: params.id } })
     return NextResponse.json({ ok: true })
   } catch {

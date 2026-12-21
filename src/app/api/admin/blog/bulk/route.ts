@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
   try {
-    await requireAdmin()
+    await requireAdmin('/blog')
   } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

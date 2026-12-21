@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function GET() {
   try {
-    await requireAdmin()
+    await requireAdmin('/programs')
     const programs = await (prisma as any).program.findMany({
       orderBy: { cohortNumber: 'asc' },
       include: { _count: { select: { beneficiaries: true } }, beneficiaries: { select: { id: true, firstName: true, department: true, school: true } } },
@@ -18,7 +18,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/programs')
     const body = await req.json()
     const program = await (prisma as any).program.create({
       data: {

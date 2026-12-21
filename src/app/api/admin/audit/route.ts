@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (rateLimitResponse) return rateLimitResponse
 
   try {
-    const session = await requireAdmin()
+    const session = await requireAdmin('/activity')
 
     // Parse query parameters
     const { searchParams } = new URL(req.url)

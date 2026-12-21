@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/security/escape-html'
 import { sendMail } from '@/lib/mailer'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
@@ -31,10 +32,10 @@ export async function sendCertificateReadyEmail({
     </div>
     <div style="padding:40px;">
       <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">Certificate Issued</p>
-      <h2 style="color:#111827;margin:0 0 24px 0;font-size:24px;font-weight:700;">Congratulations, ${fullName}!</h2>
+      <h2 style="color:#111827;margin:0 0 24px 0;font-size:24px;font-weight:700;">Congratulations, ${escapeHtml(fullName)}!</h2>
       <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
-        <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${certificateType}</p>
-        <p style="margin:4px 0 0 0;font-size:13px;color:#005fc9;">${eventName}</p>
+        <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${escapeHtml(certificateType)}</p>
+        <p style="margin:4px 0 0 0;font-size:13px;color:#005fc9;">${escapeHtml(eventName)}</p>
       </div>
       <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 28px 0;">
         Your certificate is ready. Click below to view, download, or print it. Each certificate carries a unique QR code so it can be independently verified.

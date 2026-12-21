@@ -9,7 +9,7 @@ const db = prisma as any
 // List events with registration + issued-certificate counts (for "Select Event").
 export async function GET() {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const events = await db.event.findMany({
       orderBy: { date: 'desc' },
       select: {

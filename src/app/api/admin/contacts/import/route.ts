@@ -7,7 +7,7 @@ interface ContactRow { email: string; name?: string }
 
 // POST  -  bulk upsert contacts (from Excel import or any source)
 export async function POST(req: NextRequest) {
-  try { await requireAdmin() } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  try { await requireAdmin('/contacts') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const { contacts, source = 'import' }: { contacts: ContactRow[]; source?: string } = await req.json()
 

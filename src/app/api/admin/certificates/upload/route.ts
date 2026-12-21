@@ -10,7 +10,7 @@ const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg']
 // Form fields: file, kind ("background" | "logo" | "signature")
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
 
     const formData = await req.formData()
     const file = formData.get('file') as File | null

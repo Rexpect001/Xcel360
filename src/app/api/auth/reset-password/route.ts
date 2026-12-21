@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
 import { verifyPasswordResetToken, clearPasswordResetToken } from '@/lib/security/email-verification'
+import { revokeAllMobileSessions } from '@/lib/mobile/auth'
+import { forgetAccount } from '@/lib/security/account-check'
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,6 +41,10 @@ export async function POST(req: NextRequest) {
     })
 
     await clearPasswordResetToken(userId)
+    // Whoever had the old password is signed out: app sessions now, website
+    // sessions on their next request (the cookie carries a password fingerprint)
+    await revokeAllMobileSessions(userId)
+    forgetAccount(userId)
 
     return NextResponse.json(
       { message: 'Password reset successfully.' },

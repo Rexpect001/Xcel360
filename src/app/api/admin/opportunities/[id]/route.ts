@@ -7,7 +7,7 @@ import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/opportunities')
     const body = await req.json()
     const db = prisma as any
 
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/opportunities')
     await prisma.opportunity.delete({ where: { id: params.id } })
     revalidateOpportunityPages()
     return NextResponse.json({ ok: true })

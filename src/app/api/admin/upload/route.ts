@@ -7,7 +7,7 @@ const MAX_SIZE = 5 * 1024 * 1024 // 5 MB
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 export async function POST(req: NextRequest) {
-  try { await requireAdmin() } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  try { await requireAdmin('/opportunities') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const form = await req.formData()
   const file = form.get('file') as File | null

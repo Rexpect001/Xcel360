@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { forgetAccount } from '@/lib/security/account-check'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: { status },
       select: { id: true, name: true, email: true, status: true, role: true },
     })
+    forgetAccount(params.id)
 
     return NextResponse.json(user)
   } catch {

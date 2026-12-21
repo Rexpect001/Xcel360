@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 import { generateAndStoreOpImage } from '@/lib/generateOpImage'
 
 export async function POST() {
-  try { await requireAdmin() } catch {
+  try { await requireAdmin('/opportunities') } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

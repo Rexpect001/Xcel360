@@ -8,7 +8,7 @@ const db = prisma as any
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/resources')
     const body = await req.json()
     const { ids, action } = body as { ids: string[]; action: 'publish' | 'unpublish' | 'delete' }
 

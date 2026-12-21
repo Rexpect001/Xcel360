@@ -10,7 +10,7 @@ const db = prisma as any
 // Per-event participant roster merged with their certificate status.
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const eventId = req.nextUrl.searchParams.get('eventId')
     if (!eventId) return NextResponse.json({ error: 'eventId is required' }, { status: 400 })
 

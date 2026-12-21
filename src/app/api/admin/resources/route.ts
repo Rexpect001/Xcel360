@@ -8,7 +8,7 @@ const db = prisma as any
 
 export async function GET() {
   try {
-    await requireAdmin()
+    await requireAdmin('/resources')
     const resources = await db.resource.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] })
     return NextResponse.json(resources)
   } catch {
@@ -18,7 +18,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/resources')
     const body = await req.json()
     const resource = await db.resource.create({
       data: {

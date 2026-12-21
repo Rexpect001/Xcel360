@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/programs')
     const body = await req.json()
     const program = await (prisma as any).program.update({
       where: { id: params.id },
@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/programs')
     await (prisma as any).program.delete({ where: { id: params.id } })
     return NextResponse.json({ ok: true })
   } catch {

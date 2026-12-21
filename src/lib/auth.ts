@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs'
 import prisma from './prisma'
 import { trackFailedLogin, resetLoginAttempts, isLoginLockedOut } from './security/rate-limiter'
 import { clientIp } from './security/client-ip'
+import { canAccess } from './permissions'
+import { liveAccount } from './security/account-check'
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as any,
@@ -112,8 +114,17 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id
         token.role = (user as any).role
         token.emailVerified = (user as any).emailVerified
+        token.pw = (await liveAccount(user.id, true))?.pw ?? ''
+      } else if (token.id) {
+        // Re-check the account (cached 5 min). Throwing here makes NextAuth clear the
+        // cookie and treat the request as signed out.
+        const live = await liveAccount(token.id)
+        if (!live || !live.active) throw new Error('Account removed or blocked')
+        // Tokens issued before this check existed have no fingerprint; they keep working
+        if (token.pw !== undefined && token.pw !== live.pw) throw new Error('Password was reset')
+        token.role = live.role
       }
-      
+
       // Handle session update
       // Only fields that were sent change (an update with just a new picture must not
       // wipe the name). NextAuth reads the picture from token.picture.
@@ -135,6 +146,10 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       // Allow OAuth sign-ins without email verification
       if (account?.provider !== 'credentials') {
+        // Existing accounts arrive as the DB user: refuse suspended/disabled ones, as the
+        // password sign-in does (a brand-new Google user has no status yet).
+        const status = (user as { status?: string | null }).status
+        if (status && status !== 'ACTIVE') return false
         // Mark email verified for OAuth users (non-blocking  -  never reject sign-in)
         if (!user.emailVerified && user.id) {
           prisma.user.update({
@@ -201,9 +216,16 @@ export const requireAuth = async () => {
 
 const ADMIN_ROLES = ['ADMIN', 'MANAGER', 'EDITOR', 'MODERATOR', 'MENTOR'] as const
 
-export const requireAdmin = async () => {
+/**
+ * Staff only. Pass the admin section the route belongs to (a ROLE_ACCESS entry such as
+ * '/contacts') so a role gets only the APIs behind the pages it can open; without a
+ * section any staff role passes. Middleware guards /admin pages, not /api/admin.
+ */
+export const requireAdmin = async (section?: string) => {
   const session = await requireAuth()
-  if (!(ADMIN_ROLES as readonly string[]).includes(session.user.role)) throw new Error('Forbidden')
+  const role = session.user.role
+  if (!(ADMIN_ROLES as readonly string[]).includes(role)) throw new Error('Forbidden')
+  if (section && !canAccess(role, section)) throw new Error('Forbidden')
   return session
 }
 
@@ -238,5 +260,7 @@ declare module 'next-auth/jwt' {
     id?: string
     role?: string
     emailVerified?: Date | null
+    /** Password fingerprint at sign-in (see security/account-check) */
+    pw?: string
   }
 }

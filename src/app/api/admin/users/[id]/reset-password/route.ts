@@ -2,6 +2,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { forgetAccount } from '@/lib/security/account-check'
+import { revokeAllMobileSessions } from '@/lib/mobile/auth'
 import bcrypt from 'bcryptjs'
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
@@ -18,6 +20,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       where: { id: params.id },
       data: { password: hashed },
     })
+    await revokeAllMobileSessions(params.id)
+    forgetAccount(params.id)
 
     return NextResponse.json({ ok: true })
   } catch {

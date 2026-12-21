@@ -1,13 +1,13 @@
 export const dynamic = 'force-dynamic'
-import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
-import { getMobileUser } from '@/lib/mobile/auth'
+import { fail, ok, optionalUser, preflight, readJson, withUser } from '@/lib/mobile/http'
 import { createComment, listComments } from '@/lib/comments-service'
 
 export const OPTIONS = preflight
 
 /** GET ?before=ISO - the listing's discussion (signed out works too). */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const user = await getMobileUser(req)
+  const { user, retry } = await optionalUser(req)
+  if (retry) return retry
   try {
     const r = await listComments(params.id, user ? { id: user.id, role: user.role } : null, new URL(req.url).searchParams.get('before'))
     return r.ok ? ok(r.data) : fail(r.error, r.status)

@@ -1,7 +1,6 @@
 export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
-import { getMobileUser } from '@/lib/mobile/auth'
-import { fail, ok, preflight } from '@/lib/mobile/http'
+import { fail, ok, optionalUser, preflight } from '@/lib/mobile/http'
 import { monogram } from '@/lib/opportunity-display'
 import { topicsForListing } from '@/lib/scholarship-topics'
 import { SITE_URL } from '@/lib/seo/structured-data'
@@ -26,7 +25,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   })
   if (!o) return fail('This opportunity is no longer listed.', 404)
 
-  const user = await getMobileUser(req)
+  const { user, retry } = await optionalUser(req)
+  if (retry) return retry
   const [saved, profile, live] = await Promise.all([
     user ? prisma.savedOpportunity.findUnique({ where: { userId_opportunityId: { userId: user.id, opportunityId: o.id } }, select: { id: true } }).then(Boolean) : false,
     user ? prisma.profile.findUnique({ where: { userId: user.id }, select: { nationality: true, birthYear: true, degreeClass: true, cgpa: true, cgpaScale: true, workYears: true, gender: true, graduationYear: true } }) : null,

@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma'
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
 
     const event = await prisma.event.findUnique({ where: { id: params.id } })
     if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })

@@ -11,7 +11,7 @@ const db = prisma as any
 // Merge every issued certificate PDF for an event into a single downloadable PDF.
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/certificates')
     const eventId = req.nextUrl.searchParams.get('eventId')
     if (!eventId) return NextResponse.json({ error: 'eventId is required' }, { status: 400 })
 

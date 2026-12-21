@@ -110,3 +110,23 @@ export async function resetLoginAttempts(req: NextRequest): Promise<void> {
     // Key might not exist, that's fine
   }
 }
+
+// Named limiters for single routes, e.g. limitKey('event-reg-ip', ip, 5, 600).
+// In memory per replica, like the ones above: a brake on scripts, not an exact quota.
+const keyedLimiters = new Map<string, RateLimiterMemory>()
+
+/** Spend one point for `key` in the `name` bucket. False when it's used up. */
+export async function limitKey(name: string, key: string, points: number, durationSeconds: number): Promise<boolean> {
+  const id = `${name}:${points}:${durationSeconds}`
+  let limiter = keyedLimiters.get(id)
+  if (!limiter) {
+    limiter = new RateLimiterMemory({ keyPrefix: name, points, duration: durationSeconds })
+    keyedLimiters.set(id, limiter)
+  }
+  try {
+    await limiter.consume(key)
+    return true
+  } catch {
+    return false
+  }
+}

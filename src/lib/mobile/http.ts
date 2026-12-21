@@ -45,3 +45,15 @@ export async function withUser(req: Request, handler: (user: MobileUser) => Prom
   if (!user) return fail('Please sign in again.', 401)
   return handler(user)
 }
+
+/**
+ * For routes that also serve guests. A request that carries a token we can't accept
+ * (usually an expired 15-minute access token) gets a 401 so the app refreshes and
+ * retries. Answering as a guest instead gave paying users ads and hid their data.
+ */
+export async function optionalUser(req: Request): Promise<{ user: MobileUser | null; retry: Response | null }> {
+  const user = await getMobileUser(req)
+  if (user) return { user, retry: null }
+  const sentToken = (req.headers.get('authorization') ?? '').startsWith('Bearer ')
+  return { user: null, retry: sentToken ? fail('Please sign in again.', 401) : null }
+}

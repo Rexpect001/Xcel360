@@ -6,7 +6,7 @@ import { createSecureResponse } from '@/lib/security/headers'
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin()
+    await requireAdmin('/opportunities')
   } catch {
     return createSecureResponse({ error: 'Forbidden' }, 403, req)
   }

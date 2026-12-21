@@ -9,7 +9,7 @@ const TYPES: string[] = QUESTION_TYPES.map((t) => t.value)
 // GET  -  fetch questions for an event
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any
     const questions = await db.eventQuestion.findMany({
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 // left out are deleted (their answers go with them); the rest are created.
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    await requireAdmin()
+    await requireAdmin('/events')
   } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

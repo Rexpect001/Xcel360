@@ -10,7 +10,7 @@ const db = prisma as any
 // Revoke or reinstate a certificate. Body: { id, revoke: boolean }
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireAdmin()
+    const session = await requireAdmin('/certificates')
     const { id, revoke = true } = await req.json()
     if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
 
