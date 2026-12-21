@@ -19,3 +19,22 @@ export const ADS_ENABLED =
 export function isArticleAdBreak(index: number, total: number) {
   return (index === 2 && total > 4) || (index === 9 && total > 13)
 }
+
+/**
+ * Ad unit slot ids for each placement, read on the server when a page renders, so they can be
+ * set on the container (ADSENSE_SLOT_HOME etc.) without a rebuild. The old NEXT_PUBLIC_ names
+ * still work when present at build time. Server-only: call from a server component.
+ */
+export function adSlotsFromEnv(): Record<string, string | undefined> {
+  const e = process.env
+  const fallback = e.ADSENSE_SLOT_DEFAULT || e.NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT
+  return {
+    default: fallback,
+    'home-feed': e.ADSENSE_SLOT_HOME || e.NEXT_PUBLIC_ADSENSE_SLOT_HOME,
+    'listing-top': e.ADSENSE_SLOT_LISTING || e.NEXT_PUBLIC_ADSENSE_SLOT_LISTING,
+    'listing-infeed': e.ADSENSE_SLOT_INFEED || e.NEXT_PUBLIC_ADSENSE_SLOT_INFEED,
+    'detail-top': e.ADSENSE_SLOT_DETAIL_TOP || e.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_TOP,
+    'detail-inline': e.ADSENSE_SLOT_DETAIL_INLINE || e.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_INLINE,
+    'detail-sidebar': e.ADSENSE_SLOT_DETAIL_SIDEBAR || e.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_SIDEBAR,
+  }
+}

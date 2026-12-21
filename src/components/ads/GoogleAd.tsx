@@ -4,30 +4,20 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { ADSENSE_CLIENT, ADS_ENABLED } from '@/lib/ads'
 import { cn } from '@/lib/utils'
+import { useAdSlots } from './AdSlots'
 
 /**
  * Google AdSense unit with reserved space (no layout shift).
  *
  * Ads run in production builds (see lib/ads.ts). Each placement needs an ad
- * unit slot id, either its own or NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT. Without
+ * unit slot id, either its own or ADSENSE_SLOT_DEFAULT. Without
  * one - or when Google has no ad to fill the unit, or an ad blocker stops the
  * script - nothing renders (the house banner was retired).
  *
- * NEXT_PUBLIC_* vars are inlined at build time, so each one must be referenced
- * literally - do not build these names dynamically.
+ * Slot ids come from the server (AdSlotsProvider in the public layout, read from
+ * ADSENSE_SLOT_* on the container at render time), so no rebuild is needed to add them.
  */
-const DEFAULT_SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT
-
-const SLOTS = {
-  'home-feed':      process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME,
-  'listing-top':    process.env.NEXT_PUBLIC_ADSENSE_SLOT_LISTING,
-  'listing-infeed': process.env.NEXT_PUBLIC_ADSENSE_SLOT_INFEED,
-  'detail-top':     process.env.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_TOP,
-  'detail-inline':  process.env.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_INLINE,
-  'detail-sidebar': process.env.NEXT_PUBLIC_ADSENSE_SLOT_DETAIL_SIDEBAR,
-} as const
-
-export type AdPlacement = keyof typeof SLOTS
+export type AdPlacement = 'home-feed' | 'listing-top' | 'listing-infeed' | 'detail-top' | 'detail-inline' | 'detail-sidebar'
 
 const SHAPES = {
   leaderboard: { minH: 'min-h-[100px] sm:min-h-[110px]', format: 'horizontal' },
@@ -50,7 +40,8 @@ interface GoogleAdProps {
 
 export default function GoogleAd({ placement, shape = 'fluid', className }: GoogleAdProps) {
   const pathname = usePathname()
-  const slot = SLOTS[placement] || DEFAULT_SLOT
+  const slots = useAdSlots()
+  const slot = slots[placement] || slots.default
 
   if (!ADS_ENABLED || !slot) {
     return <HouseAd placement={placement} shape={shape} className={className} />

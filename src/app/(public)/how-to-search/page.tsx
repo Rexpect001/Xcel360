@@ -1,3 +1,6 @@
+// Refreshed hourly so ad unit ids set on the server (ADSENSE_SLOT_*) reach this page too
+export const revalidate = 3600
+
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowRight, Lightbulb } from 'lucide-react'
