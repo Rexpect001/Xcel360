@@ -3,17 +3,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { validUnsubscribeToken } from '@/lib/email-utils'
 
+// Relative on purpose: behind the container proxy req.url is 0.0.0.0:3000, which sent people to a browser error.
+function toPage(status: 'success' | 'invalid') {
+  return new NextResponse(null, { status: 307, headers: { Location: `/unsubscribe?status=${status}` } })
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const email = searchParams.get('email')?.toLowerCase().trim() ?? ''
   const token = searchParams.get('token') ?? ''
 
   if (!email || !token) {
-    return NextResponse.redirect(new URL('/unsubscribe?status=invalid', req.url))
+    return toPage('invalid')
   }
 
   if (!validUnsubscribeToken(email, token)) {
-    return NextResponse.redirect(new URL('/unsubscribe?status=invalid', req.url))
+    return toPage('invalid')
   }
 
   const db = prisma as any
@@ -23,7 +28,7 @@ export async function GET(req: NextRequest) {
     create: { email },
   })
 
-  return NextResponse.redirect(new URL('/unsubscribe?status=success', req.url))
+  return toPage('success')
 }
 
 /**
