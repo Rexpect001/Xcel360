@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { Mail, Youtube, MessageCircle } from 'lucide-react'
 import Logo from '@/components/brand/Logo'
-import { FOUNDATION } from '@/lib/org'
 
 const footerLinks = {
   Opportunities: [
@@ -73,10 +72,7 @@ export default function Footer() {
 
         <div className="border-t border-white/15 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-brand-100">
           <p>
-            © {new Date().getFullYear()} Xcel360 ·{' '}
-            <Link href="/about#foundation" className="underline underline-offset-2 hover:text-white">
-              {FOUNDATION.name}
-            </Link>
+            © {new Date().getFullYear()} Xcel360
           </p>
           <p>Always apply through the official provider&apos;s website. Xcel360 never charges application fees.</p>
         </div>
