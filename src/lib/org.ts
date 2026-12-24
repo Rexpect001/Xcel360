@@ -3,6 +3,6 @@
 // the footer, the About page and the structured data together.
 export const FOUNDATION = {
   name: 'Alabi Johnson Humanitarian Foundation',
-  // Fill in once confirmed, e.g. 'CAC/IT/123456'. Shown only when set.
-  registrationNumber: '' as string,
+  // CAC registration number. Shown only when set.
+  registrationNumber: 'RC 10085122' as string,
 }
