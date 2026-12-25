@@ -4,7 +4,7 @@ import { sendPush } from '@/lib/push'
 import { categoryMeta } from '@/lib/opportunity-display'
 import {
   COMMENTS_PER_10_MIN, COMMENTS_PER_DAY, COMMENT_MODERATOR_ROLES, HIDE_AFTER_REPORTS,
-  commentProblem, displayName, toPublic, type CommentRow, type PublicComment,
+  commentProblem, displayName, toPublic, NO_REACTIONS, type CommentRow, type PublicComment, type Reactions, type ReactionType,
 } from '@/lib/comments'
 
 /**
@@ -29,20 +29,26 @@ export async function listComments(opportunityId: string, viewer: Viewer, before
 }>> {
   if (!/^[a-z0-9]{10,40}$/i.test(opportunityId)) return fail(400, 'Bad request')
   const before = beforeRaw ? new Date(beforeRaw) : null
+  // People this viewer blocked: their comments, and the replies under them, are left out
+  const blocked = viewer
+    ? (await prisma.userBlock.findMany({ where: { blockerId: viewer.id }, select: { blockedId: true } })).map((b) => b.blockedId)
+    : []
+  const visible = blocked.length ? { hidden: false, userId: { notIn: blocked } } : { hidden: false }
   const [top, total] = await Promise.all([
     prisma.opportunityComment.findMany({
-      where: { opportunityId, parentId: null, hidden: false, ...(before && !isNaN(before.getTime()) ? { createdAt: { lt: before } } : {}) },
+      where: { opportunityId, parentId: null, ...visible, ...(before && !isNaN(before.getTime()) ? { createdAt: { lt: before } } : {}) },
       orderBy: { createdAt: 'desc' },
       take: PAGE + 1,
-      select: { ...rowSelect, replies: { where: { hidden: false }, orderBy: { createdAt: 'asc' }, take: 50, select: rowSelect } },
+      select: { ...rowSelect, replies: { where: visible, orderBy: { createdAt: 'asc' }, take: 50, select: rowSelect } },
     }),
-    prisma.opportunityComment.count({ where: { opportunityId, hidden: false, OR: [{ parentId: null }, { parent: { hidden: false } }] } }),
+    prisma.opportunityComment.count({ where: { opportunityId, ...visible, OR: [{ parentId: null }, { parent: visible }] } }),
   ])
   const page = top.slice(0, PAGE)
+  const reactions = await reactionsFor(page.flatMap((c) => [c.id, ...c.replies.map((r) => r.id)]), viewer?.id)
   return {
     ok: true,
     data: {
-      comments: page.map((c) => toPublic(c as CommentRow, viewer, c.replies.map((r) => toPublic(r as CommentRow, viewer)))),
+      comments: page.map((c) => toPublic(c as CommentRow, viewer, c.replies.map((r) => toPublic(r as CommentRow, viewer, [], reactions.get(r.id))), reactions.get(c.id))),
       total,
       nextBefore: top.length > PAGE ? page[page.length - 1].createdAt.toISOString() : null,
     },
@@ -74,6 +80,12 @@ export async function createComment(userId: string, input: { opportunityId?: unk
   if (parentIdRaw) {
     const p = await prisma.opportunityComment.findUnique({ where: { id: parentIdRaw }, select: { id: true, userId: true, parentId: true, opportunityId: true, hidden: true } })
     if (!p || p.opportunityId !== opportunityId || p.hidden) return fail(404, 'That comment is no longer available.')
+    // Someone who blocked this user doesn't get replies from them, in their thread or directly
+    const thread = p.parentId ? await prisma.opportunityComment.findUnique({ where: { id: p.parentId }, select: { userId: true } }) : null
+    const authors = [p.userId, ...(thread ? [thread.userId] : [])]
+    if (await prisma.userBlock.count({ where: { blockedId: userId, blockerId: { in: authors } } })) {
+      return fail(403, 'You cannot reply to this comment.')
+    }
     parent = p
   }
   const threadId = parent ? parent.parentId ?? parent.id : null
@@ -110,6 +122,69 @@ export async function reportComment(viewerId: string, id: string, reason: unknow
     throw e
   }
   return { ok: true, data: null }
+}
+
+/** Like and Love counts for these comments, plus this viewer's own reaction. */
+async function reactionsFor(ids: string[], viewerId?: string): Promise<Map<string, Reactions>> {
+  const out = new Map<string, Reactions>()
+  if (!ids.length) return out
+  const [counts, mine] = await Promise.all([
+    prisma.commentReaction.groupBy({ by: ['commentId', 'type'], where: { commentId: { in: ids } }, _count: { _all: true } }),
+    viewerId ? prisma.commentReaction.findMany({ where: { commentId: { in: ids }, userId: viewerId }, select: { commentId: true, type: true } }) : [],
+  ])
+  const entry = (id: string) => {
+    const r = out.get(id) ?? { ...NO_REACTIONS }
+    out.set(id, r)
+    return r
+  }
+  for (const c of counts) entry(c.commentId)[c.type === 'LIKE' ? 'likes' : 'loves'] = c._count._all
+  for (const m of mine) entry(m.commentId).myReaction = m.type
+  return out
+}
+
+/** Set, change or (null) take back this user's reaction. Returns the comment's new counts. */
+export async function reactToComment(userId: string, commentId: string, type: unknown): Promise<Result<Reactions>> {
+  if (type !== 'LIKE' && type !== 'LOVE' && type !== null) return fail(400, 'Bad request')
+  const [user, comment] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { status: true } }),
+    prisma.opportunityComment.findUnique({ where: { id: commentId }, select: { hidden: true, userId: true } }),
+  ])
+  if (!user || user.status !== 'ACTIVE') return fail(403, 'Your account cannot react to comments.')
+  if (!comment || comment.hidden) return fail(404, 'That comment is no longer available.')
+  if (type === null) {
+    await prisma.commentReaction.deleteMany({ where: { commentId, userId } })
+  } else {
+    if (await prisma.userBlock.count({ where: { blockedId: userId, blockerId: comment.userId } })) return fail(403, 'You cannot react to this comment.')
+    const pair = { commentId, userId }
+    const set = { type: type as ReactionType }
+    await prisma.commentReaction.upsert({ where: { commentId_userId: pair }, update: set, create: { ...pair, ...set } })
+  }
+  return { ok: true, data: (await reactionsFor([commentId], userId)).get(commentId) ?? NO_REACTIONS }
+}
+
+/** Block the author of a comment. Takes the comment, so user ids are never sent to the app. */
+export async function blockCommentAuthor(viewerId: string, commentId: string): Promise<Result<null>> {
+  const comment = await prisma.opportunityComment.findUnique({ where: { id: commentId }, select: { userId: true } })
+  if (!comment) return fail(404, 'Comment not found.')
+  if (comment.userId === viewerId) return fail(400, 'You cannot block yourself.')
+  const pair = { blockerId: viewerId, blockedId: comment.userId }
+  await prisma.userBlock.upsert({ where: { blockerId_blockedId: pair }, update: {}, create: pair })
+  return { ok: true, data: null }
+}
+
+/** The people this user blocked, newest first. `id` is the block, not the person. */
+export async function listBlocks(viewerId: string) {
+  const rows = await prisma.userBlock.findMany({
+    where: { blockerId: viewerId },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    select: { id: true, createdAt: true, blocked: { select: { name: true, image: true } } },
+  })
+  return rows.map((b) => ({ id: b.id, name: displayName(b.blocked.name), image: b.blocked.image, createdAt: b.createdAt.toISOString() }))
+}
+
+export async function unblock(viewerId: string, blockId: string) {
+  await prisma.userBlock.deleteMany({ where: { id: blockId, blockerId: viewerId } })
 }
 
 async function notifyReply(toUserId: string, fromName: string, body: string, opp: { id: string; title: string; category: string }) {

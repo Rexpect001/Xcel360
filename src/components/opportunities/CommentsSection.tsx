@@ -1,14 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
-import { MessageCircle, Reply, Trash2, Flag, Loader2, Send } from 'lucide-react'
+import { MessageCircle, Reply, Trash2, Flag, Loader2, Send, ThumbsUp, Heart, MoreHorizontal } from 'lucide-react'
 import { COMMENT_MAX } from '@/lib/comments'
-import type { PublicComment } from '@/lib/comments'
+import type { PublicComment, Reactions, ReactionType } from '@/lib/comments'
 import { cn } from '@/lib/utils'
 
 const REPORT_REASONS = [
@@ -20,13 +20,14 @@ const REPORT_REASONS = [
 
 /**
  * Discussion under a scholarship, job or internship. Anyone can read; signed-in
- * users can post, reply, delete their own comments and report others.
+ * users can react, post, reply, delete their own comments and report others.
  * Loaded in the browser so the listing page itself stays cached.
  */
 export default function CommentsSection({ opportunityId, kind = 'scholarship' }: { opportunityId: string; kind?: 'scholarship' | 'job' | 'internship' }) {
   const { status } = useSession()
   const signedIn = status === 'authenticated'
   const pathname = usePathname()
+  const router = useRouter()
   const [comments, setComments] = useState<PublicComment[]>([])
   const [total, setTotal] = useState(0)
   const [nextBefore, setNextBefore] = useState<string | null>(null)
@@ -103,6 +104,36 @@ export default function CommentsSection({ opportunityId, kind = 'scholarship' }:
     else toast.success('Thanks. Our team will review it.')
   }
 
+  const setReactions = (id: string, x: Reactions) => setComments((list) => list.map((t) => (t.id === id
+    ? { ...t, ...x }
+    : { ...t, replies: t.replies.map((y) => (y.id === id ? { ...y, ...x } : y)) })))
+  const reacting = useRef(new Set<string>())
+  // Shown at once, then the server's counts replace it. Clicking the same reaction takes it back.
+  const react = async (c: PublicComment, type: ReactionType) => {
+    if (!signedIn) return router.push(`/signin?callbackUrl=${encodeURIComponent(`${pathname}#comments`)}`)
+    if (reacting.current.has(c.id)) return
+    reacting.current.add(c.id)
+    const before: Reactions = { likes: c.likes, loves: c.loves, myReaction: c.myReaction }
+    const next = before.myReaction === type ? null : type
+    const change = (t: ReactionType) => (next === t ? 1 : 0) - (before.myReaction === t ? 1 : 0)
+    setReactions(c.id, { likes: before.likes + change('LIKE'), loves: before.loves + change('LOVE'), myReaction: next })
+    try {
+      const res = await fetch(`/api/comments/${c.id}/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: next }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error)
+      setReactions(c.id, data as Reactions)
+    } catch (e) {
+      setReactions(c.id, before)
+      toast.error((e instanceof Error && e.message) || 'Could not save your reaction')
+    } finally {
+      reacting.current.delete(c.id)
+    }
+  }
+
   const noun = kind === 'scholarship' ? 'scholarship' : kind === 'job' ? 'job' : 'internship'
 
   return (
@@ -143,12 +174,13 @@ export default function CommentsSection({ opportunityId, kind = 'scholarship' }:
                   onReply={(b) => post(b, c.id)}
                   onDelete={remove}
                   onReport={report}
+                  onReact={react}
                 />
                 {c.replies.length > 0 && (
                   <ul className="mt-3 ml-5 sm:ml-12 pl-4 border-l-2 border-surface-100 space-y-4">
                     {c.replies.map((r) => (
                       <li key={r.id}>
-                        <CommentItem c={r} signedIn={signedIn} onReply={(b) => post(b, c.id)} onDelete={remove} onReport={report} small />
+                        <CommentItem c={r} signedIn={signedIn} onReply={(b) => post(b, c.id)} onDelete={remove} onReport={report} onReact={react} small />
                       </li>
                     ))}
                   </ul>
@@ -211,15 +243,17 @@ function Composer({ onSubmit, placeholder, autoFocus, onCancel }: {
   )
 }
 
-function CommentItem({ c, signedIn, onReply, onDelete, onReport, small }: {
+function CommentItem({ c, signedIn, onReply, onDelete, onReport, onReact, small }: {
   c: PublicComment
   signedIn: boolean
   onReply: (body: string) => Promise<boolean>
   onDelete: (id: string) => void
   onReport: (id: string, reason: string) => void
+  onReact: (c: PublicComment, type: ReactionType) => void
   small?: boolean
 }) {
   const [replying, setReplying] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [reporting, setReporting] = useState(false)
   const initial = c.author.name.charAt(0).toUpperCase()
 
@@ -242,30 +276,48 @@ function CommentItem({ c, signedIn, onReply, onDelete, onReport, small }: {
           </time>
         </div>
         <p className="mt-1 text-sm text-ink-700 leading-relaxed whitespace-pre-line break-words">{c.body}</p>
-        <div className="mt-1.5 flex items-center gap-3 text-xs">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          {([['LIKE', 'Like', ThumbsUp, c.likes, 'text-brand-700'], ['LOVE', 'Love', Heart, c.loves, 'text-red-600']] as const).map(([type, label, Icon, count, on]) => {
+            const mine = c.myReaction === type
+            return (
+              <button key={type} type="button" onClick={() => onReact(c, type)} aria-pressed={mine} aria-label={`${label}, ${count}`}
+                className={cn('inline-flex items-center gap-1 py-1 font-semibold', mine ? on : 'text-ink-500 hover:text-ink-900')}>
+                <Icon className={cn('h-3.5 w-3.5', mine && 'fill-current')} /> {label}{count > 0 && <span className="tabular-nums">{count}</span>}
+              </button>
+            )
+          })}
           {signedIn && (
-            <button type="button" onClick={() => setReplying((v) => !v)} className="inline-flex items-center gap-1 font-semibold text-ink-500 hover:text-brand-700">
+            <button type="button" onClick={() => setReplying((v) => !v)} className="inline-flex items-center gap-1 py-1 font-semibold text-ink-500 hover:text-brand-700">
               <Reply className="h-3.5 w-3.5" /> Reply
             </button>
           )}
-          {c.canDelete && (
-            <button type="button" onClick={() => onDelete(c.id)} className="inline-flex items-center gap-1 font-semibold text-ink-500 hover:text-red-600">
-              <Trash2 className="h-3.5 w-3.5" /> Delete
-            </button>
-          )}
-          {signedIn && !c.mine && (
-            <button type="button" onClick={() => setReporting((v) => !v)} className="inline-flex items-center gap-1 font-semibold text-ink-400 hover:text-red-600" aria-expanded={reporting}>
-              <Flag className="h-3.5 w-3.5" /> Report
+          {signedIn && (
+            <button type="button" onClick={() => { setMenu((v) => !v); setReporting(false) }} aria-expanded={menu} aria-label={c.mine ? 'More: delete' : 'More: report'} className="ml-auto p-1 text-ink-400 hover:text-ink-700">
+              <MoreHorizontal className="h-4 w-4" />
             </button>
           )}
         </div>
+        {menu && (
+          <div className="mt-1 flex gap-4 text-xs">
+            {c.canDelete && (
+              <button type="button" onClick={() => { setMenu(false); onDelete(c.id) }} className="inline-flex items-center gap-1 py-1 font-semibold text-ink-500 hover:text-red-600">
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            )}
+            {!c.mine && (
+              <button type="button" onClick={() => setReporting((v) => !v)} aria-expanded={reporting} className="inline-flex items-center gap-1 py-1 font-semibold text-ink-500 hover:text-red-600">
+                <Flag className="h-3.5 w-3.5" /> Report
+              </button>
+            )}
+          </div>
+        )}
         {reporting && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {REPORT_REASONS.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
-                onClick={() => { setReporting(false); onReport(c.id, value) }}
+                onClick={() => { setReporting(false); setMenu(false); onReport(c.id, value) }}
                 className="rounded-full border border-surface-200 bg-white px-2.5 py-1 text-xs font-medium text-ink-700 hover:border-red-300 hover:text-red-700"
               >
                 {label}

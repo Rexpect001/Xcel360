@@ -73,6 +73,14 @@ export const TERMS: LegalDoc = {
           "Upload malware, or interfere with the Platform's operation or security.",
           "Use another person's certificate or misrepresent a certificate's authenticity.",
         ] },
+        { p: '**Comments:** comments are public, so keep them kind, honest and useful. Do not post:' },
+        { ul: [
+          'Scams, requests for money, or offers to process applications for a fee.',
+          'Insults, threats, harassment, hate speech, or sexual content.',
+          'Spam, advertising, links, phone numbers, or email addresses.',
+          "False information, or another person's private details.",
+        ] },
+        { p: 'You can report any comment. In the app, you can also block a person, so you no longer see their comments and they cannot reply to yours. We may remove comments and suspend accounts that break these rules.' },
       ],
     },
     {

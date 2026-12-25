@@ -49,7 +49,11 @@ export type CommentRow = {
   user: { name: string | null; image: string | null; role: string }
 }
 
-export type PublicComment = {
+export type ReactionType = 'LIKE' | 'LOVE'
+export type Reactions = { likes: number; loves: number; myReaction: ReactionType | null }
+export const NO_REACTIONS: Reactions = { likes: 0, loves: 0, myReaction: null }
+
+export type PublicComment = Reactions & {
   id: string
   body: string
   createdAt: string
@@ -59,7 +63,7 @@ export type PublicComment = {
   replies: PublicComment[]
 }
 
-export function toPublic(c: CommentRow, viewer: { id: string; role: string } | null, replies: PublicComment[] = []): PublicComment {
+export function toPublic(c: CommentRow, viewer: { id: string; role: string } | null, replies: PublicComment[] = [], reactions: Reactions = NO_REACTIONS): PublicComment {
   const mine = !!viewer && viewer.id === c.userId
   return {
     id: c.id,
@@ -69,5 +73,6 @@ export function toPublic(c: CommentRow, viewer: { id: string; role: string } | n
     mine,
     canDelete: mine || (!!viewer && COMMENT_MODERATOR_ROLES.includes(viewer.role)),
     replies,
+    ...reactions,
   }
 }
