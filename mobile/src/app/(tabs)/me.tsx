@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons'
 import Constants from 'expo-constants'
 import { useQueryClient } from '@tanstack/react-query'
 import { TabScreen } from '@/components/screen'
+import { BlockedPeopleSheet } from '@/components/blocked-people'
 import { SignInPrompt } from '@/components/sign-in-prompt'
 import { Avatar, Button, Card, Chip, Field, Loading, Message, ProgressRing, SectionHeader, Text, Toggle } from '@/components/ui'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
@@ -37,7 +38,8 @@ function Row({ icon, label, onPress, last }: { icon: IconName; label: string; on
   )
 }
 
-function HelpCard() {
+function HelpCard({ signedIn }: { signedIn?: boolean }) {
+  const [blocks, setBlocks] = useState(false)
   // Google requires a way to change ad consent where the consent message applies (EEA, UK, Switzerland)
   const [adChoices, setAdChoices] = useState(false)
   useEffect(() => {
@@ -50,6 +52,8 @@ function HelpCard() {
       <Row icon="chatbubble-ellipses-outline" label="Contact us" onPress={() => router.push('/info/contact')} />
       <Row icon="shield-checkmark-outline" label="Privacy" onPress={() => router.push('/info/privacy')} />
       {adChoices && <Row icon="options-outline" label="Ad privacy choices" onPress={() => { void showAdPrivacyOptions().catch(() => {}) }} />}
+      {signedIn && <Row icon="ban-outline" label="Blocked people" onPress={() => setBlocks(true)} />}
+      {signedIn && <BlockedPeopleSheet visible={blocks} onClose={() => setBlocks(false)} />}
       <Row icon="document-text-outline" label="Terms" onPress={() => router.push('/info/terms')} last />
     </Card>
   )
@@ -391,7 +395,7 @@ export default function Me() {
         <View style={{ gap: space.md }}>
           <SectionHeader title="Settings" />
           <AppearanceCard />
-          <HelpCard />
+          <HelpCard signedIn />
         </View>
 
         <Button label="Sign out" kind="secondary" icon="log-out-outline" loading={leaving}

@@ -236,7 +236,9 @@ export interface ResourceItem {
 }
 
 /** A comment (or reply) under a listing. Names are first name + initial. */
-export interface ListingComment {
+export type ReactionType = 'LIKE' | 'LOVE'
+export interface Reactions { likes: number; loves: number; myReaction: ReactionType | null }
+export interface ListingComment extends Partial<Reactions> {
   id: string
   body: string
   createdAt: string
@@ -245,4 +247,6 @@ export interface ListingComment {
   canDelete: boolean
   replies: ListingComment[]
 }
+/** `id` is the block itself, not the person. */
+export interface BlockedPerson { id: string; name: string; image: string | null; createdAt: string }
 export interface CommentPage { comments: ListingComment[]; total: number; nextBefore: string | null }

@@ -1,18 +1,29 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Alert, Pressable, TextInput, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { router } from '@/lib/router'
 import { api, post } from '@/lib/api'
+import { getPref, setPref } from '@/lib/storage'
+import { BottomSheet, OptionSheet } from '@/components/bottom-sheet'
 import { Avatar, Button, Card, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
 import { useAuth } from '@/providers/auth-provider'
-import type { CommentPage, ListingComment } from '@/lib/types'
+import type { CommentPage, ListingComment, Reactions, ReactionType } from '@/lib/types'
 
 const MAX = 1000
 const REASONS: [string, string][] = [
   ['SCAM', 'Scam or asks for money'], ['SPAM', 'Spam or advertising'], ['ABUSE', 'Rude or abusive'], ['WRONG_INFO', 'Wrong information'],
 ]
+
+/** Short form of the comment rules in the Terms (src/content/legal.ts). */
+const RULES = [
+  'No scams, requests for money, or paid application offers',
+  'No insults, threats, hate speech or sexual content',
+  'No spam, adverts, links, phone numbers or emails',
+  "No false information, and nobody else's private details",
+]
+const RULES_PREF = 'comment-rules-v1'
 
 function ago(iso: string) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
@@ -25,7 +36,7 @@ function ago(iso: string) {
 
 /**
  * Discussion under a listing (same comments as the website). Anyone can read;
- * signed-in students can post, reply, delete their own and report others.
+ * signed-in students can react, post, reply, delete their own, and report or block others.
  */
 export function Comments({ opportunityId, noun }: { opportunityId: string; noun: string }) {
   const c = useColors()
@@ -71,18 +82,98 @@ export function Comments({ opportunityId, noun }: { opportunityId: string; noun:
     },
   ])
 
-  const report = (item: ListingComment) => Alert.alert('Report this comment', "What's wrong with it?", [
-    ...REASONS.map(([value, label]) => ({
-      text: label,
-      onPress: () => { api(`/comments/${item.id}/report`, post({ reason: value }))
-        .then(() => Alert.alert('Thanks for telling us', 'Our team will review it.'))
-        .catch((e) => Alert.alert('Could not send the report', e instanceof Error ? e.message : 'Please try again.')) },
-    })),
-    { text: 'Cancel', style: 'cancel' as const },
-  ])
+  // One sheet, three steps: what to do with a comment, then why (report) or are you sure (block)
+  const [menu, setMenu] = useState<{ item: ListingComment; step: 'menu' | 'report' | 'block' } | null>(null)
+  const sheet = (() => {
+    if (!menu) return { title: '', options: [] }
+    const { item, step } = menu
+    if (step === 'report') {
+      return { title: 'Report this comment', hint: "What's wrong with it?", options: REASONS.map(([value, label]) => ({ label, onPress: () => sendReport(item.id, value) })) }
+    }
+    if (step === 'block') {
+      return { title: `Block ${item.author.name}?`, hint: "You won't see their comments, and they can't reply to yours. They won't be told.", options: [{ label: 'Block', onPress: () => block(item) }] }
+    }
+    return {
+      title: item.mine ? 'Your comment' : `Comment by ${item.author.name}`,
+      options: [
+        ...(item.canDelete ? [{ label: 'Delete comment', onPress: () => remove(item) }] : []),
+        ...(signedIn && !item.mine ? [{ label: 'Report comment', onPress: () => setMenu({ item, step: 'report' }) }] : []),
+        ...(signedIn && !item.mine && !item.author.team ? [{ label: `Block ${item.author.name}`, onPress: () => setMenu({ item, step: 'block' }) }] : []),
+      ],
+    }
+  })()
+
+  const setReactions = (id: string, r: Reactions) => patch((list) => list.map((t) => (t.id === id
+    ? { ...t, ...r }
+    : { ...t, replies: t.replies.map((x) => (x.id === id ? { ...x, ...r } : x)) })), 0)
+  const reacting = useRef(new Set<string>())
+  /** Tap Like or Love: shown at once, then the server's counts replace it. Tapping the same one takes it back. */
+  const react = (item: ListingComment, type: ReactionType) => {
+    if (!signedIn) return router.push('/sign-in')
+    if (reacting.current.has(item.id)) return
+    reacting.current.add(item.id)
+    const before: Reactions = { likes: item.likes ?? 0, loves: item.loves ?? 0, myReaction: item.myReaction ?? null }
+    const next = before.myReaction === type ? null : type
+    const change = (t: ReactionType) => (next === t ? 1 : 0) - (before.myReaction === t ? 1 : 0)
+    setReactions(item.id, { likes: before.likes + change('LIKE'), loves: before.loves + change('LOVE'), myReaction: next })
+    api<Reactions>(`/comments/${item.id}/react`, post({ type: next }))
+      .then((r) => setReactions(item.id, r))
+      .catch((e) => {
+        setReactions(item.id, before)
+        Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.')
+      })
+      .finally(() => { reacting.current.delete(item.id) })
+  }
+
+  const sendReport = (id: string, reason: string) => {
+    api(`/comments/${id}/report`, post({ reason }))
+      .then(() => Alert.alert('Thanks for telling us', 'Our team will review it.'))
+      .catch((e) => Alert.alert('Could not send the report', e instanceof Error ? e.message : 'Please try again.'))
+  }
+
+  const block = (item: ListingComment) => {
+    api(`/comments/${item.id}/block`, { method: 'POST' })
+      .then(() => {
+        // Their comments on every listing, and the count, change: load them again
+        void qc.invalidateQueries({ queryKey: ['comments'] })
+        void qc.invalidateQueries({ queryKey: ['blocks'] })
+        Alert.alert(`${item.author.name} is blocked`, 'You can unblock them any time in Profile, under Blocked people.')
+      })
+      .catch((e) => Alert.alert('Could not block them', e instanceof Error ? e.message : 'Please try again.'))
+  }
+
+  // Before someone's first comment on this phone they agree to the rules (asked once)
+  const [askRules, setAskRules] = useState<((agreed: boolean) => void) | null>(null)
+  const agreed = async () => {
+    if (await getPref(RULES_PREF)) return true
+    const yes = await new Promise<boolean>((resolve) => setAskRules(() => resolve))
+    setAskRules(null)
+    if (yes) await setPref(RULES_PREF, '1')
+    return yes
+  }
+  const submit = async (v: { body: string; parentId?: string }) => {
+    if (!(await agreed())) return false
+    try {
+      await send.mutateAsync(v)
+      return true
+    } catch (e) {
+      Alert.alert('Not posted', e instanceof Error ? e.message : 'Please try again.')
+      return false
+    }
+  }
 
   return (
     <View style={{ gap: space.md }}>
+      <OptionSheet visible={!!menu} {...sheet} onClose={() => setMenu(null)} />
+      <BottomSheet visible={!!askRules} title="Before you comment" hint="Comments are public. Please agree to these rules first." onClose={() => askRules?.(false)}>
+        <View style={{ gap: space.sm }}>
+          {RULES.map((r) => <Text key={r} variant="small">{`\u2022 ${r}`}</Text>)}
+          <Text variant="small" muted>We remove comments and suspend accounts that break these rules. They are also in our Terms.</Text>
+          <Button label="I agree, post my comment" onPress={() => askRules?.(true)} style={{ marginTop: space.sm }} />
+          <Button label="Not now" kind="ghost" onPress={() => askRules?.(false)} />
+        </View>
+      </BottomSheet>
+
       <View style={{ gap: 2 }}>
         <Text variant="heading" style={{ fontSize: 18 }} accessibilityRole="header">Discussion{total > 0 ? ` (${total})` : ''}</Text>
         <Text variant="small" muted>Applying for this {noun}? Ask questions and share tips with others applying.</Text>
@@ -91,7 +182,7 @@ export function Comments({ opportunityId, noun }: { opportunityId: string; noun:
       {signedIn ? (
         <Composer
           placeholder={`Share a tip or ask about this ${noun}...`}
-          onSubmit={(body) => send.mutateAsync({ body }).then(() => true).catch((e) => { Alert.alert('Not posted', e instanceof Error ? e.message : 'Please try again.'); return false })}
+          onSubmit={(body) => submit({ body })}
         />
       ) : (
         <Card style={{ gap: space.sm }}>
@@ -113,13 +204,13 @@ export function Comments({ opportunityId, noun }: { opportunityId: string; noun:
         <View style={{ gap: space.lg }}>
           {comments.map((t) => (
             <View key={t.id} style={{ gap: space.sm }}>
-              <Item item={t} signedIn={signedIn} onDelete={remove} onReport={report}
-                onReply={(body) => send.mutateAsync({ body, parentId: t.id }).then(() => true).catch((e) => { Alert.alert('Not posted', e instanceof Error ? e.message : 'Please try again.'); return false })} />
+              <Item item={t} signedIn={signedIn} onReact={react} onMenu={(item) => setMenu({ item, step: 'menu' })}
+                onReply={(body) => submit({ body, parentId: t.id })} />
               {t.replies.length > 0 && (
                 <View style={{ marginLeft: space.lg, paddingLeft: space.md, borderLeftWidth: 2, borderLeftColor: c.line, gap: space.md }}>
                   {t.replies.map((r) => (
-                    <Item key={r.id} item={r} small signedIn={signedIn} onDelete={remove} onReport={report}
-                      onReply={(body) => send.mutateAsync({ body, parentId: t.id }).then(() => true).catch((e) => { Alert.alert('Not posted', e instanceof Error ? e.message : 'Please try again.'); return false })} />
+                    <Item key={r.id} item={r} small signedIn={signedIn} onReact={react} onMenu={(item) => setMenu({ item, step: 'menu' })}
+                      onReply={(body) => submit({ body, parentId: t.id })} />
                   ))}
                 </View>
               )}
@@ -167,22 +258,26 @@ function Composer({ placeholder, onSubmit, onCancel, autoFocus }: { placeholder:
   )
 }
 
-function Item({ item, small, signedIn, onReply, onDelete, onReport }: {
+function Item({ item, small, signedIn, onReply, onReact, onMenu }: {
   item: ListingComment
   small?: boolean
   signedIn: boolean
   onReply: (body: string) => Promise<boolean>
-  onDelete: (item: ListingComment) => void
-  onReport: (item: ListingComment) => void
+  onReact: (item: ListingComment, type: ReactionType) => void
+  onMenu: (item: ListingComment) => void
 }) {
   const c = useColors()
   const [replying, setReplying] = useState(false)
-  const action = (icon: keyof typeof Ionicons.glyphMap, label: string, onPress: () => void, color?: string) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
-      <Ionicons name={icon} size={14} color={color ?? c.muted} />
-      <Text variant="caption" color={color ?? c.muted} style={{ fontFamily: fonts.semibold }}>{label}</Text>
-    </Pressable>
-  )
+  const reaction = (type: ReactionType, label: string, icon: 'thumbs-up' | 'heart', count: number, tint: string) => {
+    const on = item.myReaction === type
+    return (
+      <Pressable onPress={() => onReact(item, type)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}, ${count}`} hitSlop={6}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 }}>
+        <Ionicons name={on ? icon : `${icon}-outline`} size={16} color={on ? tint : c.muted} />
+        <Text variant="caption" color={on ? tint : c.muted} style={{ fontFamily: fonts.semibold }}>{count > 0 ? `${label} ${count}` : label}</Text>
+      </Pressable>
+    )
+  }
   return (
     <View style={{ flexDirection: 'row', gap: space.sm }}>
       <Avatar name={item.author.name} uri={item.author.image} size={small ? 28 : 36} />
@@ -197,10 +292,20 @@ function Item({ item, small, signedIn, onReply, onDelete, onReport }: {
           <Text variant="caption" muted>{ago(item.createdAt)}</Text>
         </View>
         <Text selectable>{item.body}</Text>
-        <View style={{ flexDirection: 'row', gap: space.lg }}>
-          {signedIn ? action('arrow-undo-outline', 'Reply', () => setReplying((v) => !v)) : null}
-          {item.canDelete ? action('trash-outline', 'Delete', () => onDelete(item)) : null}
-          {signedIn && !item.mine ? action('flag-outline', 'Report', () => onReport(item)) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg }}>
+          {reaction('LIKE', 'Like', 'thumbs-up', item.likes ?? 0, c.link)}
+          {reaction('LOVE', 'Love', 'heart', item.loves ?? 0, c.bad)}
+          {signedIn ? (
+            <Pressable onPress={() => setReplying((v) => !v)} accessibilityRole="button" accessibilityLabel="Reply" hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 }}>
+              <Ionicons name="arrow-undo-outline" size={16} color={c.muted} />
+              <Text variant="caption" color={c.muted} style={{ fontFamily: fonts.semibold }}>Reply</Text>
+            </Pressable>
+          ) : null}
+          {signedIn ? (
+            <Pressable onPress={() => onMenu(item)} accessibilityRole="button" accessibilityLabel={item.mine ? 'More: delete' : 'More: report or block'} hitSlop={10} style={{ marginLeft: 'auto', minHeight: 36, justifyContent: 'center' }}>
+              <Ionicons name="ellipsis-horizontal" size={18} color={c.muted} />
+            </Pressable>
+          ) : null}
         </View>
         {replying ? (
           <View style={{ marginTop: space.sm }}>

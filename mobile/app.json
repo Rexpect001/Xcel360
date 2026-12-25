@@ -2,7 +2,7 @@
   "expo": {
     "name": "Xcel360",
     "slug": "xcel360",
-    "version": "1.0.0",
+    "version": "15.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "xcel360",
@@ -20,9 +20,10 @@
         "backgroundColor": "#2266b1"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 15,
+      "versionCode": 16,
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",

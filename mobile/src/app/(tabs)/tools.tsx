@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, RefreshControl, ScrollView, View } from 'react-native'
+import { RefreshControl, ScrollView, View } from 'react-native'
 import { CreditsSheet } from '@/components/credits-sheet'
 import { router } from '@/lib/router'
 import { TabScreen } from '@/components/screen'
@@ -88,13 +88,6 @@ export default function Tools() {
           text="CV and SOP templates, guides and more"
           badge={resources.data?.length ? String(resources.data.length) : undefined}
           onPress={() => router.push('/writing/resources')}
-        />
-        <SectionTile
-          icon="swap-vertical-outline"
-          title="Transcript rescaler"
-          text="Convert your CGPA to other grading scales"
-          badge="Soon"
-          onPress={() => Alert.alert('Coming soon', 'The transcript rescaler is on its way. We\'ll let you know when it\'s ready.')}
         />
       </ScrollView>
     </TabScreen>

@@ -3,6 +3,7 @@ import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Share, TextInput, V
 import { Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/lib/router'
 import { CreditsSheet } from '@/components/credits-sheet'
+import { OptionSheet } from '@/components/bottom-sheet'
 import { shareDraftFile } from '@/lib/draft-files'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'
@@ -46,16 +47,11 @@ export default function ToolScreen() {
   // Every hook must sit above the early returns below (loading / sign-in), or React crashes
   const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null)
   // Google Play AI-content policy: let students flag offensive or wrong AI output
-  const reportDraft = (id: string) => {
-    const send = (reason: string) => api(`/drafts/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) })
+  const [reportId, setReportId] = useState<string | null>(null)
+  const sendDraftReport = (id: string, reason: string) => {
+    api(`/drafts/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) })
       .then(() => Alert.alert('Thanks for telling us', 'Our team will review this draft. You can edit or regenerate it any time.'))
       .catch((e) => Alert.alert('Could not send the report', e instanceof Error ? e.message : 'Please try again.'))
-    Alert.alert('Report this draft', "What's wrong with this draft?", [
-      { text: 'Offensive or harmful', onPress: () => void send('offensive') },
-      { text: 'Wrong or misleading', onPress: () => void send('misleading') },
-      { text: 'Other problem', onPress: () => void send('other') },
-      { text: 'Cancel', style: 'cancel' },
-    ])
   }
   // Checks run when a draft is generated; a reopened draft has none to show
   const [checked, setChecked] = useState(false)
@@ -154,6 +150,14 @@ export default function ToolScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding" keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: '' }} />
       <CreditsSheet visible={sheet} onClose={() => setSheet(false)} />
+      <OptionSheet
+        visible={!!reportId}
+        title="Report this draft"
+        hint="What's wrong with it?"
+        options={([['offensive', 'Offensive or harmful'], ['misleading', 'Wrong or misleading'], ['other', 'Other problem']] as const)
+          .map(([reason, label]) => ({ label, onPress: () => { if (reportId) sendDraftReport(reportId, reason) } }))}
+        onClose={() => setReportId(null)}
+      />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 4 }}>
           <Text variant="display" accessibilityRole="header">{f.name}</Text>
@@ -255,7 +259,7 @@ export default function ToolScreen() {
               {draftId ? <Chip label={exporting === 'docx' ? 'Preparing…' : 'Word'} icon="document-text-outline" onPress={() => { if (!exporting) void exportFile('docx') }} /> : null}
               {draftId ? <Chip label={exporting === 'pdf' ? 'Preparing…' : 'PDF'} icon="document-outline" onPress={() => { if (!exporting) void exportFile('pdf') }} /> : null}
               <Chip label="Share" icon="share-outline" onPress={() => Share.share({ message: output }).catch(() => {})} />
-              {draftId ? <Chip label="Report" icon="flag-outline" onPress={() => reportDraft(draftId)} /> : null}
+              {draftId ? <Chip label="Report" icon="flag-outline" onPress={() => setReportId(draftId)} /> : null}
               {!showForm && <Chip label="Edit answers" icon="create-outline" onPress={() => setShowForm(true)} />}
             </View>
 
