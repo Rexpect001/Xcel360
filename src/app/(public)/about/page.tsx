@@ -6,6 +6,11 @@ import Link from 'next/link'
 import Image from 'next/image'
 import PageHero from '@/components/layout/PageHero'
 import HowItWorks from '@/components/landing/HowItWorks'
+import TeamSection from '@/components/about/TeamSection'
+import { TEAM, TEAM_READY } from '@/data/team'
+
+// Placeholders are for local preview only; the live site waits until everyone has a photo
+const showTeam = TEAM_READY || process.env.NODE_ENV !== 'production'
 
 export const metadata = {
   title: 'About Us: Our Mission & Story',
@@ -91,8 +96,8 @@ export default function AboutPage() {
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 pt-12 pb-16">
-        <div className="grid md:grid-cols-2 gap-12 mb-16">
+      <div className="max-w-4xl mx-auto px-4 pt-12 pb-14">
+        <div className="grid md:grid-cols-2 gap-12">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-4">Our Mission</h2>
             <p className="text-gray-600 leading-relaxed">
@@ -122,6 +127,8 @@ export default function AboutPage() {
           </div>
         </div>
       </div>
+
+      {showTeam && <TeamSection team={TEAM} />}
 
       <HowItWorks />
 

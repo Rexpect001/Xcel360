@@ -260,3 +260,13 @@
   position: absolute;
   pointer-events: none;
 }
+
+/* About page: moving row of team cards (three copies, so one third is a full loop) */
+.team-row { padding-block: 12px 20px; }
+.team-track { display: flex; width: max-content; animation: teamSlide 45s linear infinite; }
+.team-row:hover .team-track { animation-play-state: paused; }
+@keyframes teamSlide { to { transform: translateX(-33.3333%); } }
+@media (prefers-reduced-motion: reduce) {
+  .team-row { overflow-x: auto; }
+  .team-track { animation: none; padding-inline: 16px; }
+}
