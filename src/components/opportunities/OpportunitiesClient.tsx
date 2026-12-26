@@ -175,7 +175,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
         >
           <SlidersHorizontal className="h-4 w-4" />
           Filters
-          {hasFilters && <span className="w-2 h-2 bg-orange-400 rounded-full" />}
+          {hasFilters && <span className="w-2 h-2 bg-brand-400 rounded-full" />}
         </button>
         <select
           value={filters.sortBy}

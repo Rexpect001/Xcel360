@@ -42,7 +42,7 @@ export default function SponsoredBanner() {
       >
         <aside
           aria-label="Sponsored placement"
-          className="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-gradient-to-r from-amber-50 via-white to-brand-50 shadow-sm hover:shadow-premium transition-shadow"
+          className="relative overflow-hidden rounded-2xl border border-brand-200/70 bg-gradient-to-r from-brand-50 via-white to-brand-50 shadow-sm hover:shadow-premium transition-shadow"
         >
           <div className="flex items-center gap-4 sm:gap-6 p-4 sm:p-5">
             {/* Optional creative image */}
@@ -54,11 +54,11 @@ export default function SponsoredBanner() {
             )}
 
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="hidden xs:flex sm:flex w-10 h-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <div className="hidden xs:flex sm:flex w-10 h-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
                 <Megaphone className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600/80 mb-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-brand-600/80 mb-0.5">
                   Sponsored
                 </p>
                 <h3 className="font-display font-bold text-gray-900 text-sm sm:text-base truncate group-hover:text-brand-700 transition-colors">

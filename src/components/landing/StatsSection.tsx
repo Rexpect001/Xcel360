@@ -18,8 +18,8 @@ const stats = [
   {
     icon: Globe, value: '95%', label: 'Success Rate',
     sublabel: 'for active users',
-    gradient: 'linear-gradient(135deg, #f59e0b, #d97706)',
-    glow: 'rgba(245,158,11,0.15)',
+    gradient: 'linear-gradient(135deg, #337cc6, #1d579a)',
+    glow: 'rgba(34,102,177,0.15)',
   },
 ]
 

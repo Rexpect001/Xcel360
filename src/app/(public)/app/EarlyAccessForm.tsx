@@ -50,7 +50,7 @@ export default function EarlyAccessForm({ tone = 'light' }: { tone?: 'light' | '
         <button
           type="submit"
           disabled={state === 'busy'}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e8b84a] hover:bg-[#f0c766] text-ink-950 font-semibold px-5 py-3 transition-colors disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-brand-50 text-brand-800 font-semibold px-5 py-3 transition-colors disabled:opacity-60"
         >
           {state === 'busy' ? 'Joining...' : 'Get early access'} <ArrowRight className="h-4 w-4" />
         </button>

@@ -88,7 +88,7 @@ function deadlineTone(days: number, closed: boolean) {
   if (closed) return { chip: 'bg-red-50 text-red-700', label: 'Closed' }
   if (days >= 999) return { chip: 'bg-surface-100 text-ink-700', label: 'Rolling' }
   if (days <= 7) return { chip: 'bg-red-50 text-red-700', label: `${days} day${days === 1 ? '' : 's'} left` }
-  if (days <= 30) return { chip: 'bg-amber-50 text-amber-800', label: `${days} days left` }
+  if (days <= 30) return { chip: 'bg-brand-50 text-brand-800', label: `${days} days left` }
   return { chip: 'bg-emerald-50 text-emerald-700', label: `${days} days left` }
 }
 

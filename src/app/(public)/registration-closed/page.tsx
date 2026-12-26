@@ -18,7 +18,7 @@ export default function RegistrationClosedPage() {
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-100 bg-emerald-500/20 px-3 py-1.5 rounded-full border border-emerald-300/30">
               <CheckCircle2 className="h-3.5 w-3.5" /> Event Successful
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 bg-amber-500/15 px-3 py-1.5 rounded-full border border-amber-400/30">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-200 bg-brand-500/15 px-3 py-1.5 rounded-full border border-brand-400/30">
               <Lock className="h-3.5 w-3.5" /> Registration Closed
             </span>
           </div>
@@ -75,7 +75,7 @@ export default function RegistrationClosedPage() {
             <p className="text-sm text-gray-500">Issued to verified attendees  -  look it up with your registered email.</p>
           </div>
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-            <Trophy className="h-6 w-6 text-amber-500 mb-3" />
+            <Trophy className="h-6 w-6 text-brand-500 mb-3" />
             <h3 className="font-bold text-gray-900 mb-1">AI Poster Competition</h3>
             <p className="text-sm text-gray-500">Theme: <em>What Can You Do With AI?</em>  -  compete for a ₦300,000 prize pool.</p>
           </div>

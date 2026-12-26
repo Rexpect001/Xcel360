@@ -7,7 +7,7 @@ const categories = [
   { href: '/opportunities?funding=Fully%20funded', label: 'Fully Funded', desc: 'Tuition, stipend & travel covered', icon: Sparkles, color: 'bg-emerald-50 text-emerald-700' },
   { href: '/opportunities?soon=30', label: 'Closing Soon', desc: 'Deadlines in the next 30 days', icon: Clock, color: 'bg-red-50 text-red-600' },
   { href: '/jobs', label: 'Jobs', desc: 'Full-time & remote positions', icon: Briefcase, color: 'bg-brand-50 text-brand-700' },
-  { href: '/internships', label: 'Internships', desc: 'Gain experience worldwide', icon: Star, color: 'bg-amber-50 text-amber-700' },
+  { href: '/internships', label: 'Internships', desc: 'Gain experience worldwide', icon: Star, color: 'bg-sky-50 text-sky-700' },
   { href: '/opportunities?field=Engineering', label: 'Engineering & STEM', desc: 'Technical fields & research', icon: Cpu, color: 'bg-violet-50 text-violet-700' },
   { href: '/opportunities?field=Medicine', label: 'Health & Medicine', desc: 'Medical & health sciences', icon: HeartPulse, color: 'bg-rose-50 text-rose-700' },
   { href: '/opportunities?field=Law', label: 'Law & Policy', desc: 'Legal studies & public policy', icon: Scale, color: 'bg-slate-100 text-slate-700' },

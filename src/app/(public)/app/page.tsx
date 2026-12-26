@@ -121,7 +121,7 @@ function PhoneMock() {
               <div key={c.title} className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-ink-100">
                 <div className="flex items-center justify-between">
                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">{c.match}% match</span>
-                  <span className={`text-[10px] font-semibold ${c.hot ? 'text-amber-700' : 'text-ink-500'}`}>Closes in {c.days} days</span>
+                  <span className={`text-[10px] font-semibold ${c.hot ? 'text-brand-700' : 'text-ink-500'}`}>Closes in {c.days} days</span>
                 </div>
                 <p className="mt-1.5 text-[13px] font-semibold leading-snug text-ink-900">{c.title}</p>
                 <p className="text-[11px] text-ink-500">{c.meta} · Fully funded</p>
@@ -184,7 +184,7 @@ export default async function GetTheAppPage({ searchParams }: { searchParams: { 
         <BrandPattern opacity={0.08} />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
           <div>
-            <p className="eyebrow !text-[#f0c766] mb-4">Xcel360 for Android</p>
+            <p className="eyebrow !text-brand-200 mb-4">Xcel360 for Android</p>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.05]">
               Every scholarship deadline, handled.
             </h1>
@@ -194,7 +194,7 @@ export default async function GetTheAppPage({ searchParams }: { searchParams: { 
             </p>
             <div className="mt-8">
               {live ? (
-                <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#e8b84a] px-6 py-3.5 font-semibold text-ink-950 hover:bg-[#f0c766]">
+                <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 font-semibold text-brand-800 hover:bg-brand-50">
                   Get it on Google Play
                 </a>
               ) : (

@@ -92,8 +92,8 @@ export function CountdownBadge({ targetDate }: { targetDate: string | Date }) {
   const urgent = time.days === 0 && time.hours < 24
 
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${urgent ? 'bg-red-100 text-red-700 animate-pulse' : 'bg-amber-50 text-amber-700'}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${urgent ? 'bg-red-500' : 'bg-amber-500'}`} />
+    <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${urgent ? 'bg-red-100 text-red-700 animate-pulse' : 'bg-brand-50 text-brand-700'}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${urgent ? 'bg-red-500' : 'bg-brand-500'}`} />
       {text}
     </span>
   )

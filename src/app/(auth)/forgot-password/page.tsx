@@ -119,7 +119,7 @@ function ForgotPasswordContent() {
           If <span className="font-medium text-gray-700">{email}</span> is registered, we've sent a reset link.
         </p>
         <p className="text-gray-400 text-xs mb-6">The link expires in 1 hour. Check your spam folder if you don't see it.</p>
-        <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-xs text-amber-700 text-left mb-6 flex items-start gap-2">
+        <div className="bg-brand-50 border border-brand-100 rounded-xl px-4 py-3 text-xs text-brand-700 text-left mb-6 flex items-start gap-2">
           <ShieldCheck className="h-4 w-4 flex-shrink-0 mt-0.5" />
           <span>For your security, passwords can only be changed through the link sent to your email.</span>
         </div>

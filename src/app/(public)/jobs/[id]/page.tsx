@@ -98,7 +98,7 @@ export default async function JobDetailPage({ params }: { params: { id: string }
             <span className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-brand-600" />
               Apply by: <strong>{formatDate(job.deadline)}</strong>
-              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-brand-100 text-brand-700' : 'bg-green-100 text-green-700'}`}>
                 {days > 0 ? `${days} days left` : 'Closed'}
               </span>
             </span>

@@ -145,16 +145,16 @@ function SignInContent() {
 
         {/* Forgot password  -  shown after 2 failed attempts */}
         {showForgotPrompt ? (
-          <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-            <p className="text-sm text-amber-800 font-medium mb-1">
+          <div className="bg-brand-50 border border-brand-100 rounded-xl px-4 py-3">
+            <p className="text-sm text-brand-800 font-medium mb-1">
               Having trouble signing in?
             </p>
-            <p className="text-xs text-amber-600 mb-2">
+            <p className="text-xs text-brand-600 mb-2">
               You&apos;ve made {failCount} unsuccessful attempt{failCount !== 1 ? 's' : ''}. You can reset your password using the link below.
             </p>
             <Link
               href={`/forgot-password${form.email ? `?email=${encodeURIComponent(form.email)}` : ''}`}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 underline underline-offset-2"
             >
               <KeyRound className="h-3.5 w-3.5" />
               Reset my password

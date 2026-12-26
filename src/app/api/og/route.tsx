@@ -150,8 +150,8 @@ export async function GET(req: NextRequest) {
             badgeText = opp.fundingType ?? 'Scholarship'
             const isFull = opp.fundingType === 'Fully funded'
             const isPartial = opp.fundingType === 'Partial'
-            badgeColor = isFull ? '#4ade80' : isPartial ? '#60a5fa' : '#fbbf24'
-            badgeBg = isFull ? 'rgba(74,222,128,0.15)' : isPartial ? 'rgba(96,165,250,0.15)' : 'rgba(251,191,36,0.15)'
+            badgeColor = isFull ? '#4ade80' : isPartial ? '#60a5fa' : '#bae6fd'
+            badgeBg = isFull ? 'rgba(74,222,128,0.15)' : isPartial ? 'rgba(96,165,250,0.15)' : 'rgba(186,230,253,0.15)'
           }
         }
       }

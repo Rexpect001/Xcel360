@@ -47,7 +47,7 @@ const TYPE_COLORS: Record<string, string> = {
   Webinar: 'from-brand-600 to-brand-500',
   Workshop: 'from-violet-600 to-purple-500',
   'Q&A': 'from-emerald-600 to-teal-500',
-  'Info Session': 'from-orange-500 to-amber-400',
+  'Info Session': 'from-sky-600 to-sky-500',
   Zoom: 'from-brand-600 to-brand-500',
 }
 
@@ -55,7 +55,7 @@ const TYPE_BG: Record<string, string> = {
   Webinar: 'bg-accent-50 text-brand-700',
   Workshop: 'bg-violet-50 text-violet-700',
   'Q&A': 'bg-emerald-50 text-emerald-700',
-  'Info Session': 'bg-orange-50 text-orange-700',
+  'Info Session': 'bg-sky-50 text-sky-700',
   Zoom: 'bg-accent-50 text-brand-700',
 }
 

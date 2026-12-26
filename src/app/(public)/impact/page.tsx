@@ -46,7 +46,7 @@ async function getLiveFigures() {
 
 const KIND: Record<TrackKind, { label: string; icon: typeof Users; tint: string }> = {
   cohort: { label: 'Mentorship cohort', icon: GraduationCap, tint: 'bg-brand-50 text-brand-700' },
-  competition: { label: 'Competition', icon: Trophy, tint: 'bg-amber-50 text-amber-700' },
+  competition: { label: 'Competition', icon: Trophy, tint: 'bg-indigo-50 text-indigo-700' },
   webinar: { label: 'Webinar', icon: Video, tint: 'bg-sky-50 text-sky-700' },
   award: { label: 'Award', icon: Award, tint: 'bg-emerald-50 text-emerald-700' },
   platform: { label: 'Platform', icon: Smartphone, tint: 'bg-violet-50 text-violet-700' },
@@ -249,12 +249,12 @@ export default async function ImpactPage() {
                       )}
 
                       {e.winners && (
-                        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
-                          <p className="text-xs font-semibold uppercase tracking-widest text-amber-800 mb-3">Winners</p>
+                        <div className="mt-5 rounded-2xl border border-brand-200 bg-brand-50/60 p-5">
+                          <p className="text-xs font-semibold uppercase tracking-widest text-brand-800 mb-3">Winners</p>
                           <ul className="space-y-3">
                             {e.winners.map((w) => (
                               <li key={w.place} className="flex gap-3">
-                                <Trophy className={`h-5 w-5 shrink-0 mt-0.5 ${w.place === 'First' ? 'text-amber-500' : 'text-amber-400/80'}`} />
+                                <Trophy className={`h-5 w-5 shrink-0 mt-0.5 ${w.place === 'First' ? 'text-brand-500' : 'text-brand-400'}`} />
                                 <div className="text-sm">
                                   <p className="font-semibold text-gray-900">
                                     {w.place} place: {w.name} <span className="font-normal text-gray-500">({w.prize})</span>

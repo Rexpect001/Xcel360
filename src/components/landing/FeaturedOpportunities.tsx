@@ -62,7 +62,7 @@ function OpportunityCard({ opp }: { opp: SerializedOpportunity }) {
             <MapPin className="h-3.5 w-3.5" />
             {opp.country}
           </span>
-          <span className={`flex items-center gap-1 font-medium ${isUrgent ? 'text-orange-600' : 'text-gray-600'}`}>
+          <span className={`flex items-center gap-1 font-medium ${isUrgent ? 'text-brand-600' : 'text-gray-600'}`}>
             <Calendar className="h-3.5 w-3.5" />
             {days > 0 ? `${days}d left` : 'Closed'}
           </span>

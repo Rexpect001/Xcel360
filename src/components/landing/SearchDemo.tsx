@@ -22,7 +22,7 @@ const STEPS = [
 const RESULTS = [
   { org: 'GS', host: 'Global Health Trust', title: 'Global Health Leaders Masters Scholarship', country: 'United Kingdom', date: '14 Dec', left: '73 days left', tone: 'text-emerald-700', match: 92 },
   { org: 'ER', host: 'Erasmus+', title: 'Erasmus Mundus Joint Masters in Public Health', country: 'Europe', date: '15 Jan', left: '105 days left', tone: 'text-emerald-700', match: 88 },
-  { org: 'DA', host: 'DAAD', title: 'DAAD EPOS Development-Related Postgraduate Course', country: 'Germany', date: '31 Oct', left: '29 days left', tone: 'text-amber-700', match: 81 },
+  { org: 'DA', host: 'DAAD', title: 'DAAD EPOS Development-Related Postgraduate Course', country: 'Germany', date: '31 Oct', left: '29 days left', tone: 'text-brand-700', match: 81 },
 ]
 
 // Timeline: [phase, duration ms]
@@ -126,7 +126,7 @@ export default function SearchDemo({ compact = false }: { compact?: boolean }) {
         <div className="rounded-2xl border border-surface-200 bg-white shadow-premium overflow-hidden" aria-hidden>
           <div className="flex items-center gap-2 px-4 py-2.5 border-b border-surface-100 bg-surface-50">
             <span className="w-2.5 h-2.5 rounded-full bg-red-300" />
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-300" />
+            <span className="w-2.5 h-2.5 rounded-full bg-brand-300" />
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-300" />
             <span className="ml-3 flex-1 max-w-xs text-[11px] text-ink-400 bg-white border border-surface-200 rounded-md px-2.5 py-1 truncate">
               thexcel360.com/opportunities

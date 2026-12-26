@@ -84,7 +84,7 @@ export async function sendDeadlineReminderEmail({
   opportunityId: string
   daysLeft: number
 }) {
-  const urgency = daysLeft <= 7 ? '#dc2626' : '#d97706'
+  const urgency = daysLeft <= 7 ? '#dc2626' : '#2266b1'
   const label = daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`
 
   await sendMail({

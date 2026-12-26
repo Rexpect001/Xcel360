@@ -98,7 +98,7 @@
   .pill-slate  { @apply bg-ink-100 text-ink-600; }
   .pill-blue   { @apply bg-brand-50 text-brand-700 ring-1 ring-brand-100; }
   .pill-sky    { @apply bg-accent-100 text-accent-700; }
-  .pill-amber  { @apply bg-amber-50 text-amber-700 ring-1 ring-amber-100; }
+  .pill-amber  { @apply bg-sky-50 text-sky-700 ring-1 ring-sky-100; }
   .pill-violet { @apply bg-violet-50 text-violet-700 ring-1 ring-violet-100; }
   .pill-green  { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100; }
   .pill-red    { @apply bg-red-50 text-red-700 ring-1 ring-red-100; }
