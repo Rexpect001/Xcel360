@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { Resend } from 'resend'
 import prisma from '@/lib/prisma'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
+import { loadGraphAttachments, microsoftProblem, microsoftSender, sendFromMailbox, MICROSOFT_GAP_MS } from '@/lib/graph-mail'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -191,6 +192,11 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   if (provider === 'sendchamp' && !campaign.textBody?.trim()) throw new Error('Plain text body is required for SendChamp')
 
   const recipients: string[] = parseJsonArr(campaign.recipients)
+  if (provider === 'microsoft') {
+    if (!microsoftSender()) throw new Error('The Microsoft mailbox is not configured')
+    const problem = microsoftProblem(campaign.audience, recipients.length, parseJsonArr(campaign.ccRecipients).length + parseJsonArr(campaign.bccRecipients).length, parseJsonArr(campaign.attachments) as any)
+    if (problem) throw new Error(problem)
+  }
   const total = recipients.length
 
   let start = campaign.sentCount ?? 0
@@ -222,9 +228,10 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const bcc = parseJsonArr(campaign.bccRecipients)
   const attachmentMetas = parseJsonArr(campaign.attachments) as unknown as AttachmentMeta[]
   const resendAttachments = provider === 'resend' ? await buildResendAttachments(attachmentMetas) : undefined
+  const graphAttachments = provider === 'microsoft' ? await loadGraphAttachments(attachmentMetas) : []
   const resend = provider === 'resend' ? new Resend(process.env.RESEND_API_KEY!) : null
   const scFrom = provider === 'sendchamp' ? parseFromString(FROM) : null
-  const CHUNK = provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
+  const CHUNK = provider === 'microsoft' ? 1 : provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
 
   let sent = 0, failed = 0, cursor = start
   let lostClaim = false
@@ -247,7 +254,15 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
     const eligible = chunkPos.filter((e) => !skip.has(e.toLowerCase()))
 
     if (eligible.length) {
-      if (provider === 'resend') {
+      if (provider === 'microsoft') {
+        const [to] = eligible // one at a time
+        const began = Date.now()
+        // A personal email, so no bulk unsubscribe footer
+        const { ok, error } = await sendFromMailbox({ to, subject: campaign.subject, html: personalize(campaign.htmlBody, to, firstNameMap), cc, bcc, attachments: graphAttachments })
+        if (ok) sent++; else failed++
+        await logEmailBatch(campaignId, [to], ok ? 'SENT' : 'FAILED', error)
+        if (cursor < end) await new Promise((r) => setTimeout(r, Math.max(0, MICROSOFT_GAP_MS - (Date.now() - began))))
+      } else if (provider === 'resend') {
         const { error } = await resend!.batch.send(eligible.map((to) => ({
           from: FROM, to, subject: campaign.subject,
           html: injectUnsubscribeFooter(personalize(campaign.htmlBody, to, firstNameMap), to),

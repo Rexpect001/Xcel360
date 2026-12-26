@@ -867,6 +867,9 @@ function CampaignPreviewModal({
 
 // ─── Audience options ──────────────────────────────────────────────────────────
 
+/** Same limit as MICROSOFT_MAX_RECIPIENTS in src/lib/graph-mail.ts, which enforces it */
+const PERSONAL_MAX = 20
+
 const AUDIENCE_OPTIONS = [
   { value: 'none',        label: 'Manual only',            desc: 'Send only to addresses entered in To field' },
   { value: 'event',       label: 'Event registrants',      desc: 'Everyone registered for a specific event' },
@@ -896,7 +899,9 @@ function EmailSection() {
   const [listError, setListError] = useState(false)
   const [resendConfigured, setResendConfigured] = useState<boolean | null>(null)
   const [sendchampConfigured, setSendchampConfigured] = useState<boolean | null>(null)
-  const [provider, setProvider] = useState<'resend' | 'sendchamp'>('resend')
+  const [provider, setProvider] = useState<'resend' | 'sendchamp' | 'microsoft'>('resend')
+  /** Address of the Microsoft mailbox; null until it is set up */
+  const [mailbox, setMailbox] = useState<string | null>(null)
 
   const [showGallery, setShowGallery] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
@@ -958,6 +963,7 @@ function EmailSection() {
     fetch('/api/admin/email/status').then(r => r.json()).then(d => {
       setResendConfigured(d.resendConfigured ?? false)
       setSendchampConfigured(d.sendchampConfigured ?? false)
+      setMailbox(d.microsoftSender ?? null)
     }).catch(() => { setResendConfigured(false); setSendchampConfigured(false) })
     fetch('/api/admin/events').then(r => r.json()).then(d => {
       if (Array.isArray(d)) setEvents(d.map((e: any) => ({ id: e.id, title: e.title, date: e.date, count: e._count?.registrations ?? 0 })))
@@ -977,7 +983,7 @@ function EmailSection() {
 
   const applyTemplate = async (subj: string, html: string) => {
     if (!(await okToReplace())) return
-    setSubject(subj); setHtmlBody(html); setProvider('resend'); setPreview(false); setEditorKey(k => k + 1); setTab('compose')
+    setSubject(subj); setHtmlBody(html); setProvider(p => (p === 'sendchamp' ? 'resend' : p)); setPreview(false); setEditorKey(k => k + 1); setTab('compose')
     toast.success('Template added. Replace the text in [brackets].')
   }
 
@@ -997,7 +1003,7 @@ function EmailSection() {
     const isDraft = c.status === 'DRAFT'
     setDraftId(isDraft ? c.id : null)
     setSubject(c.subject); setHtmlBody(c.htmlBody); setTextBody(c.textBody ?? '')
-    setProvider(c.provider === 'sendchamp' ? 'sendchamp' : 'resend')
+    setProvider(c.provider === 'sendchamp' || c.provider === 'microsoft' ? c.provider : 'resend')
     setAudience(group in AUDIENCE_LABEL ? group : 'none'); setEventId(event)
     setDailyLimit(Math.min(100, c.dailyLimit)); setSendAll(false)
     setToChips(isDraft ? parseList<string>(c.manualRecipients) : [])
@@ -1024,7 +1030,8 @@ function EmailSection() {
   const validate = () => {
     if (!subject.trim()) { toast.error('Subject is required'); return false }
     if (provider === 'sendchamp' && !textBody.trim()) { toast.error('Write your plain text message for SendChamp'); return false }
-    if (provider === 'resend' && !htmlBody.trim()) { toast.error('Email body is required'); return false }
+    if (provider !== 'sendchamp' && !htmlBody.trim()) { toast.error('Email body is required'); return false }
+    if (provider === 'microsoft' && toChips.length > PERSONAL_MAX) { toast.error(`Your mailbox can send to ${PERSONAL_MAX} people at a time. Use Resend for more.`); return false }
     if (audience === 'none' && toChips.length === 0) { toast.error('Add at least one recipient or choose an audience group'); return false }
     if (audience === 'event' && !eventId) { toast.error('Select an event'); return false }
     return true
@@ -1060,8 +1067,10 @@ function EmailSection() {
         return
       }
       if (data.failed > 0) toast.error(`${data.failed} could not be sent. See Delivery log for the reason.`)
-      if (data.status === 'COMPLETED') toast.success(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}`)
-      else toast.success(`Sent to the first ${data.sent}. ${data.remaining} more will go out from tomorrow morning.`)
+      const skipped = data.total - data.sent - data.failed
+      if (data.status === 'COMPLETED' && skipped > 0) toast(`${skipped} skipped because they unsubscribed`)
+      if (data.status === 'COMPLETED' && data.sent > 0) toast.success(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}`)
+      else if (data.status !== 'COMPLETED') toast.success(`Sent to the first ${data.sent}. ${data.remaining} more will go out from tomorrow morning.`)
       resetForm(); setTab(data.status === 'COMPLETED' ? 'history' : 'outbox'); loadCampaigns()
     } catch { toast.error('Something went wrong') }
     finally { setSending(false) }
@@ -1179,10 +1188,8 @@ function EmailSection() {
               <div className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="w-8 text-right text-xs font-semibold text-gray-400 shrink-0">From</span>
                 <span className="text-gray-500 text-xs">
-                  Xcel360 via{' '}
-                  <span className={`font-semibold ${provider === 'sendchamp' ? 'text-brand-600' : 'text-brand-600'}`}>
-                    {provider === 'sendchamp' ? 'SendChamp' : 'Resend'}
-                  </span>
+                  {provider === 'microsoft' ? <span className="font-semibold text-brand-600">{mailbox}</span>
+                    : <>Xcel360 via <span className="font-semibold text-brand-600">{provider === 'sendchamp' ? 'SendChamp' : 'Resend'}</span></>}
                 </span>
               </div>
               <div className="flex items-start gap-3 px-5 py-3">
@@ -1219,7 +1226,7 @@ function EmailSection() {
             <div className="bg-white rounded-2xl border border-surface-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-semibold text-gray-700">Message</span>
-                {provider === 'resend' && (
+                {provider !== 'sendchamp' && (
                   <div className="flex items-center gap-2">
                     <button onClick={() => setShowGallery(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-brand-700 border border-brand-200 rounded-lg hover:bg-brand-50 transition-colors">
@@ -1311,6 +1318,47 @@ function EmailSection() {
               </div>
             )}
 
+            {/* Sending provider */}
+            <div className="bg-white rounded-2xl border border-surface-200 p-5">
+              <label className="block text-sm font-semibold text-gray-700 mb-3">Send with</label>
+              <div className="space-y-2">
+                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'resend' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
+                  <input type="radio" name="provider" value="resend" checked={provider === 'resend'} onChange={() => setProvider('resend')} className="mt-0.5 text-brand-600" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      Resend
+                      {resendConfigured === true && <span className="text-xs text-green-600 font-normal">✓ configured</span>}
+                      {resendConfigured === false && <span className="text-xs text-red-500 font-normal">not set up</span>}
+                    </p>
+                    <p className="text-xs text-gray-500">Free tier · 100/day · transactional</p>
+                  </div>
+                </label>
+                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'sendchamp' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
+                  <input type="radio" name="provider" value="sendchamp" checked={provider === 'sendchamp'} onChange={() => setProvider('sendchamp')} className="mt-0.5 text-brand-600" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      SendChamp
+                      {sendchampConfigured === true && <span className="text-xs text-green-600 font-normal">✓ configured</span>}
+                      {sendchampConfigured === false && <span className="text-xs text-red-500 font-normal">not set up</span>}
+                    </p>
+                    <p className="text-xs text-gray-500">Paid · bulk-friendly · Nigerian routing</p>
+                  </div>
+                </label>
+                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-colors ${!mailbox ? 'border-gray-100' : provider === 'microsoft' ? 'cursor-pointer border-brand-500 bg-brand-50' : 'cursor-pointer border-gray-100 hover:border-gray-200'}`}>
+                  <input type="radio" name="provider" value="microsoft" checked={provider === 'microsoft'} disabled={!mailbox} onChange={() => { setProvider('microsoft'); setAudience('none') }} className="mt-0.5 text-brand-600" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-900">
+                      My Microsoft mailbox {!mailbox && <span className="text-xs text-ink-500 font-normal">not set up yet</span>}
+                    </p>
+                    <p className="text-xs text-gray-500 break-words">{mailbox ?? 'Personal emails'}. Up to {PERSONAL_MAX} people</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {provider === 'microsoft' ? (
+              <p className="rounded-2xl bg-brand-50 p-5 text-[15px] text-brand-900">Type each person&apos;s address in To. Everyone gets their own email, with no unsubscribe footer. Replies go to your inbox, and copies are kept in Sent Items.</p>
+            ) : <>
             {/* Audience */}
             <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Audience group</label>
@@ -1377,34 +1425,7 @@ function EmailSection() {
               )}
             </div>
 
-            {/* Sending provider */}
-            <div className="bg-white rounded-2xl border border-surface-200 p-5">
-              <label className="block text-sm font-semibold text-gray-700 mb-3">Sending provider</label>
-              <div className="space-y-2">
-                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'resend' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
-                  <input type="radio" name="provider" value="resend" checked={provider === 'resend'} onChange={() => setProvider('resend')} className="mt-0.5 text-brand-600" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
-                      Resend
-                      {resendConfigured === true && <span className="text-xs text-green-600 font-normal">✓ configured</span>}
-                      {resendConfigured === false && <span className="text-xs text-red-500 font-normal">not set up</span>}
-                    </p>
-                    <p className="text-xs text-gray-500">Free tier · 100/day · transactional</p>
-                  </div>
-                </label>
-                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'sendchamp' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
-                  <input type="radio" name="provider" value="sendchamp" checked={provider === 'sendchamp'} onChange={() => setProvider('sendchamp')} className="mt-0.5 text-brand-600" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
-                      SendChamp
-                      {sendchampConfigured === true && <span className="text-xs text-green-600 font-normal">✓ configured</span>}
-                      {sendchampConfigured === false && <span className="text-xs text-red-500 font-normal">not set up</span>}
-                    </p>
-                    <p className="text-xs text-gray-500">Paid · bulk-friendly · Nigerian routing</p>
-                  </div>
-                </label>
-              </div>
-            </div>
+            </>}
 
             {/* Save template */}
             <div className="bg-white rounded-2xl border border-surface-200 p-4">

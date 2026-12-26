@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import { Resend } from 'resend'
+import { microsoftSender, sendFromMailbox } from '@/lib/graph-mail'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
 
 const FROM = process.env.EMAIL_FROM ?? 'Xcel360 <noreply@thexcel360.com>'
@@ -31,6 +32,13 @@ export async function POST(req: NextRequest) {
     const { ok, error } = await sendchampOne({ to: to.trim(), toName: to.split('@')[0], from, subject: `[TEST] ${subject}`, text: testText })
     if (!ok) return NextResponse.json({ error: `SendChamp error: ${error}` }, { status: 500 })
     return NextResponse.json({ ok: true, provider: 'sendchamp' })
+  }
+
+  if (provider === 'microsoft') {
+    if (!microsoftSender()) return NextResponse.json({ error: 'The Microsoft mailbox is not set up yet' }, { status: 503 })
+    const { ok, error } = await sendFromMailbox({ to: to.trim(), subject: `[TEST] ${subject}`, html: `${TEST_BANNER}${htmlBody}` })
+    if (!ok) return NextResponse.json({ error }, { status: 502 })
+    return NextResponse.json({ ok: true, provider: 'your Microsoft mailbox' })
   }
 
   // ── Resend (default) ───────────────────────────────────────────────────────

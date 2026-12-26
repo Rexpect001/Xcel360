@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { runCampaignSend, textToHtml } from '@/lib/email-utils'
+import { microsoftProblem, microsoftSender } from '@/lib/graph-mail'
 
 // Resend free plan caps at 100/day; SendChamp is paid with no hard cap
 function maxLimit(provider: string) { return provider === 'sendchamp' ? 5000 : 100 }
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const { subject, textBody = '', audience, eventId, draftId, attachments = [], isDraft = false } = body
-  const provider = body.provider === 'sendchamp' ? 'sendchamp' : 'resend'
+  const provider = ['sendchamp', 'microsoft'].includes(body.provider) ? (body.provider as 'sendchamp' | 'microsoft') : 'resend'
   // SendChamp sends plain text; the HTML copy is only for the preview
   const htmlBody: string = provider === 'sendchamp' ? textToHtml(textBody) : body.htmlBody ?? ''
 
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
   if (!audience) return NextResponse.json({ error: 'Audience is required' }, { status: 400 })
 
   const manualRecipients = emailList(body.manualRecipients)
+  const ccRecipients = emailList(body.ccRecipients)
+  const bccRecipients = emailList(body.bccRecipients)
   const db = prisma as any
   const emails = new Set<string>()
   const add = (rows: { email: string | null }[]) => rows.forEach((r) => { const e = r.email?.toLowerCase().trim(); if (e) emails.add(e) })
@@ -87,6 +90,11 @@ export async function POST(req: NextRequest) {
     if (audience === 'event' && !eventId) return NextResponse.json({ error: 'Select an event for this audience' }, { status: 400 })
     if (!(provider === 'sendchamp' ? textBody : htmlBody).trim()) return NextResponse.json({ error: 'Email body is required' }, { status: 400 })
     if (recipients.length === 0) return NextResponse.json({ error: 'No recipients found' }, { status: 400 })
+    if (provider === 'microsoft') {
+      if (!microsoftSender()) return NextResponse.json({ error: 'The Microsoft mailbox is not set up yet' }, { status: 503 })
+      const problem = microsoftProblem(audience, recipients.length, ccRecipients.length + bccRecipients.length, Array.isArray(attachments) ? attachments : [])
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+    }
     // Check the provider key before anything is marked as sending
     if (provider === 'resend' && !process.env.RESEND_API_KEY) return NextResponse.json({ error: 'RESEND_API_KEY not configured' }, { status: 503 })
     if (provider === 'sendchamp' && !process.env.SENDCHAMP_API_KEY) return NextResponse.json({ error: 'SENDCHAMP_API_KEY not configured' }, { status: 503 })
@@ -99,8 +107,8 @@ export async function POST(req: NextRequest) {
     dailyLimit: Math.min(Math.max(1, Number(body.dailyLimit) || 100), maxLimit(provider)),
     recipients: JSON.stringify(recipients),
     manualRecipients: JSON.stringify(manualRecipients),
-    ccRecipients: JSON.stringify(emailList(body.ccRecipients)),
-    bccRecipients: JSON.stringify(emailList(body.bccRecipients)),
+    ccRecipients: JSON.stringify(ccRecipients),
+    bccRecipients: JSON.stringify(bccRecipients),
     attachments: JSON.stringify(attachments),
     totalCount: recipients.length,
     sentCount: 0,
