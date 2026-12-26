@@ -11,6 +11,7 @@ import {
   ChevronLeft, ChevronRight, AlertCircle, Layers, Eye, RotateCcw, Pencil, Search,
 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -328,7 +329,7 @@ function CampaignCard({ campaign: c, onAction, onOpen, onDeleted }: {
   )
 }
 
-const Spinner = () => <div className="flex justify-center py-16" role="status"><Loader2 className="h-6 w-6 animate-spin text-brand-300" /><span className="sr-only">Loading</span></div>
+const Spinner = () => <XcelLoader />
 
 function Empty({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
   return (

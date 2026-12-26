@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Plus, Trash2, Users, BookOpen, ChevronDown, ChevronUp, Upload } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const emptyProgram = {
   title: '', cohortNumber: '', description: '', focus: '',
@@ -121,11 +122,7 @@ export default function AdminProgramsPage() {
     setBulkSaving(false)
   }
 
-  if (loading) return (
-    <div className="flex justify-center py-20">
-      <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-    </div>
-  )
+  if (loading) return <XcelLoader variant="page" label="Getting your page ready" />
 
   return (
     <div className="space-y-10">

@@ -270,3 +270,26 @@
   .team-row { overflow-x: auto; }
   .team-track { animation: none; padding-inline: 16px; }
 }
+
+/* XcelLoader: X mark in a turning ring */
+.xl-in { animation: fadeIn 0.25s ease 0.15s both; }
+.xl-bar { @apply rounded-md bg-brand-100; }
+.xl-veil { background: radial-gradient(420px 320px at 50% calc(24vh + 60px), rgba(245, 248, 252, 0.97), rgba(245, 248, 252, 0.35)); }
+.xl-ring { position: relative; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; }
+.xl-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid;
+  @apply border-brand-100;
+  border-top-color: #2266b1;
+  border-right-color: #41a5ee;
+  animation: xlTurn 1s linear infinite;
+}
+.xl-mark { width: 42px; height: auto; animation: xlBeat 1.6s ease-in-out infinite; }
+.xl-ring-sm { width: 60px; height: 60px; }
+.xl-ring-sm::before { border-width: 3px; }
+.xl-ring-sm .xl-mark { width: 26px; }
+@keyframes xlTurn { to { transform: rotate(1turn); } }
+@keyframes xlBeat { 50% { transform: scale(0.88); } }

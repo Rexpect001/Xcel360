@@ -4,6 +4,7 @@ import { Calendar, Clock, AlertTriangle, CheckCircle } from 'lucide-react'
 import { ApplicationWithOpportunity } from '@/types'
 import { formatDate, daysUntilDeadline } from '@/lib/utils'
 import Link from 'next/link'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 export default function DeadlinesPage() {
   const [apps, setApps] = useState<ApplicationWithOpportunity[]>([])
@@ -22,11 +23,7 @@ export default function DeadlinesPage() {
   const past = apps.filter((a) => daysUntilDeadline(a.opportunity.deadline) <= 0)
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
+    return <XcelLoader variant="page" label="Checking your deadlines" />
   }
 
   return (

@@ -13,6 +13,7 @@ import {
 import { profileCompleteness } from '@/lib/matching'
 import { PICKER_COUNTRIES } from '@/lib/recommender/countries'
 import { cn } from '@/lib/utils'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const DEGREE_CLASSES = [
   ['FIRST', 'First Class'], ['SECOND_UPPER', 'Second Class Upper (2:1)'], ['SECOND_LOWER', 'Second Class Lower (2:2)'],
@@ -262,11 +263,7 @@ export default function ProfilePage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
+    return <XcelLoader variant="page" label="Opening your profile" />
   }
 
   const completion = profileCompleteness(saved)

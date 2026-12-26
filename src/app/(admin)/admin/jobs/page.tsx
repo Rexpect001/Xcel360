@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import { FIELDS, COUNTRIES } from '@/types'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 // xlsx is heavy (~400KB) - loaded on demand inside import/export handlers
 // instead of shipping with the page bundle.
@@ -536,7 +537,7 @@ export default function AdminJobsPage() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={8} className="text-center py-12 text-gray-400"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></td></tr>
+              <tr><td colSpan={8}><XcelLoader /></td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={8} className="text-center py-12 text-gray-400">No postings yet.</td></tr>
             ) : filtered.map((job) => (

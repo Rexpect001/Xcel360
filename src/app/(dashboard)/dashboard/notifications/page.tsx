@@ -7,6 +7,7 @@ import { formatRelativeDate } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import { NOTIFICATIONS_EVENT } from '@/components/dashboard/useUnreadNotifications'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 /** Answers a student can give to a reminder (kept in step with src/lib/reminders.ts). */
 const ANSWERS: Record<string, { value: string; label: string; icon: React.ElementType }[]> = {
@@ -94,11 +95,7 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter((n) => !n.read).length
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
+    return <XcelLoader variant="page" label="Opening your notifications" />
   }
 
   return (

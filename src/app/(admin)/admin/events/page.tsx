@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useRef } from 'react'
 import { DEFAULT_EVENT_TZ, EVENT_TIMEZONES, zonedInputToDate, dateToZonedInput, formatInWAT } from '@/lib/timezones'
 import { QUESTION_TYPES, CHOICE_TYPES, parseScale, scaleToOptions, type ScaleConfig } from '@/lib/event-questions'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const emptyForm = {
   title: '',
@@ -294,9 +295,7 @@ export default function AdminEventsPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-        </div>
+        <XcelLoader />
       ) : events.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 p-16 text-center">
           <Calendar className="h-12 w-12 text-gray-200 mx-auto mb-3" />

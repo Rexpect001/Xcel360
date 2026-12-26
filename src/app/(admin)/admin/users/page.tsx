@@ -13,13 +13,14 @@ import { toast } from 'react-hot-toast'
 import { ROLE_LABELS, type UserRole } from '@/lib/permissions'
 import Modal from '@/components/ui/Modal'
 import GiftCreditsModal from '@/components/admin/GiftCreditsModal'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 // recharts is heavy - split into a separate chunk loaded on demand
 const GrowthChart = dynamic(() => import('./GrowthChart'), {
   ssr: false,
   loading: () => (
     <div className="h-[200px] flex items-center justify-center">
-      <Loader2 className="h-6 w-6 animate-spin text-gray-300" />
+      <XcelLoader className="!py-0" />
     </div>
   ),
 })
@@ -372,11 +373,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {usersLoading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-7 w-7 text-brand-700 animate-spin" />
-        </div>
-      )}
+      {usersLoading && <XcelLoader />}
 
       {/* ── Bulk bar ── */}
       {selected.size > 0 && (
@@ -532,7 +529,7 @@ export default function AdminUsersPage() {
               ))}
             </div>
 
-            {detailLoading ? <div className="flex justify-center py-8"><Loader2 className="h-7 w-7 text-brand-700 animate-spin" /></div> : (
+            {detailLoading ? <XcelLoader /> : (
               <>
                 {activeTab === 'profile' && detailData && (
                   <div className="space-y-3">

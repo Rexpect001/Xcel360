@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Plus, Pencil, Trash2, ExternalLink, Eye, EyeOff, CheckSquare, Square, X, FileText, Upload, Link, Download, CloudUpload } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const CATEGORIES = ['CV Template', 'SOP Template', 'Cover Letter', 'Research Proposal', 'Guide', 'Checklist', 'Other']
 
@@ -231,7 +232,7 @@ export default function AdminResourcesPage() {
     setBulkLoading(false)
   }
 
-  if (loading) return <div className="flex justify-center py-20"><div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" /></div>
+  if (loading) return <XcelLoader variant="page" label="Getting your page ready" />
 
   return (
     <div>

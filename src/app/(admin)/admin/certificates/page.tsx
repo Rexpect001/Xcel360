@@ -5,6 +5,7 @@ import {
   BadgeCheck, Loader2, Download, FileSpreadsheet, RefreshCw, Ban,
   ExternalLink, Search, Settings2, Sparkles, CheckCircle2, ChevronDown,
 } from 'lucide-react'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 interface EventItem {
   id: string
@@ -221,9 +222,7 @@ export default function AdminCertificatesPage() {
           <p className="text-gray-500">Select an event to view registered participants.</p>
         </div>
       ) : loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-brand-700 animate-spin" />
-        </div>
+        <XcelLoader />
       ) : (
         <>
           {/* Stats */}

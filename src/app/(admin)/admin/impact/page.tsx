@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Save, ExternalLink, Plus, Trash2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, RotateCcw, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { TRACK_KINDS, type ImpactContent, type TrackEntry, type TrackKind } from '@/data/track-record'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const KIND_LABEL: Record<TrackKind, string> = {
   cohort: 'Mentorship cohort',
@@ -248,7 +249,7 @@ export default function AdminImpactPage() {
   )
 
   if (!content) {
-    return <div className="flex items-center gap-2 text-gray-500 p-8"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>
+    return <XcelLoader variant="page" label="Getting your page ready" />
   }
 
   const update = (next: ImpactContent) => { setContent(next); setDirty(true) }

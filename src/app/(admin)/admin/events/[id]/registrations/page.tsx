@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Download, Users, Loader2, ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowLeft, Download, Users, ChevronDown, ChevronUp } from 'lucide-react'
 import Link from 'next/link'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 interface Answer {
   questionId: string
@@ -85,9 +86,7 @@ export default function AdminEventRegistrationsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-brand-700 animate-spin" />
-        </div>
+        <XcelLoader />
       ) : registrations.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 p-16 text-center">
           <Users className="h-12 w-12 text-gray-200 mx-auto mb-3" />

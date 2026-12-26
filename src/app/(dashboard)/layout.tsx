@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { redirect } from 'next/navigation'
 import SessionProvider from '@/components/providers/SessionProvider'
 import AppShell from '@/components/layout/AppShell'
+import XcelLoader from '@/components/ui/XcelLoader'
 import { ROLE_ACCESS, ROLE_LABELS, type UserRole } from '@/lib/permissions'
 import { dashboardNavGroups, STUDENT_TABS } from '@/lib/nav'
 import { useUnreadNotifications } from '@/components/dashboard/useUnreadNotifications'
@@ -42,11 +43,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const unread = useUnreadNotifications(status === 'authenticated')
 
   if (status === 'loading') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-50">
-        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
+    return <XcelLoader variant="screen" label="Opening your dashboard" />
   }
 
   if (!session) {

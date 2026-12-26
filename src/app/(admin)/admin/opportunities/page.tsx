@@ -77,6 +77,7 @@ import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import { PROGRAM_LEVELS, FIELDS, FUNDING_TYPES, COUNTRIES } from '@/types'
+import XcelLoader from '@/components/ui/XcelLoader'
 // xlsx is lazy-loaded only when export/import is triggered  -  avoids 500KB upfront parse
 
 const PAGE_SIZE = 100
@@ -909,9 +910,7 @@ export default function AdminOpportunitiesPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
-        </div>
+        <XcelLoader />
       ) : (
         <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
           <table className="w-full text-sm">

@@ -3,6 +3,7 @@ import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Upload, Search, Trash2, Users, X, Loader2, ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react'
 import { toast } from 'react-hot-toast'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 // xlsx is heavy (~400KB) - loaded on demand inside import/export handlers
 // instead of shipping with the page bundle.
@@ -262,7 +263,7 @@ export default function AdminContactsPage() {
       {/* Table */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>
+          <XcelLoader />
         ) : contacts.length === 0 ? (
           <div className="text-center py-16">
             <Users className="h-10 w-10 mx-auto text-gray-200 mb-3" />

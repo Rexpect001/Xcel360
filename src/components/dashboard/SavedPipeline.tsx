@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Bookmark, CalendarDays, ExternalLink, Loader2, Send, Trophy, Trash2 } from 'lucide-react'
+import { ArrowRight, Bookmark, CalendarDays, ExternalLink, Send, Trophy, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { categoryMeta, deadlineInfo } from '@/lib/opportunity-display'
 import Modal, { ModalSummary } from '@/components/ui/Modal'
 import PipelineGuide from '@/components/dashboard/PipelineGuide'
 import { cn } from '@/lib/utils'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 type Stage = 'SAVED' | 'PREPARING' | 'SUBMITTED' | 'INTERVIEW' | 'RESULT'
 type ApplicationStatus = 'INTERESTED' | 'PREPARING' | 'SUBMITTED' | 'INTERVIEW' | 'RESULT'
@@ -193,7 +194,7 @@ export default function SavedPipeline() {
       </div>
       {error && <div role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error} <button type="button" className="underline" onClick={() => reload().catch(() => {})}>Retry</button></div>}
       {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-brand-600" /></div>
+        <XcelLoader />
       ) : items.length === 0 ? (
         <PipelineGuide />
       ) : (

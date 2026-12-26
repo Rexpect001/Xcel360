@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'react-hot-toast'
 import { formatDistanceToNow } from 'date-fns'
-import { MessageCircle, EyeOff, Eye, Trash2, Loader2, ExternalLink, Flag, ChevronLeft, ChevronRight } from 'lucide-react'
+import { MessageCircle, EyeOff, Eye, Trash2, ExternalLink, Flag, ChevronLeft, ChevronRight } from 'lucide-react'
 import { categoryMeta } from '@/lib/opportunity-display'
 import { cn } from '@/lib/utils'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 type Row = {
   id: string
@@ -97,7 +98,7 @@ export default function AdminCommentsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>
+        <XcelLoader />
       ) : rows.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center text-sm text-gray-500">
           {filter === 'reported' ? 'No reported comments. All clear.' : filter === 'hidden' ? 'No hidden comments.' : 'No comments yet.'}

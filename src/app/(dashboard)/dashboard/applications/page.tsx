@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import PipelineGuide from '@/components/dashboard/PipelineGuide'
+import XcelLoader from '@/components/ui/XcelLoader'
 
 const PILL: Record<string, string> = {
   INTERESTED: 'pill-slate', PREPARING: 'pill-amber', SUBMITTED: 'pill-blue', INTERVIEW: 'pill-violet', RESULT: 'pill-green',
@@ -54,7 +55,7 @@ export default function ApplicationsPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-20"><div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" /></div>
+  if (loading) return <XcelLoader variant="page" label="Opening your applications" />
 
   return (
     <div>
