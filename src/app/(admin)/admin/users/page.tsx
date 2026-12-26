@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Search, ChevronDown, User, Mail, Phone, BookOpen, MapPin,
@@ -143,7 +144,7 @@ export default function AdminUsersPage() {
 
   // ── User actions ─────────────────────────────────────────────────────────────
   const deleteUser = async (user: any) => {
-    if (!confirm(`Permanently delete ${user.name || user.email}? This cannot be undone.`)) return
+    if (!(await askConfirm(`Permanently delete ${user.name || user.email}?`, { details: 'This cannot be undone.', yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/users/${user.id}`, { method: 'DELETE' })
     if (res.ok) {
       setUsers(p => p.filter(u => u.id !== user.id))
@@ -157,7 +158,7 @@ export default function AdminUsersPage() {
 
   const bulkAction = async (action: string) => {
     const ids = Array.from(selected)
-    if (action === 'delete' && !confirm(`Permanently delete ${ids.length} user(s)? This cannot be undone.`)) return
+    if (action === 'delete' && !(await askConfirm(`Permanently delete ${ids.length} user(s)?`, { details: 'This cannot be undone.', yes: 'Delete', danger: true }))) return
     const res = await fetch('/api/admin/users/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, action }) })
     if (res.ok) {
       if (action === 'delete') setUsers(p => p.filter(u => !selected.has(u.id)))
@@ -174,7 +175,7 @@ export default function AdminUsersPage() {
   const changeRole = async (user: any, newRole: UserRole) => {
     if (newRole === user.role) return
     const label = ROLE_LABELS[newRole]?.label ?? newRole
-    if (!confirm(`Change ${user.name || user.email}'s role to ${label}?`)) return
+    if (!(await askConfirm(`Change ${user.name || user.email}'s role to ${label}?`, { yes: 'Change role' }))) return
     setUpdatingId(user.id)
     const res = await fetch(`/api/admin/users/${user.id}/role`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

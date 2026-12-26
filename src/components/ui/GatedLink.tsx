@@ -40,20 +40,20 @@ export default function GatedLink({ href, className, children, type = 'download'
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 z-10">
-            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-              <X className="h-5 w-5" />
+          <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in" onClick={() => setShowModal(false)} />
+          <div className="relative bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 max-w-md w-full p-8 z-10 animate-pop-in">
+            <button onClick={() => setShowModal(false)} aria-label="Close" className="absolute top-4 right-4 h-9 w-9 inline-flex items-center justify-center rounded-full bg-surface-50 ring-1 ring-surface-200 text-ink-500 hover:bg-surface-100 hover:text-ink-900 transition-colors">
+              <X className="h-4 w-4" />
             </button>
 
             <div className="text-center mb-6">
               <div className="w-14 h-14 bg-brand-50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-brand-700">
                 {type === 'download' ? <FileText className="h-7 w-7" /> : <BookOpen className="h-7 w-7" />}
               </div>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">
+              <h2 className="text-xl font-bold text-ink-900 mb-2">
                 {type === 'download' ? 'Sign in to download' : 'Sign in to read'}
               </h2>
-              <p className="text-gray-500 text-sm">{message}</p>
+              <p className="text-ink-500 text-sm">{message}</p>
             </div>
 
             <div className="space-y-3">
@@ -72,7 +72,7 @@ export default function GatedLink({ href, className, children, type = 'download'
                 Sign In
               </Link>
             </div>
-            <p className="text-center text-xs text-gray-400 mt-4">Free forever. No credit card required.</p>
+            <p className="text-center text-xs text-ink-400 mt-4">Free forever. No credit card required.</p>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
@@ -67,7 +68,7 @@ export function ActivateVersion({ version, active }: { version: number; active: 
       type="button"
       disabled={busy}
       onClick={async () => {
-        if (!confirm(`Make version ${version} the live model?`)) return
+        if (!(await askConfirm(`Make version ${version} the live model?`, { yes: 'Make live' }))) return
         setBusy(true)
         try {
           await call({ action: 'activate', version })

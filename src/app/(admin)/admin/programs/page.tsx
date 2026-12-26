@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, Users, BookOpen, ChevronDown, ChevronUp, Upload } from 'lucide-react'
 import { toast } from 'react-hot-toast'
@@ -69,7 +70,7 @@ export default function AdminProgramsPage() {
   }
 
   const handleDeleteProgram = async (id: string) => {
-    if (!confirm('Delete this program and all its beneficiaries?')) return
+    if (!(await askConfirm('Delete this program and all its beneficiaries?', { yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/programs/${id}`, { method: 'DELETE' })
     if (res.ok) { setPrograms(p => p.filter(x => x.id !== id)); toast.success('Deleted') }
   }

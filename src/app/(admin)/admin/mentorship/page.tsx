@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect } from 'react'
 import {
   Plus, Pencil, Trash2, Search, ToggleLeft, ToggleRight,
@@ -97,7 +98,7 @@ export default function AdminMentorshipPage() {
 
   // ── Single delete ────────────────────────────────────────────────────────
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this mentor?')) return
+    if (!(await askConfirm('Delete this mentor?', { yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/mentorship/${id}`, { method: 'DELETE' })
     if (res.ok) {
       setMentors((p) => p.filter((x) => x.id !== id))
@@ -165,7 +166,7 @@ export default function AdminMentorshipPage() {
   const bulkAction = async (action: 'available' | 'unavailable' | 'delete') => {
     const ids = Array.from(selected)
     if (ids.length === 0) return
-    if (action === 'delete' && !confirm(`Delete ${ids.length} mentor(s)? This cannot be undone.`)) return
+    if (action === 'delete' && !(await askConfirm(`Delete ${ids.length} mentor(s)?`, { details: 'This cannot be undone.', yes: 'Delete', danger: true }))) return
 
     setBulkLoading(true)
     try {

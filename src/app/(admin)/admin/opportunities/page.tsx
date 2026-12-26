@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Plus, Pencil, Trash2, Star, StarOff, Search, Loader2, X, Download, Upload, Eye, ExternalLink, Calendar, Globe, Building2, BookOpen, FileCheck, Users, ImageIcon, AlertTriangle, CheckCircle, Mail, Link2 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -234,7 +235,7 @@ export default function AdminOpportunitiesPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this opportunity? This cannot be undone.')) return
+    if (!(await askConfirm('Delete this opportunity?', { details: 'This cannot be undone.', yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/opportunities/${id}`, { method: 'DELETE' })
     if (res.ok) {
       toast.success('Deleted')
@@ -257,7 +258,7 @@ export default function AdminOpportunitiesPage() {
   // ── Excel export  -  fetches all records, not just current page ──
   const exportExcel = async () => {
     if (total === 0) { toast.error('No opportunities to export'); return }
-    toast('Preparing export…', { icon: '⏳' })
+    toast('Preparing export…')
     const res = await fetch(`/api/admin/opportunities?limit=10000&category=SCHOLARSHIP`)
     const d = await res.json()
     const all: any[] = Array.isArray(d.data) ? d.data : []
@@ -572,7 +573,7 @@ export default function AdminOpportunitiesPage() {
     if (selected.size === 0) return
     const ids = Array.from(selected)
     const label = action === 'delete' ? `Delete ${ids.length} opportunities?` : null
-    if (label && !confirm(label)) return
+    if (label && !(await askConfirm(label, { yes: 'Delete', danger: true }))) return
     setBulkLoading(true)
     try {
       const res = await fetch('/api/admin/opportunities/bulk', {
@@ -653,7 +654,7 @@ export default function AdminOpportunitiesPage() {
         return
       }
       const titles = (preview.titles as string[]).slice(0, 5).join('\n• ')
-      if (!confirm(`Delete ${preview.preview} opportunities with no application link or email?\n\nSample:\n• ${titles}${preview.preview > 5 ? `\n… and ${preview.preview - 5} more` : ''}`)) return
+      if (!(await askConfirm(`Delete ${preview.preview} opportunities with no application link or email?`, { details: `Sample:\n• ${titles}${preview.preview > 5 ? `\n… and ${preview.preview - 5} more` : ''}`, yes: 'Delete', danger: true }))) return
       const result = await fetch('/api/admin/cleanup-opportunities', { method: 'POST' }).then(r => r.json())
       toast.success(result.message ?? `Removed ${result.deleted} opportunities`)
       fetchOpps(search)

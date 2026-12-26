@@ -3,6 +3,7 @@ import { DEFAULT_OG_IMAGE } from '@/lib/og'
 import { Space_Grotesk } from 'next/font/google'
 import './globals.css'
 import { Toaster } from 'react-hot-toast'
+import AskDialog from '@/components/ui/AskDialog'
 import { ADSENSE_CLIENT } from '@/lib/ads'
 
 // Brand type: one typeface across the site and the mobile app: Space Grotesk (weights 300-700)
@@ -92,7 +93,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans">
         {children}
-        <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
+        <AskDialog />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            className: '!rounded-2xl !bg-white !text-ink-900 !text-sm !font-medium !shadow-xl ring-1 ring-ink-900/5',
+            success: { iconTheme: { primary: '#2266b1', secondary: '#ffffff' } },
+            error: { iconTheme: { primary: '#dc2626', secondary: '#ffffff' } },
+          }}
+        />
       </body>
     </html>
   )

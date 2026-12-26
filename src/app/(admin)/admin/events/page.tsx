@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect } from 'react'
 import { Plus, Pencil, Trash2, Calendar, Users, FileText, X, GripVertical, ChevronUp, ChevronDown, Clock, User, ChevronRight, Loader2, CheckSquare2, ImageIcon, Upload } from 'lucide-react'
 import { Event } from '@prisma/client'
@@ -96,7 +97,7 @@ export default function AdminEventsPage() {
   const toggleSelectAll = () => setSelected(p => p.size === events.length ? new Set() : new Set(events.map(e => e.id)))
   const bulkAction = async (action: string) => {
     const ids = Array.from(selected)
-    if (action === 'delete' && !confirm(`Delete ${ids.length} event(s) and all their registrations?`)) return
+    if (action === 'delete' && !(await askConfirm(`Delete ${ids.length} event(s) and all their registrations?`, { yes: 'Delete', danger: true }))) return
     const res = await fetch('/api/admin/events/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, action }) })
     if (res.ok) {
       if (action === 'delete') setEvents(p => p.filter(e => !selected.has(e.id)))
@@ -169,7 +170,7 @@ export default function AdminEventsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this event and all its registrations?')) return
+    if (!(await askConfirm('Delete this event and all its registrations?', { yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/events/${id}`, { method: 'DELETE' })
     if (res.ok) {
       setEvents((p) => p.filter((e) => e.id !== id))

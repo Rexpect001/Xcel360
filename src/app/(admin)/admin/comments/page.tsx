@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'react-hot-toast'
@@ -62,7 +63,7 @@ export default function AdminCommentsPage() {
   }
 
   const remove = async (id: string) => {
-    if (!window.confirm('Delete this comment for good? Replies to it are deleted too.')) return
+    if (!(await askConfirm('Delete this comment for good?', { details: 'Replies to it are deleted too.', yes: 'Delete', danger: true }))) return
     setBusy(id)
     const res = await fetch(`/api/admin/comments?id=${id}`, { method: 'DELETE' })
     setBusy(null)

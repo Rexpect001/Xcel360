@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
@@ -768,7 +769,7 @@ function ProfilePhoto({ initials }: { initials: string }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('Remove your profile photo?')) return
+    if (!(await askConfirm('Remove your profile photo?', { yes: 'Remove', danger: true }))) return
     setBusy(true)
     try {
       const res = await fetch('/api/profile/avatar', { method: 'DELETE' })

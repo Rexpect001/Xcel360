@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Save, ExternalLink, Plus, Trash2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, RotateCcw, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -213,7 +214,7 @@ function EntryEditor({ entry, onChange, onDelete }: { entry: TrackEntry; onChang
           <div className="sm:col-span-2 flex justify-end">
             <button
               type="button"
-              onClick={() => { if (confirm(`Delete "${entry.title}"? This takes effect when you save.`)) onDelete() }}
+              onClick={async () => { if ((await askConfirm(`Delete "${entry.title}"?`, { details: 'This takes effect when you save.', yes: 'Delete', danger: true }))) onDelete() }}
               className="inline-flex items-center gap-1.5 text-sm text-red-600 hover:text-red-700"
             >
               <Trash2 className="h-4 w-4" /> Delete activity
@@ -357,8 +358,8 @@ export default function AdminImpactPage() {
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => {
-              if (defaults && confirm('Replace everything here with the built-in defaults? Nothing changes on the site until you save.')) {
+            onClick={async () => {
+              if (defaults && (await askConfirm('Replace everything here with the built-in defaults?', { details: 'Nothing changes on the site until you save.', yes: 'Replace', danger: true }))) {
                 update(defaults); setVersion((v) => v + 1)
               }
             }}

@@ -52,27 +52,27 @@ export default function ApplyButton({ href, title, opportunityId }: { href: stri
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in"
             onClick={() => setShowModal(false)}
           />
           {/* Modal */}
-          <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 z-10">
+          <div className="relative bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 max-w-md w-full p-8 z-10 animate-pop-in">
             <button
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              aria-label="Close" className="absolute top-4 right-4 h-9 w-9 inline-flex items-center justify-center rounded-full bg-surface-50 ring-1 ring-surface-200 text-ink-500 hover:bg-surface-100 hover:text-ink-900 transition-colors"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
 
             <div className="text-center mb-6">
               <div className="w-14 h-14 bg-brand-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                 <ExternalLink className="h-7 w-7 text-brand-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">
+              <h2 className="text-xl font-bold text-ink-900 mb-2">
                 Sign in to apply
               </h2>
-              <p className="text-gray-500 text-sm">
-                Create a free account or sign in to access the application link for <span className="font-medium text-gray-700">{title}</span> and track your progress.
+              <p className="text-ink-500 text-sm">
+                Create a free account or sign in to access the application link for <span className="font-medium text-ink-700">{title}</span> and track your progress.
               </p>
             </div>
 
@@ -93,7 +93,7 @@ export default function ApplyButton({ href, title, opportunityId }: { href: stri
               </Link>
             </div>
 
-            <p className="text-center text-xs text-gray-400 mt-4">
+            <p className="text-center text-xs text-ink-400 mt-4">
               Free forever. No credit card required.
             </p>
           </div>

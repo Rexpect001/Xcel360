@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef } from 'react'
 import {
   Plus, Pencil, Trash2, Star, StarOff, Search, Bot, Loader2,
@@ -157,7 +158,7 @@ export default function AdminJobsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this posting?')) return
+    if (!(await askConfirm('Delete this posting?', { yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/opportunities/${id}`, { method: 'DELETE' })
     if (res.ok) { toast.success('Deleted'); load() }
     else toast.error('Failed to delete')
@@ -437,7 +438,7 @@ export default function AdminJobsPage() {
   const toggleSelectAll = () => { if (selected.size === filtered.length) setSelected(new Set()); else setSelected(new Set(filtered.map(j => j.id))) }
   const bulkAction = async (action: string) => {
     if (selected.size === 0) return
-    if (action === 'delete' && !confirm(`Delete ${selected.size} postings?`)) return
+    if (action === 'delete' && !(await askConfirm(`Delete ${selected.size} postings?`, { yes: 'Delete', danger: true }))) return
     setBulkLoading(true)
     await fetch('/api/admin/opportunities/bulk', {
       method: 'POST',

@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Upload, Search, Trash2, Users, X, Loader2, ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react'
 import { toast } from 'react-hot-toast'
@@ -37,8 +38,8 @@ function PreviewModal({
 }) {
   const preview = rows.slice(0, 8)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in">
+      <div className="bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 w-full max-w-lg animate-pop-in">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div>
             <h2 className="text-base font-bold text-gray-900">Import Preview</h2>
@@ -179,7 +180,7 @@ export default function AdminContactsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Remove this contact?')) return
+    if (!(await askConfirm('Remove this contact?', { yes: 'Remove', danger: true }))) return
     setDeleting(id)
     try {
       const res = await fetch('/api/admin/contacts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })

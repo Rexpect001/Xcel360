@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm, askText } from '@/components/ui/AskDialog'
 import { useEffect, useState } from 'react'
 import { Coins, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -68,7 +69,7 @@ export default function CreditSettingsPanel() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {defaults && (
-            <button type="button" onClick={() => { if (confirm('Put every value back to the original defaults? Nothing is saved until you press Save.')) setS(defaults) }}
+            <button type="button" onClick={async () => { if ((await askConfirm('Put every value back to the original defaults?', { details: 'Nothing is saved until you press Save.', yes: 'Reset values' }))) setS(defaults) }}
               className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
               <RotateCcw className="h-4 w-4" /> Defaults
             </button>
@@ -130,7 +131,7 @@ export default function CreditSettingsPanel() {
                 <span className="text-slate-400">id: {p.id}</span>
                 {s.packs.length > 1 && (
                   <button type="button" aria-label={`Remove ${p.name}`} title="Remove (or untick On sale to keep its history tidy)"
-                    onClick={() => confirm(`Remove the ${p.name} pack?`) && set({ packs: s.packs.filter((_, j) => j !== i) })}
+                    onClick={async () => (await askConfirm(`Remove the ${p.name} pack?`, { yes: 'Remove', danger: true })) && set({ packs: s.packs.filter((_, j) => j !== i) })}
                     className="ml-auto text-slate-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                 )}
               </div>
@@ -143,8 +144,8 @@ export default function CreditSettingsPanel() {
         </div>
         {s.packs.length < 6 && (
           <button type="button"
-            onClick={() => {
-              const name = prompt('Name of the new pack (e.g. Mega)')?.trim()
+            onClick={async () => {
+              const name = (await askText('Name the new pack', { placeholder: 'e.g. Mega', yes: 'Add pack' }))?.trim()
               if (!name) return
               const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || `pack-${s.packs.length + 1}`
               if (s.packs.some((p) => p.id === id)) return toast.error('A pack with that name already exists')

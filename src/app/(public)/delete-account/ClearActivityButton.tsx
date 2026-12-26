@@ -1,11 +1,12 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState } from 'react'
 
 /** Clears the signed-in student's suggestion history without touching the account. */
 export default function ClearActivityButton() {
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
   const clear = async () => {
-    if (!confirm('Clear your activity history? Your suggestions will start fresh. Your account, profile, saved list and drafts stay.')) return
+    if (!(await askConfirm('Clear your activity history?', { details: 'Your suggestions will start fresh. Your account, profile, saved list and drafts stay.', yes: 'Clear history', danger: true }))) return
     setState('busy')
     const res = await fetch('/api/account/activity', { method: 'DELETE' }).catch(() => null)
     setState(res?.ok ? 'done' : 'error')

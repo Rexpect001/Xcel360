@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm, askText } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Send, Users, Mail, Clock, CheckCircle, XCircle, Loader2, RefreshCw,
@@ -114,7 +115,16 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
 
   const handleInput = useCallback(() => { if (editorRef.current) onChange(editorRef.current.innerHTML) }, [onChange])
   const exec = (cmd: string, val?: string) => { editorRef.current?.focus(); document.execCommand(cmd, false, val); handleInput() }
-  const insertLink = () => { const url = window.prompt('Enter URL:', 'https://'); if (url) exec('createLink', url) }
+  const insertLink = async () => {
+    // The dialog takes the focus, so remember the selected text and select it again before linking
+    const sel = window.getSelection()
+    const range = sel?.rangeCount && editorRef.current?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null
+    const url = (await askText('Insert a link', { details: 'Web address the selected text should open.', initial: 'https://', yes: 'Insert' }))?.trim()
+    if (!url || url === 'https://') return
+    editorRef.current?.focus()
+    if (range) { sel?.removeAllRanges(); sel?.addRange(range) }
+    exec('createLink', url)
+  }
   const toggleSource = () => {
     if (!sourceMode) { setSourceMode(true) } else {
       const ta = document.getElementById('html-source-ta') as HTMLTextAreaElement | null
@@ -211,10 +221,10 @@ function CampaignCard({ campaign: c, onAction, onView }: { campaign: Campaign; o
   const audienceLabel: Record<string, string> = { users: 'Registered users', subscribers: 'Subscribers', both: 'Everyone', none: 'Manual list', contacts: 'Master contacts', event: 'Event registrants' }
 
   const doAction = async (action: 'send' | 'cancel' | 'delete' | 'retry' | 'resume') => {
-    if (action === 'cancel' && !confirm('Cancel this campaign? Remaining emails will not be sent.')) return
-    if (action === 'delete' && !confirm('Delete this campaign and its logs?')) return
-    if (action === 'retry' && !confirm('Retry this campaign? It will restart from the beginning.')) return
-    if (action === 'resume' && !confirm('Resume sending the remaining recipients?')) return
+    if (action === 'cancel' && !(await askConfirm('Cancel this campaign?', { details: 'Remaining emails will not be sent.', yes: 'Cancel campaign', no: 'Keep it', danger: true }))) return
+    if (action === 'delete' && !(await askConfirm('Delete this campaign and its logs?', { yes: 'Delete', danger: true }))) return
+    if (action === 'retry' && !(await askConfirm('Retry this campaign?', { details: 'It will restart from the beginning.', yes: 'Retry' }))) return
+    if (action === 'resume' && !(await askConfirm('Resume sending the remaining recipients?', { yes: 'Resume' }))) return
     setActing(true)
     try {
       if (action === 'delete') {
@@ -615,9 +625,9 @@ function TemplateEditModal({
   const [showPreview, setShowPreview] = useState(true)
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in flex items-center justify-center p-4" onClick={onClose}>
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 animate-pop-in w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -706,9 +716,9 @@ function TemplateEditModal({
 
 function TemplateGallery({ onSelect, onClose }: { onSelect: (subject: string, html: string) => void; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col">
+      <div className="bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 animate-pop-in w-full max-w-2xl max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Choose a Template</h2>
@@ -753,9 +763,9 @@ function CampaignPreviewModal({
   onEditResend: (subject: string, htmlBody: string) => void
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col">
+      <div className="bg-white rounded-3xl shadow-2xl ring-1 ring-ink-900/5 animate-pop-in w-full max-w-2xl max-h-[88vh] flex flex-col">
         <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div className="min-w-0 flex-1 mr-4">
             <p className="text-xs text-gray-400 uppercase tracking-wide font-medium mb-1">Subject</p>
@@ -922,7 +932,7 @@ export default function AdminEmailPage() {
     const evt = events.find(e => e.id === eventId)
     const audienceText = audience === 'event' && evt ? `${evt.count} registrants of "${evt.title}"` : audienceLabel
     const summary = audience === 'none' ? `${toChips.length} manual recipient${toChips.length > 1 ? 's' : ''}` : audienceText + (toChips.length ? ` + ${toChips.length} manual` : '')
-    if (!confirm(`Send to ${summary}? This cannot be undone.`)) return
+    if (!(await askConfirm(`Send to ${summary}?`, { details: 'This cannot be undone.', yes: 'Send' }))) return
     setSending(true)
     try {
       const res = await fetch('/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildPayload(false)) })
@@ -962,7 +972,7 @@ export default function AdminEmailPage() {
   }
 
   const handleDeleteTemplate = async (id: string) => {
-    if (!confirm('Delete this template?')) return
+    if (!(await askConfirm('Delete this template?', { yes: 'Delete', danger: true }))) return
     const res = await fetch('/api/admin/email/templates', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
     if (res.ok) { setTemplates(p => p.filter(t => t.id !== id)); toast.success('Deleted') }
   }

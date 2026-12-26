@@ -1,5 +1,6 @@
 'use client'
 
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -81,7 +82,7 @@ export default function CommentsSection({ opportunityId, kind = 'scholarship' }:
   }
 
   const remove = async (id: string) => {
-    if (!window.confirm('Delete this comment? Replies to it will be deleted too.')) return
+    if (!(await askConfirm('Delete this comment?', { details: 'Replies to it will be deleted too.', yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/comments/${id}`, { method: 'DELETE' })
     if (!res.ok) {
       toast.error('Could not delete it')

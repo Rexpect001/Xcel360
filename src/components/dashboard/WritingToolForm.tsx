@@ -221,10 +221,10 @@ export default function WritingToolForm({
         }
       } else {
         setSaveState('error')
-        toast('Your draft is ready but could not be saved. Download or copy it before you leave.', { icon: '⚠️' })
+        toast('Your draft is ready but could not be saved. Download or copy it before you leave.')
       }
       if (action === 'fix') toast.success('Issues fixed. Your earlier version is kept.')
-      if (data.truncated) toast('The draft hit the length limit and may be cut off at the end.', { icon: 'ℹ️' })
+      if (data.truncated) toast('The draft hit the length limit and may be cut off at the end.')
     } catch {
       toast.error('Network error. Please try again.')
     } finally {

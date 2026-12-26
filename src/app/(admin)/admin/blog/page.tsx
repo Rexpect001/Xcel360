@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect } from 'react'
 import { Plus, Pencil, Trash2, Eye, EyeOff, Search, CheckSquare, Square, X } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
@@ -107,7 +108,7 @@ export default function AdminBlogPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this post?')) return
+    if (!(await askConfirm('Delete this post?', { yes: 'Delete', danger: true }))) return
     const res = await fetch(`/api/admin/blog/${id}`, { method: 'DELETE' })
     if (res.ok) {
       setPosts((p) => p.filter((x) => x.id !== id))
@@ -167,7 +168,7 @@ export default function AdminBlogPage() {
   const handleBulkAction = async (action: 'publish' | 'unpublish' | 'delete') => {
     const ids = Array.from(selected)
     if (ids.length === 0) return
-    if (action === 'delete' && !confirm(`Delete ${ids.length} post${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return
+    if (action === 'delete' && !(await askConfirm(`Delete ${ids.length} post${ids.length > 1 ? 's' : ''}?`, { details: 'This cannot be undone.', yes: 'Delete', danger: true }))) return
 
     setBulkLoading(true)
     const res = await fetch('/api/admin/blog/bulk', {

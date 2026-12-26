@@ -294,7 +294,7 @@ export default function PosterPage() {
         description: data.description ?? '', eligibility: data.eligibility ?? '',
       })
       setMobileTab('edit')
-      if (data.duplicates?.length) toast('This may already be on Xcel360. Check the warning before publishing.', { icon: '⚠️', duration: 6000 })
+      if (data.duplicates?.length) toast('This may already be on Xcel360. Check the warning before publishing.', { duration: 6000 })
       else toast.success('Extracted. Review and publish.')
     } catch (e: unknown) { toast.error(e instanceof Error ? e.message : 'Network error', { duration: 8000 }) }
     finally { setExtracting(false) }

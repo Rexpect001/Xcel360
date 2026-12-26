@@ -1,4 +1,5 @@
 'use client'
+import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Pencil, Trash2, ExternalLink, Eye, EyeOff, CheckSquare, Square, X, FileText, Upload, Link, Download, CloudUpload } from 'lucide-react'
 import { toast } from 'react-hot-toast'
@@ -169,7 +170,7 @@ export default function AdminResourcesPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Remove this resource?')) return
+    if (!(await askConfirm('Remove this resource?', { yes: 'Remove', danger: true }))) return
     const res = await fetch(`/api/admin/resources/${id}`, { method: 'DELETE' })
     if (res.ok) {
       setResources(p => p.filter(x => x.id !== id))
@@ -208,7 +209,7 @@ export default function AdminResourcesPage() {
   }
 
   const handleBulkAction = async (action: 'publish' | 'unpublish' | 'delete') => {
-    if (action === 'delete' && !confirm(`Permanently delete ${selected.size} resource${selected.size > 1 ? 's' : ''}?`)) return
+    if (action === 'delete' && !(await askConfirm(`Permanently delete ${selected.size} resource${selected.size > 1 ? 's' : ''}?`, { yes: 'Delete', danger: true }))) return
     setBulkLoading(true)
     const ids = Array.from(selected)
     const res = await fetch('/api/admin/resources/bulk', {
