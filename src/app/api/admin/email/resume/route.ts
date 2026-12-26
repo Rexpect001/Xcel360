@@ -4,13 +4,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { runCampaignSend } from '@/lib/email-utils'
+import { startMailboxWorker } from '@/lib/mailbox-worker'
 
 // POST  -  manually resume all SENDING campaigns (same logic as cron).
 export async function POST(req: NextRequest) {
   try { await requireRole('ADMIN') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const db = prisma as any
-  const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING' } })
+  startMailboxWorker() // Microsoft mailbox campaigns carry on in the background
+  const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING', provider: { not: 'microsoft' } } })
   if (campaigns.length === 0) return NextResponse.json({ message: 'No SENDING campaigns to resume', processed: 0 })
 
   const results: { id: string; sent: number; status: string }[] = []

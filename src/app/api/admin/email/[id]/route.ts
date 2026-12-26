@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { runCampaignSend } from '@/lib/email-utils'
+import { startMailboxWorker } from '@/lib/mailbox-worker'
 
 // PATCH  -  resume/cancel a SENDING, or retry a FAILED campaign.
 // All sending delegates to the centralized, resumable runCampaignSend.
@@ -33,11 +34,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: `Only ${allowed[action]} campaigns can use ${action}` }, { status: 400 })
   }
 
+  if (campaign.provider === 'microsoft') {
+    // Paced sending outlasts a request. A retry starts over but skips everyone who already got it.
+    if (action === 'retry') await db.emailCampaign.updateMany({ where: { id: params.id, status: 'FAILED' }, data: { status: 'SENDING', sentCount: 0 } })
+    startMailboxWorker()
+    return NextResponse.json({ ok: true, background: true, status: 'SENDING' })
+  }
+
   try {
     const result = await runCampaignSend(params.id, { restart: action === 'retry' })
     return NextResponse.json({
       ok: true, sent: result.sent, total: result.total,
-      remaining: result.total - result.cursor, status: result.status,
+      remaining: result.total - result.cursor, status: result.status, paused: result.paused,
     })
   } catch (e: any) {
     const msg = e?.message ?? 'Send failed'

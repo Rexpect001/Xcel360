@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isCronAuthorized } from '@/lib/cron-auth'
 import prisma from '@/lib/prisma'
 import { runCampaignSend } from '@/lib/email-utils'
+import { startMailboxWorker } from '@/lib/mailbox-worker'
 
 // Daily cron  -  advance every in-progress campaign (Resend + SendChamp).
 // Each run processes as far as its time budget allows and persists progress,
@@ -14,7 +15,8 @@ export async function GET(req: NextRequest) {
   }
 
   const db = prisma as any
-  const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING' } })
+  startMailboxWorker() // Microsoft mailbox campaigns carry on in the background
+  const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING', provider: { not: 'microsoft' } } })
   if (campaigns.length === 0) return NextResponse.json({ message: 'No active campaigns', processed: 0 })
 
   const results: { id: string; sent: number; status: string }[] = []

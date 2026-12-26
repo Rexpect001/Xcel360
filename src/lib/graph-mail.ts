@@ -1,12 +1,18 @@
 import type { AttachmentMeta } from '@/lib/email-utils'
 
 /**
- * Personal emails from the founder's Microsoft 365 mailbox, through Microsoft Graph.
- * For a handful of people at a time only: Exchange Online is not a bulk sender, and a
- * blocked mailbox could not send any mail at all. Bulk email goes through Resend.
+ * Emails from the founder's Microsoft 365 mailbox, through Microsoft Graph.
+ * Microsoft allows 10,000 recipients a day and 30 messages a minute for one mailbox, and can
+ * block a mailbox that gets many bounces or spam reports. The owner chose to use it for group
+ * email too (Dec 2026), so group sends are paced, capped, carry an unsubscribe link and stop
+ * by themselves when Microsoft keeps refusing (see runCampaignSend).
  * Set up with scripts/setup-microsoft-mailbox.ps1, which limits the app to this one mailbox.
  */
-export const MICROSOFT_MAX_RECIPIENTS = 20
+/** Up to this many typed-in people counts as a personal email: no unsubscribe footer. */
+export const PERSONAL_MAX = 20
+/** Recipients in any 24 hours. Leaves room for the owner's own mail under Microsoft's 10,000. */
+export const MICROSOFT_DAILY_LIMIT = 9500
+export const isPersonal = (audience: string, recipients: number) => audience === 'none' && recipients <= PERSONAL_MAX
 /** Graph takes attachments this way only while the whole request is under 4 MB (base64 adds a third). */
 const MAX_ATTACHMENT_BYTES = 2.5 * 1024 * 1024
 /** Exchange Online allows 30 messages a minute per mailbox. */
@@ -24,10 +30,10 @@ function config() {
 export const microsoftSender = (): string | null => config()?.sender ?? null
 
 /** Why this email cannot go from the mailbox, or null when it can. */
-export function microsoftProblem(audience: string, recipients: number, copies: number, attachments: { size?: number }[]): string | null {
-  if (audience !== 'none') return 'Your Microsoft mailbox sends only to people you type in. Use Resend for groups.'
-  if (recipients > MICROSOFT_MAX_RECIPIENTS) return `Your Microsoft mailbox can send to ${MICROSOFT_MAX_RECIPIENTS} people at a time. Use Resend for more.`
-  if (copies > MICROSOFT_MAX_RECIPIENTS) return `Add at most ${MICROSOFT_MAX_RECIPIENTS} CC and BCC addresses.`
+export function microsoftProblem(recipients: number, copies: number, attachments: { size?: number }[]): string | null {
+  // Everyone gets their own email, so each CC address would receive one copy per person
+  if (copies > 0 && recipients > PERSONAL_MAX) return `Remove the CC and BCC addresses. They work for up to ${PERSONAL_MAX} people.`
+  if (copies > PERSONAL_MAX) return `Add at most ${PERSONAL_MAX} CC and BCC addresses.`
   if (attachments.reduce((n, a) => n + (Number(a.size) || 0), 0) > MAX_ATTACHMENT_BYTES) return 'Attachments from your Microsoft mailbox can be 2.5 MB in total. Share a link instead.'
   return null
 }
@@ -67,7 +73,7 @@ export function loadGraphAttachments(list: AttachmentMeta[]): Promise<GraphAttac
 /** Send one email from the mailbox. It also appears in the mailbox's Sent Items. */
 export async function sendFromMailbox(mail: {
   to: string; subject: string; html: string; cc?: string[]; bcc?: string[]; attachments?: GraphAttachment[]
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<{ ok: boolean; error?: string; /** Not sent, and worth trying again later */ later?: boolean }> {
   const c = config()
   if (!c) return { ok: false, error: 'The Microsoft mailbox is not set up' }
   const body = JSON.stringify({
@@ -83,11 +89,13 @@ export async function sendFromMailbox(mail: {
     },
     saveToSentItems: true,
   })
+  let bearer: string
+  try { bearer = await getToken(c) } catch (e) { return { ok: false, later: true, error: e instanceof Error ? e.message : 'Could not reach Microsoft' } }
   try {
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(c.sender)}/sendMail`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${await getToken(c)}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
         body,
         signal: AbortSignal.timeout(20_000),
       })
@@ -98,7 +106,7 @@ export async function sendFromMailbox(mail: {
       const data = await res.json().catch(() => ({}))
       if (res.status === 401) token = null
       const why = data?.error?.message || data?.error?.code || `Microsoft error ${res.status}`
-      return { ok: false, error: res.status === 403 ? `This app may not send from ${c.sender} yet. A new setup can take up to 2 hours. (${why})` : why }
+      return { ok: false, later: [401, 403, 429].includes(res.status), error: res.status === 403 ? `This app may not send from ${c.sender} yet. A new setup can take up to 2 hours. (${why})` : why }
     }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Could not reach Microsoft' }

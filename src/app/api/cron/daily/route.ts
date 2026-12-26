@@ -6,6 +6,7 @@ import { isCronAuthorized } from '@/lib/cron-auth'
 import { sendDeadlineReminders } from '@/lib/notifications'
 import { sendWeeklyDigestBatch } from '@/lib/weekly-digest'
 import { runCampaignSend } from '@/lib/email-utils'
+import { startMailboxWorker } from '@/lib/mailbox-worker'
 import prisma from '@/lib/prisma'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 import { runDraftLifecycle } from '@/lib/writing-drafts'
@@ -54,7 +55,8 @@ export async function GET(req: Request) {
   // 2. Advance any in-progress email campaigns (batched sends)
   try {
     const db = prisma as any
-    const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING' } })
+    startMailboxWorker() // Microsoft mailbox campaigns carry on in the background
+    const campaigns = await db.emailCampaign.findMany({ where: { status: 'SENDING', provider: { not: 'microsoft' } } })
     const campaignResults: { id: string; sent: number; status: string }[] = []
     for (const campaign of campaigns) {
       try {

@@ -5,6 +5,7 @@ const nextConfig = {
   // Bundle the certificate fonts into the server function so
   // fs.readFileSync can load them at runtime.
   experimental: {
+    instrumentationHook: true, // src/instrumentation.ts
     // ISR pages send `s-maxage=<revalidate>, stale-while-revalidate=60`, so a
     // CDN keeps serving the old copy for up to a minute while Next refreshes it.
     swrDelta: 60,

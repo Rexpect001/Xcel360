@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { Resend } from 'resend'
 import prisma from '@/lib/prisma'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
-import { loadGraphAttachments, microsoftProblem, microsoftSender, sendFromMailbox, MICROSOFT_GAP_MS } from '@/lib/graph-mail'
+import { loadGraphAttachments, isPersonal, microsoftProblem, microsoftSender, sendFromMailbox, MICROSOFT_DAILY_LIMIT, MICROSOFT_GAP_MS } from '@/lib/graph-mail'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -169,7 +169,19 @@ export async function logEmailBatch(
 
 const FROM = process.env.EMAIL_FROM ?? 'Xcel360 <noreply@thexcel360.com>'
 const RESEND_CHUNK = 100
+/** Errors that mean "not now" rather than "bad email": nothing was sent, so these people are tried again later. */
+const RESEND_TRY_LATER = ['daily_quota_exceeded', 'monthly_quota_exceeded', 'rate_limit_exceeded']
+
+/** Emails a day through Resend. 100 on the free plan; set RESEND_DAILY_LIMIT after upgrading. */
+export function resendDailyLimit(): number {
+  const n = Math.floor(Number(process.env.RESEND_DAILY_LIMIT))
+  return n > 0 ? n : 100
+}
 const SENDCHAMP_CHUNK = 10
+/** About 50 seconds of sending at Microsoft's pace. Bigger sends repeat this in the background (mailbox-worker.ts). */
+const MICROSOFT_PER_RUN = 24
+/** This many refusals in a row stops a mailbox campaign, before Microsoft blocks the mailbox. */
+const MICROSOFT_MAX_REFUSALS = 5
 const TIME_BUDGET_MS = 50_000 // stay safely under the 60s function limit
 
 function parseJsonArr(v: string | null | undefined): string[] {
@@ -178,6 +190,10 @@ function parseJsonArr(v: string | null | undefined): string[] {
 
 export interface CampaignSendResult {
   sent: number; failed: number; cursor: number; total: number; completed: boolean; status: string
+  /** Why it stopped early, in words for the admin */
+  paused?: string
+  /** Another run is already sending this campaign */
+  lostClaim?: boolean
 }
 
 export async function runCampaignSend(campaignId: string, opts: { restart?: boolean } = {}): Promise<CampaignSendResult> {
@@ -194,7 +210,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const recipients: string[] = parseJsonArr(campaign.recipients)
   if (provider === 'microsoft') {
     if (!microsoftSender()) throw new Error('The Microsoft mailbox is not configured')
-    const problem = microsoftProblem(campaign.audience, recipients.length, parseJsonArr(campaign.ccRecipients).length + parseJsonArr(campaign.bccRecipients).length, parseJsonArr(campaign.attachments) as any)
+    const problem = microsoftProblem(recipients.length, parseJsonArr(campaign.ccRecipients).length + parseJsonArr(campaign.bccRecipients).length, parseJsonArr(campaign.attachments) as any)
     if (problem) throw new Error(problem)
   }
   const total = recipients.length
@@ -209,7 +225,17 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
 
   // Resend free plan is limited per day; SendChamp processes as far as the time
   // budget allows this run (the loop also bails on the budget below).
-  const cap = provider === 'resend' ? Math.min(campaign.dailyLimit ?? 100, 100) : total - start
+  let paused: string | undefined
+  let dayLeft = Infinity
+  if (provider === 'microsoft') {
+    const mine = await db.emailCampaign.findMany({ where: { provider: 'microsoft' }, select: { id: true } })
+    const lastDay = await db.emailLog.count({ where: { campaignId: { in: mine.map((c: any) => c.id) }, status: 'SENT', sentAt: { gte: new Date(Date.now() - 864e5) } } })
+    dayLeft = MICROSOFT_DAILY_LIMIT - lastDay
+    if (dayLeft <= 0 && start < total) {
+      return { sent: 0, failed: 0, cursor: start, total, completed: false, status: 'SENDING', paused: `The mailbox has sent ${MICROSOFT_DAILY_LIMIT.toLocaleString('en')} emails in 24 hours` }
+    }
+  }
+  const cap = provider === 'microsoft' ? Math.min(MICROSOFT_PER_RUN, dayLeft) : provider === 'resend' ? Math.min(campaign.dailyLimit ?? 100, resendDailyLimit()) : total - start
   const end = Math.min(start + cap, total)
   const slice = recipients.slice(start, end)
 
@@ -231,10 +257,18 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const graphAttachments = provider === 'microsoft' ? await loadGraphAttachments(attachmentMetas) : []
   const resend = provider === 'resend' ? new Resend(process.env.RESEND_API_KEY!) : null
   const scFrom = provider === 'sendchamp' ? parseFromString(FROM) : null
-  const CHUNK = provider === 'microsoft' ? 1 : provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
+  const personal = isPersonal(campaign.audience, total)
+  // Resend's batch call cannot carry attachments, so those go one by one
+  const CHUNK = provider === 'microsoft' || resendAttachments ? 1 : provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
 
   let sent = 0, failed = 0, cursor = start
   let lostClaim = false
+  let refusals = 0
+  // Nothing was sent to these people: give the claim back so the next run starts with them
+  const giveBack = async (to: number) => {
+    await db.emailCampaign.updateMany({ where: { id: campaignId, sentCount: cursor }, data: { sentCount: to } })
+    cursor = to
+  }
 
   for (let i = 0; i < slice.length; i += CHUNK) {
     const chunkPos = slice.slice(i, i + CHUNK)
@@ -257,21 +291,50 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
       if (provider === 'microsoft') {
         const [to] = eligible // one at a time
         const began = Date.now()
-        // A personal email, so no bulk unsubscribe footer
-        const { ok, error } = await sendFromMailbox({ to, subject: campaign.subject, html: personalize(campaign.htmlBody, to, firstNameMap), cc, bcc, attachments: graphAttachments })
-        if (ok) sent++; else failed++
+        const body = personalize(campaign.htmlBody, to, firstNameMap)
+        const { ok, error, later } = await sendFromMailbox({ to, subject: campaign.subject, html: personal ? body : injectUnsubscribeFooter(body, to), cc, bcc, attachments: graphAttachments })
+        if (later) { paused = error; await giveBack(start + i); break }
+        if (ok) { sent++; refusals = 0 } else { failed++; refusals++ }
         await logEmailBatch(campaignId, [to], ok ? 'SENT' : 'FAILED', error)
-        if (cursor < end) await new Promise((r) => setTimeout(r, Math.max(0, MICROSOFT_GAP_MS - (Date.now() - began))))
+        if (refusals >= MICROSOFT_MAX_REFUSALS) {
+          paused = `Stopped after ${refusals} refusals in a row to protect the mailbox. ${error ?? ''}`.trim()
+          await db.emailCampaign.updateMany({ where: { id: campaignId, status: 'SENDING' }, data: { status: 'FAILED' } })
+          return { sent, failed, cursor, total, completed: false, status: 'FAILED', paused }
+        }
+        if (cursor < end || end < total) await new Promise((r) => setTimeout(r, Math.max(0, MICROSOFT_GAP_MS - (Date.now() - began))))
       } else if (provider === 'resend') {
-        const { error } = await resend!.batch.send(eligible.map((to) => ({
+        const batch = eligible.map((to) => ({
           from: FROM, to, subject: campaign.subject,
           html: injectUnsubscribeFooter(personalize(campaign.htmlBody, to, firstNameMap), to),
           // Gmail and Yahoo expect one-click unsubscribe on bulk email
           headers: { 'List-Unsubscribe': `<${unsubscribeApiUrl(to)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
           ...(cc.length ? { cc } : {}), ...(bcc.length ? { bcc } : {}),
-          ...(resendAttachments ? { attachments: resendAttachments } : {}),
-        })))
-        if (!error) { sent += eligible.length; await logEmailBatch(campaignId, eligible, 'SENT') }
+        }))
+        // Permissive: one refused address no longer stops the other 99
+        const deliver = async () => {
+          if (!resendAttachments) return resend!.batch.send(batch, { batchValidation: 'permissive' })
+          await new Promise((r) => setTimeout(r, 600)) // Resend allows about 2 requests a second
+          const one = await resend!.emails.send({ ...batch[0], attachments: resendAttachments })
+          return { data: { data: [], errors: [] as { index: number; message: string }[] }, error: one.error }
+        }
+        let { data, error } = await deliver()
+        if (error?.name === 'rate_limit_exceeded') {
+          await new Promise((r) => setTimeout(r, 1500))
+          ;({ data, error } = await deliver())
+        }
+        if (error && RESEND_TRY_LATER.includes(error.name)) {
+          console.warn('[email] paused', campaignId, error.name)
+          paused = error.name === 'rate_limit_exceeded' ? 'Resend asked us to slow down' : 'The Resend plan limit is used up for now'
+          await giveBack(start + i)
+          break
+        }
+        if (!error) {
+          const refused = new Map((data?.errors ?? []).map((e) => [e.index, e.message]))
+          const good = eligible.filter((_, n) => !refused.has(n))
+          sent += good.length; failed += refused.size
+          if (good.length) await logEmailBatch(campaignId, good, 'SENT')
+          for (const [n, why] of Array.from(refused)) await logEmailBatch(campaignId, [eligible[n]], 'FAILED', why)
+        }
         else { failed += eligible.length; await logEmailBatch(campaignId, eligible, 'FAILED', error.message || error.name || 'Resend failed') }
       } else {
         const results = await Promise.allSettled(eligible.map(async (to) => {
@@ -294,11 +357,11 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   // Another run owns the campaign now; leave its status alone
   if (lostClaim) {
     const now = await db.emailCampaign.findUnique({ where: { id: campaignId }, select: { sentCount: true, status: true } })
-    return { sent, failed, cursor: now?.sentCount ?? cursor, total, completed: now?.status === 'COMPLETED', status: now?.status ?? 'SENDING' }
+    return { sent, failed, cursor: now?.sentCount ?? cursor, total, completed: now?.status === 'COMPLETED', status: now?.status ?? 'SENDING', lostClaim }
   }
 
   const completed = cursor >= total
   // Only while still sending: a cancel that arrived during the last chunk must stick
   await db.emailCampaign.updateMany({ where: { id: campaignId, status: 'SENDING' }, data: { status: completed ? 'COMPLETED' : 'SENDING' } })
-  return { sent, failed, cursor, total, completed, status: completed ? 'COMPLETED' : 'SENDING' }
+  return { sent, failed, cursor, total, completed, status: completed ? 'COMPLETED' : 'SENDING', paused }
 }

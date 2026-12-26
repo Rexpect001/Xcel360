@@ -3,11 +3,12 @@ export const maxDuration = 60 // allow time to send a large SendChamp batch in o
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { runCampaignSend, textToHtml } from '@/lib/email-utils'
-import { microsoftProblem, microsoftSender } from '@/lib/graph-mail'
+import { resendDailyLimit, runCampaignSend, textToHtml } from '@/lib/email-utils'
+import { startMailboxWorker } from '@/lib/mailbox-worker'
+import { microsoftProblem, microsoftSender, PERSONAL_MAX } from '@/lib/graph-mail'
 
-// Resend free plan caps at 100/day; SendChamp is paid with no hard cap
-function maxLimit(provider: string) { return provider === 'sendchamp' ? 5000 : 100 }
+// Resend's limit depends on the plan; SendChamp is paid with no hard cap
+function maxLimit(provider: string) { return provider === 'sendchamp' ? 5000 : resendDailyLimit() }
 
 // GET  -  campaigns list, delivery log or unsubscribed people
 export async function GET(req: NextRequest) {
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     if (recipients.length === 0) return NextResponse.json({ error: 'No recipients found' }, { status: 400 })
     if (provider === 'microsoft') {
       if (!microsoftSender()) return NextResponse.json({ error: 'The Microsoft mailbox is not set up yet' }, { status: 503 })
-      const problem = microsoftProblem(audience, recipients.length, ccRecipients.length + bccRecipients.length, Array.isArray(attachments) ? attachments : [])
+      const problem = microsoftProblem(recipients.length, ccRecipients.length + bccRecipients.length, Array.isArray(attachments) ? attachments : [])
       if (problem) return NextResponse.json({ error: problem }, { status: 400 })
     }
     // Check the provider key before anything is marked as sending
@@ -126,13 +127,19 @@ export async function POST(req: NextRequest) {
   }
   if (isDraft) return NextResponse.json({ ok: true, campaignId, status: 'DRAFT', total: recipients.length })
 
+  if (provider === 'microsoft' && recipients.length > PERSONAL_MAX) {
+    startMailboxWorker()
+    return NextResponse.json({ ok: true, campaignId, total: recipients.length, sent: 0, failed: 0, remaining: recipients.length, status: 'SENDING', background: true })
+  }
+
   // Durable, resumable send. For very large lists this returns after a time
   // budget with status SENDING; the Resume button / daily cron finishes the rest.
   try {
     const result = await runCampaignSend(campaignId)
+    if (provider === 'microsoft' && result.status === 'SENDING') startMailboxWorker() // tries again by itself
     return NextResponse.json({
       ok: true, campaignId, total: result.total, sent: result.sent, failed: result.failed,
-      remaining: result.total - result.cursor, status: result.status,
+      remaining: result.total - result.cursor, status: result.status, paused: result.paused,
     })
   } catch (e) {
     console.error('[admin/email] send stopped', campaignId, e)

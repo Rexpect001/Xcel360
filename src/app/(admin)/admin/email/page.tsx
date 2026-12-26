@@ -253,6 +253,12 @@ const btnMain = `${btn} bg-brand-600 text-white hover:bg-brand-700`
 const btnLight = `${btn} border border-brand-300 text-brand-700 hover:bg-brand-50`
 const btnDanger = `${btn} text-red-700 hover:bg-red-50`
 
+/** At the Microsoft mailbox's pace of about 28 a minute */
+function timeLeft(people: number) {
+  const minutes = Math.max(1, Math.ceil(people / 28))
+  return minutes < 60 ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${(minutes / 60).toFixed(1).replace('.0', '')} hours`
+}
+
 function CampaignCard({ campaign: c, onAction, onOpen, onDeleted }: {
   campaign: Campaign; onAction: () => void
   /** Drafts open in Compose; everything else opens the preview. */
@@ -275,7 +281,8 @@ function CampaignCard({ campaign: c, onAction, onOpen, onDeleted }: {
         : { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
       const d = await res.json()
       if (!res.ok) { toast.error(d.error ?? 'That did not work. Please try again.'); return }
-      toast.success(action === 'delete' ? 'Deleted' : action === 'cancel' ? 'Stopped' : `Sent to ${d.sent} more${d.status === 'COMPLETED' ? '. All done.' : ''}`)
+      if (d.paused) { toast.error(`Paused: ${d.paused}`, { duration: 9000 }); return }
+      toast.success(d.background ? 'Sending. This page shows the progress.' : action === 'delete' ? 'Deleted' : action === 'cancel' ? 'Stopped' : `Sent to ${d.sent} more${d.status === 'COMPLETED' ? '. All done.' : ''}`)
       if (action === 'delete') onDeleted?.()
     } catch { toast.error('Could not connect. Please try again.') }
     finally { setActing(false); onAction() }
@@ -297,7 +304,7 @@ function CampaignCard({ campaign: c, onAction, onOpen, onDeleted }: {
       {c.status === 'SENDING' && (
         <div className="mt-4">
           <div className="h-2 rounded-full bg-surface-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Sent so far"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${pct}%` }} /></div>
-          <p className="mt-1.5 text-sm text-ink-500">{c.sentCount.toLocaleString('en')} of {c.totalCount.toLocaleString('en')} done. The rest continue every morning, or send them now.</p>
+          <p className="mt-1.5 text-sm text-ink-500">{c.sentCount.toLocaleString('en')} of {c.totalCount.toLocaleString('en')} done. {c.provider === 'microsoft' ? `About ${timeLeft(c.totalCount - c.sentCount)} left. You can close this page.` : 'The rest continue every morning, or send them now.'}</p>
         </div>
       )}
       {!draft && (c.delivered > 0 || c.failed > 0) && (
@@ -867,9 +874,6 @@ function CampaignPreviewModal({
 
 // ─── Audience options ──────────────────────────────────────────────────────────
 
-/** Same limit as MICROSOFT_MAX_RECIPIENTS in src/lib/graph-mail.ts, which enforces it */
-const PERSONAL_MAX = 20
-
 const AUDIENCE_OPTIONS = [
   { value: 'none',        label: 'Manual only',            desc: 'Send only to addresses entered in To field' },
   { value: 'event',       label: 'Event registrants',      desc: 'Everyone registered for a specific event' },
@@ -919,6 +923,8 @@ function EmailSection() {
   const [events, setEvents] = useState<{ id: string; title: string; date: string; count: number }[]>([])
   const [eventId, setEventId] = useState('')
   const [dailyLimit, setDailyLimit] = useState(100)
+  /** Most Resend can send a day on the current plan */
+  const [planLimit, setPlanLimit] = useState(100)
   const [sendAll, setSendAll] = useState(false)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const [sending, setSending] = useState(false)
@@ -964,6 +970,7 @@ function EmailSection() {
       setResendConfigured(d.resendConfigured ?? false)
       setSendchampConfigured(d.sendchampConfigured ?? false)
       setMailbox(d.microsoftSender ?? null)
+      if (d.resendDailyLimit > 0) { setPlanLimit(d.resendDailyLimit); setDailyLimit(d.resendDailyLimit) }
     }).catch(() => { setResendConfigured(false); setSendchampConfigured(false) })
     fetch('/api/admin/events').then(r => r.json()).then(d => {
       if (Array.isArray(d)) setEvents(d.map((e: any) => ({ id: e.id, title: e.title, date: e.date, count: e._count?.registrations ?? 0 })))
@@ -1005,7 +1012,7 @@ function EmailSection() {
     setSubject(c.subject); setHtmlBody(c.htmlBody); setTextBody(c.textBody ?? '')
     setProvider(c.provider === 'sendchamp' || c.provider === 'microsoft' ? c.provider : 'resend')
     setAudience(group in AUDIENCE_LABEL ? group : 'none'); setEventId(event)
-    setDailyLimit(Math.min(100, c.dailyLimit)); setSendAll(false)
+    setDailyLimit(c.provider === 'resend' ? Math.min(planLimit, c.dailyLimit) : planLimit); setSendAll(false)
     setToChips(isDraft ? parseList<string>(c.manualRecipients) : [])
     const cc = isDraft ? parseList<string>(c.ccRecipients) : [], bcc = isDraft ? parseList<string>(c.bccRecipients) : []
     setCcChips(cc); setBccChips(bcc); setShowCcBcc(cc.length + bcc.length > 0)
@@ -1022,7 +1029,7 @@ function EmailSection() {
 
   const buildPayload = (isDraft: boolean) => ({
     subject, htmlBody, textBody, audience, eventId, provider, draftId,
-    dailyLimit: provider === 'sendchamp' ? 5000 : sendAll ? 100 : dailyLimit,
+    dailyLimit: provider === 'sendchamp' ? 5000 : sendAll ? planLimit : dailyLimit,
     manualRecipients: toChips, ccRecipients: ccChips,
     bccRecipients: bccChips, attachments, isDraft,
   })
@@ -1031,7 +1038,6 @@ function EmailSection() {
     if (!subject.trim()) { toast.error('Subject is required'); return false }
     if (provider === 'sendchamp' && !textBody.trim()) { toast.error('Write your plain text message for SendChamp'); return false }
     if (provider !== 'sendchamp' && !htmlBody.trim()) { toast.error('Email body is required'); return false }
-    if (provider === 'microsoft' && toChips.length > PERSONAL_MAX) { toast.error(`Your mailbox can send to ${PERSONAL_MAX} people at a time. Use Resend for more.`); return false }
     if (audience === 'none' && toChips.length === 0) { toast.error('Add at least one recipient or choose an audience group'); return false }
     if (audience === 'event' && !eventId) { toast.error('Select an event'); return false }
     return true
@@ -1066,11 +1072,17 @@ function EmailSection() {
         if (data.campaignId) { resetForm(); setTab('outbox'); loadCampaigns() }
         return
       }
+      if (data.background) {
+        toast.success(`Sending to ${data.total.toLocaleString('en')} people. Follow it in Outbox.`)
+        resetForm(); setTab('outbox'); loadCampaigns()
+        return
+      }
+      if (data.paused) toast.error(`Paused: ${data.paused}`, { duration: 9000 })
       if (data.failed > 0) toast.error(`${data.failed} could not be sent. See Delivery log for the reason.`)
       const skipped = data.total - data.sent - data.failed
       if (data.status === 'COMPLETED' && skipped > 0) toast(`${skipped} skipped because they unsubscribed`)
       if (data.status === 'COMPLETED' && data.sent > 0) toast.success(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}`)
-      else if (data.status !== 'COMPLETED') toast.success(`Sent to the first ${data.sent}. ${data.remaining} more will go out from tomorrow morning.`)
+      else if (data.status === 'SENDING' && data.sent > 0) toast.success(`Sent to the first ${data.sent}. ${data.remaining} more will go out from tomorrow morning.`)
       resetForm(); setTab(data.status === 'COMPLETED' ? 'history' : 'outbox'); loadCampaigns()
     } catch { toast.error('Something went wrong') }
     finally { setSending(false) }
@@ -1126,6 +1138,13 @@ function EmailSection() {
     } catch { toast.error('Something went wrong') }
     finally { setSavingTemplate(false) }
   }
+
+  const mailboxSending = campaigns.some(c => c.status === 'SENDING' && c.provider === 'microsoft')
+  useEffect(() => {
+    if (tab !== 'outbox' || !mailboxSending) return
+    const t = setInterval(() => { if (!document.hidden) loadCampaigns() }, 30_000)
+    return () => clearInterval(t)
+  }, [tab, mailboxSending, loadCampaigns])
 
   const drafts = campaigns.filter(c => c.status === 'DRAFT')
   const outbox = campaigns.filter(c => c.status === 'SENDING')
@@ -1330,7 +1349,7 @@ function EmailSection() {
                       {resendConfigured === true && <span className="text-xs text-green-600 font-normal">✓ configured</span>}
                       {resendConfigured === false && <span className="text-xs text-red-500 font-normal">not set up</span>}
                     </p>
-                    <p className="text-xs text-gray-500">Free tier · 100/day · transactional</p>
+                    <p className="text-xs text-gray-500">Up to {planLimit.toLocaleString('en')} a day, with your design</p>
                   </div>
                 </label>
                 <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'sendchamp' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
@@ -1350,15 +1369,12 @@ function EmailSection() {
                     <p className="text-sm font-medium text-gray-900">
                       My Microsoft mailbox {!mailbox && <span className="text-xs text-ink-500 font-normal">not set up yet</span>}
                     </p>
-                    <p className="text-xs text-gray-500 break-words">{mailbox ?? 'Personal emails'}. Up to {PERSONAL_MAX} people</p>
+                    <p className="text-xs text-gray-500 break-words">{mailbox ?? 'Your own address'}. Up to 9,500 a day</p>
                   </div>
                 </label>
               </div>
             </div>
 
-            {provider === 'microsoft' ? (
-              <p className="rounded-2xl bg-brand-50 p-5 text-[15px] text-brand-900">Type each person&apos;s address in To. Everyone gets their own email, with no unsubscribe footer. Replies go to your inbox, and copies are kept in Sent Items.</p>
-            ) : <>
             {/* Audience */}
             <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Audience group</label>
@@ -1401,7 +1417,9 @@ function EmailSection() {
             {/* Send settings */}
             <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Send settings</label>
-              {provider === 'sendchamp' ? (
+              {provider === 'microsoft' ? (
+                <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">Sends about 28 emails a minute, so 1,000 people take around 35 minutes. You can close this page. Groups get an unsubscribe link; up to 20 typed-in people do not. Too many bounces or spam reports can make Microsoft block your mailbox.</p>
+              ) : provider === 'sendchamp' ? (
                 <div className="flex items-start gap-2 p-3 bg-brand-50 rounded-xl border border-brand-100">
                   <CheckCircle className="h-4 w-4 text-brand-600 shrink-0 mt-0.5" />
                   <p className="text-xs text-brand-700 font-medium">SendChamp sends all emails at once  -  no daily limit applies.</p>
@@ -1414,18 +1432,16 @@ function EmailSection() {
                   </label>
                   {!sendAll && (
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1.5">Daily limit <span className="text-gray-400">(max 100 free plan)</span></label>
-                      <input type="number" min={1} max={100} value={dailyLimit} onChange={e => setDailyLimit(Math.min(100, Math.max(1, Number(e.target.value))))}
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">Daily limit <span className="text-gray-400">(up to {planLimit.toLocaleString('en')})</span></label>
+                      <input type="number" min={1} max={planLimit} value={dailyLimit} onChange={e => setDailyLimit(Math.min(planLimit, Math.max(1, Number(e.target.value))))}
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
                       <p className="text-xs text-gray-400 mt-1.5">The rest continue every morning.</p>
                     </div>
                   )}
-                  {sendAll && <p className="text-xs text-brand-600 bg-brand-50 rounded-lg p-3">The free plan sends 100 a day. The rest continue every morning.</p>}
+                  {sendAll && <p className="text-xs text-brand-600 bg-brand-50 rounded-lg p-3">Your plan sends up to {planLimit.toLocaleString('en')} a day. Anyone left over gets it the next morning.</p>}
                 </>
               )}
             </div>
-
-            </>}
 
             {/* Save template */}
             <div className="bg-white rounded-2xl border border-surface-200 p-4">
@@ -1458,7 +1474,7 @@ function EmailSection() {
 
       {tab === 'outbox' && (
         <>
-          {outbox.length > 0 && <p className="mb-4 text-[15px] text-ink-600">These emails are still going out. Each morning the next group is sent.</p>}
+          {outbox.length > 0 && <p className="mb-4 text-[15px] text-ink-600">These emails are still going out.</p>}
           {cards(outbox, <Empty title="Nothing is waiting to send" text="Large emails that go out over several days show here." action={<button onClick={() => setTab('history')} className={btnLight}>See sent emails</button>} />)}
         </>
       )}
