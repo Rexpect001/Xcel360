@@ -25,7 +25,7 @@ function getFileLabel(fileType?: string) {
   if (fileType.includes('pdf')) return { label: 'PDF', color: 'bg-red-100 text-red-700' }
   if (fileType.includes('word') || fileType.includes('document')) return { label: 'DOC', color: 'bg-brand-100 text-brand-700' }
   if (fileType.includes('sheet') || fileType.includes('excel')) return { label: 'XLS', color: 'bg-green-100 text-green-700' }
-  if (fileType.includes('presentation') || fileType.includes('powerpoint')) return { label: 'PPT', color: 'bg-orange-100 text-orange-700' }
+  if (fileType.includes('presentation') || fileType.includes('powerpoint')) return { label: 'PPT', color: 'bg-brand-100 text-brand-700' }
   return { label: 'FILE', color: 'bg-gray-100 text-gray-600' }
 }
 
@@ -334,7 +334,7 @@ export default function AdminResourcesPage() {
           <button onClick={() => handleBulkAction('publish')} disabled={bulkLoading} className="flex items-center gap-1.5 text-sm font-medium text-green-400 hover:text-green-300 disabled:opacity-50 transition-colors">
             <Eye className="h-4 w-4" /> Publish
           </button>
-          <button onClick={() => handleBulkAction('unpublish')} disabled={bulkLoading} className="flex items-center gap-1.5 text-sm font-medium text-yellow-400 hover:text-yellow-300 disabled:opacity-50 transition-colors">
+          <button onClick={() => handleBulkAction('unpublish')} disabled={bulkLoading} className="flex items-center gap-1.5 text-sm font-medium text-brand-400 hover:text-brand-300 disabled:opacity-50 transition-colors">
             <EyeOff className="h-4 w-4" /> Unpublish
           </button>
           <button onClick={() => handleBulkAction('delete')} disabled={bulkLoading} className="flex items-center gap-1.5 text-sm font-medium text-red-400 hover:text-red-300 disabled:opacity-50 transition-colors">

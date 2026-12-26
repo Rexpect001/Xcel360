@@ -358,7 +358,7 @@ export default function AdminEventsPage() {
                       </Link>
                       <button
                         onClick={() => openQuestions(event)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+                        className="p-1.5 rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-600 transition-colors"
                         title="Manage registration questions"
                       >
                         <FileText className="h-4 w-4" />
@@ -436,12 +436,12 @@ export default function AdminEventsPage() {
                 </p>
                 <p className="text-sm text-brand-600 mt-1 font-medium">Registered</p>
               </div>
-              <div className="bg-purple-50 rounded-2xl p-5 text-center">
-                <p className="text-3xl font-bold text-purple-700">
+              <div className="bg-brand-50 rounded-2xl p-5 text-center">
+                <p className="text-3xl font-bold text-brand-700">
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {(detailEvent as any)._count?.questions ?? detailData?.questions.length ?? 0}
                 </p>
-                <p className="text-sm text-purple-600 mt-1 font-medium">Custom Questions</p>
+                <p className="text-sm text-brand-600 mt-1 font-medium">Custom Questions</p>
               </div>
             </div>
 
@@ -648,7 +648,7 @@ export default function AdminEventsPage() {
             <label htmlFor="published" className="text-sm font-medium text-gray-700">Publish immediately</label>
           </div>
           {editEvent && (
-            <p className="text-xs text-purple-600 bg-purple-50 px-3 py-2 rounded-lg">
+            <p className="text-xs text-brand-600 bg-brand-50 px-3 py-2 rounded-lg">
               To add custom registration questions, save the event then click the <FileText className="inline h-3 w-3" /> icon in the table.
             </p>
           )}

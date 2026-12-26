@@ -79,7 +79,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: { vie
                   Edited {formatDistanceToNow(d.updatedAt, { addSuffix: true })}
                   {d.opportunityId && <><span aria-hidden>·</span><Target className="h-3 w-3" /> Tailored to a listing</>}
                   <span aria-hidden>·</span>
-                  <span className={cn('inline-flex items-center gap-1', urgent && 'font-semibold text-amber-700')}>
+                  <span className={cn('inline-flex items-center gap-1', urgent && 'font-semibold text-brand-700')}>
                     <Clock className="h-3 w-3" />
                     {d.trashedAt
                       ? left === 0 ? 'Deleted today' : `Deleted for good in ${left} day${left === 1 ? '' : 's'}`

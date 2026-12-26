@@ -19,7 +19,7 @@ export function deadlineInfo(deadline: Date | string | null | undefined) {
   if (days < 0) return { date, label: 'Closed', tone: 'text-ink-400', days, closed: true }
   if (days === 0) return { date, label: 'Closes today', tone: 'text-red-600', days, closed: false }
   if (days <= 7) return { date, label: `${days} day${days === 1 ? '' : 's'} left`, tone: 'text-red-600', days, closed: false }
-  if (days <= 30) return { date, label: `${days} days left`, tone: 'text-amber-700', days, closed: false }
+  if (days <= 30) return { date, label: `${days} days left`, tone: 'text-brand-700', days, closed: false }
   return { date, label: `${days} days left`, tone: 'text-emerald-700', days, closed: false }
 }
 
@@ -45,16 +45,16 @@ export function monogram(name: string | null | undefined): string {
 export function fundingTone(funding: string | null | undefined): string {
   const f = (funding ?? '').toLowerCase()
   if (f.includes('fully')) return 'bg-emerald-50 text-emerald-700'
-  if (f.includes('partial')) return 'bg-amber-50 text-amber-800'
+  if (f.includes('partial')) return 'bg-brand-50 text-brand-800'
   if (f.includes('tuition')) return 'bg-accent-50 text-brand-700'
-  if (f.includes('stipend')) return 'bg-violet-50 text-violet-700'
+  if (f.includes('stipend')) return 'bg-brand-50 text-brand-700'
   return 'bg-surface-100 text-ink-600'
 }
 
 const CATEGORY = {
   SCHOLARSHIP: { key: 'SCHOLARSHIP', label: 'Scholarship', chip: 'bg-brand-50 text-brand-700', href: (id: string) => `/opportunities/${id}` },
   JOB:         { key: 'JOB',         label: 'Job',         chip: 'bg-teal-50 text-teal-800', href: (id: string) => `/jobs/${id}` },
-  INTERNSHIP:  { key: 'INTERNSHIP',  label: 'Internship',  chip: 'bg-violet-50 text-violet-800', href: (id: string) => `/internships/${id}` },
+  INTERNSHIP:  { key: 'INTERNSHIP',  label: 'Internship',  chip: 'bg-brand-50 text-brand-800', href: (id: string) => `/internships/${id}` },
 } as const
 
 export function categoryMeta(category: string | null | undefined) {

@@ -101,12 +101,20 @@ const emptyForm = {
   category: 'SCHOLARSHIP' as 'SCHOLARSHIP' | 'JOB' | 'INTERNSHIP',
 }
 
+const SHOW_LABEL: Record<string, string> = {
+  closing: 'scholarships closing this week',
+  nohost: 'scholarships with no host name',
+  baddate: 'scholarships with a deadline before 2025',
+}
+
 export default function AdminOpportunitiesPage() {
   const [opps, setOpps] = useState<any[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [searchInput, setSearchInput] = useState('')
+  // List opened from the admin overview (?show=closing|nohost|baddate). null = not read from the address yet
+  const [show, setShow] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editOpp, setEditOpp] = useState<any | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -153,16 +161,29 @@ export default function AdminOpportunitiesPage() {
     setPosterLog(d.activity ?? [])
   }, [])
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setShow(params.get('show') ?? '')
+    if (params.get('new')) openAdd()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearShow = () => {
+    setShow('')
+    window.history.replaceState(null, '', '/admin/opportunities')
+  }
+
   const fetchOpps = useCallback(async (q: string) => {
+    if (show === null) return
     setLoading(true)
     const params = new URLSearchParams({ limit: String(PAGE_SIZE), category: 'SCHOLARSHIP' })
     if (q) params.set('search', q)
+    if (show) params.set('show', show)
     const res = await fetch(`/api/admin/opportunities?${params}`)
     const d = await res.json()
     setOpps(Array.isArray(d.data) ? d.data : [])
     setTotal(d.total ?? 0)
     setLoading(false)
-  }, [])
+  }, [show])
 
   useEffect(() => { fetchOpps(search) }, [search, fetchOpps])
 
@@ -702,7 +723,7 @@ export default function AdminOpportunitiesPage() {
             href="https://tool.thexcel360.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-brand-200 bg-white text-brand-700 hover:bg-brand-50 transition-colors"
           >
             <ExternalLink className="h-4 w-4" />
             AI Auto-Post
@@ -812,7 +833,7 @@ export default function AdminOpportunitiesPage() {
                       <span className="text-gray-600 flex-1 line-clamp-1">{a.title}</span>
                       <span className={`text-xs px-1.5 py-0.5 rounded font-medium shrink-0 ${
                         a.category === 'JOB' ? 'bg-brand-50 text-brand-600' :
-                        a.category === 'INTERNSHIP' ? 'bg-purple-50 text-purple-600' :
+                        a.category === 'INTERNSHIP' ? 'bg-brand-50 text-brand-600' :
                         'bg-green-50 text-green-600'
                       }`}>{a.category}</span>
                     </div>
@@ -821,6 +842,13 @@ export default function AdminOpportunitiesPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {show && SHOW_LABEL[show] && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 px-4 py-3 text-brand-900">
+          <p className="flex-1 text-sm font-semibold">Showing only: {SHOW_LABEL[show]}</p>
+          <button type="button" onClick={clearShow} className="text-sm font-bold text-brand-700 hover:underline">Show all scholarships</button>
         </div>
       )}
 
@@ -959,7 +987,7 @@ export default function AdminOpportunitiesPage() {
                           onClick={() => toggleFeatured(opp)}
                           className={`p-1.5 rounded-lg transition-colors ${
                             opp.featured
-                              ? 'text-yellow-500 hover:bg-yellow-50'
+                              ? 'text-brand-500 hover:bg-brand-50'
                               : 'text-gray-400 hover:bg-gray-100'
                           }`}
                           title={opp.featured ? 'Remove featured' : 'Mark featured'}
@@ -1055,7 +1083,7 @@ export default function AdminOpportunitiesPage() {
             )}
 
             {importPreview.skipped > 50 && importPreview.parsed.length < 50 && (
-              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 text-xs text-amber-700">
+              <div className="bg-brand-50 border border-brand-100 rounded-xl p-3 text-xs text-brand-700">
                 Many rows were skipped. If this looks wrong, download the <button onClick={downloadTemplate} className="underline font-semibold">import template</button> and make sure your title column matches.
               </div>
             )}
@@ -1106,10 +1134,10 @@ export default function AdminOpportunitiesPage() {
                   {detailOpp.fundingType}
                 </span>
                 {detailOpp.featured && (
-                  <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-yellow-100 text-yellow-700">⭐ Featured</span>
+                  <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-brand-100 text-brand-700">⭐ Featured</span>
                 )}
                 {detailOpp.category && detailOpp.category !== 'SCHOLARSHIP' && (
-                  <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${detailOpp.category === 'JOB' ? 'bg-emerald-100 text-emerald-700' : 'bg-purple-100 text-purple-700'}`}>
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${detailOpp.category === 'JOB' ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'}`}>
                     {detailOpp.category}
                   </span>
                 )}
@@ -1247,7 +1275,7 @@ export default function AdminOpportunitiesPage() {
               ))}
             </div>
             {form.category !== 'SCHOLARSHIP' && (
-              <p className="mt-2 rounded-lg bg-amber-50 border border-amber-100 px-3 py-2 text-xs text-amber-800">
+              <p className="mt-2 rounded-lg bg-brand-50 border border-brand-100 px-3 py-2 text-xs text-brand-800">
                 This will be saved as {form.category === 'JOB' ? 'a job' : 'an internship'} and move to{' '}
                 <a href="/admin/jobs" className="font-semibold underline">Jobs &amp; Internships</a>, where you can add the company, salary and job type.
                 {!editOpp && ' For a new posting it is easier to start there.'}

@@ -56,6 +56,10 @@ const nextConfig = {
   },
 
   images: {
+    // The resizing service is off: Next 14 has unpatched remote-code-execution holes in it
+    // (GHSA-2464-fhr4-w9xw, GHSA-2xp9-vwfh-vxw4). Only the About page used it.
+    // Turn it back on only after moving to a patched Next release.
+    unoptimized: true,
     // Serve modern formats - dramatically smaller images for supported browsers
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

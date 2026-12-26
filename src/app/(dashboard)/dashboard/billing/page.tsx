@@ -89,7 +89,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { re
         </p>
       )}
       {!payable && (
-        <p className="mb-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">Payments are being set up. Check back soon.</p>
+        <p className="mb-3 text-sm text-brand-800 bg-brand-50 border border-brand-200 rounded-xl px-4 py-2.5">Payments are being set up. Check back soon.</p>
       )}
       <div className="grid md:grid-cols-3 gap-3 mb-2">
         <div className="paper-card p-5 flex flex-col bg-surface-50">
@@ -182,7 +182,7 @@ function PaymentResult({ result }: { result: FulfilResult }) {
   const map = {
     credited: { icon: CheckCircle2, tone: 'border-emerald-200 bg-emerald-50 text-emerald-800', text: 'Payment received. Your credits have been added.' },
     already: { icon: CheckCircle2, tone: 'border-emerald-200 bg-emerald-50 text-emerald-800', text: 'Payment received. Your credits are in your balance.' },
-    pending: { icon: Clock, tone: 'border-amber-200 bg-amber-50 text-amber-800', text: 'We are still confirming your payment with Paystack. Your credits will appear within a few minutes; refresh this page.' },
+    pending: { icon: Clock, tone: 'border-brand-200 bg-brand-50 text-brand-800', text: 'We are still confirming your payment with Paystack. Your credits will appear within a few minutes; refresh this page.' },
     failed: { icon: XCircle, tone: 'border-red-200 bg-red-50 text-red-800', text: 'Paystack reported this payment as unsuccessful, so no credits were added. If money left your account, contact us with the reference below.' },
     unknown: { icon: XCircle, tone: 'border-red-200 bg-red-50 text-red-800', text: 'We could not find that payment on your account.' },
   }[result]

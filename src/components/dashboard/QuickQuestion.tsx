@@ -34,13 +34,13 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
   const skip = () => save({ skippedQuestions: [...skipped, question.key] }, 'Okay, we won’t ask that again.')
 
   return (
-    <section className="dash-panel mb-6 p-4 sm:p-5" aria-labelledby="quick-q">
+    <section className="rounded-2xl border border-surface-200 bg-white p-4" aria-labelledby="quick-q">
       <div className="flex items-start gap-3">
         <span className="h-9 w-9 shrink-0 rounded-full bg-accent-100 text-accent-700 flex items-center justify-center">
           <HelpCircle className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-accent-700">Quick question</p>
+          <p className="text-[13px] font-medium text-accent-700">Quick question</p>
           <h2 id="quick-q" className="font-semibold text-ink-900">{question.title}</h2>
           <p className="text-xs text-ink-600 mt-0.5">{question.why}</p>
 
@@ -52,7 +52,7 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
                   type="button"
                   disabled={busy}
                   onClick={() => answer(o.value)}
-                  className="rounded-full border border-surface-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-800 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
+                  className="rounded-full border border-surface-200 bg-white px-3.5 py-2 text-sm font-medium text-ink-800 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
                 >
                   {o.label}
                 </button>
@@ -68,7 +68,7 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
                     type="button"
                     disabled={busy}
                     onClick={() => answer(v)}
-                    className="rounded-full border border-surface-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-800 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
+                    className="rounded-full border border-surface-200 bg-white px-3.5 py-2 text-sm font-medium text-ink-800 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
                   >
                     {v}
                   </button>
@@ -88,7 +88,7 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
                 id="quick-q-select"
                 value={selected}
                 onChange={(e) => setSelected(e.target.value)}
-                className="min-w-[220px] rounded-xl border border-surface-200 bg-white px-3 py-2 text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="min-w-0 w-full rounded-xl border border-surface-200 bg-white px-3 py-2 text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">{question.quickPicks?.length ? 'Another country…' : 'Choose…'}</option>
                 {question.options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
@@ -100,7 +100,7 @@ export default function QuickQuestion({ question, skipped = [] }: { question: Qu
             </>
           )}
         </div>
-        <button type="button" onClick={skip} disabled={busy} className="shrink-0 text-xs font-semibold text-ink-500 hover:text-ink-900 disabled:opacity-50">
+        <button type="button" onClick={skip} disabled={busy} className="shrink-0 min-h-[36px] px-1 text-sm font-semibold text-ink-500 hover:text-ink-900 disabled:opacity-50">
           Skip
         </button>
       </div>

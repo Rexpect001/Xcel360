@@ -1,11 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
-import { useSession } from 'next-auth/react'
-import { toast } from 'react-hot-toast'
 import { Bookmark, BookmarkCheck, ArrowUpRight, GraduationCap, MapPin, Wallet, CalendarClock, Sparkles, ThumbsDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useSaveOpportunity } from './useSaveOpportunity'
 import { deadlineInfo, eligibilitySnippet, monogram, fundingTone, categoryMeta } from '@/lib/opportunity-display'
 
 export interface CardOpportunity {
@@ -42,9 +40,7 @@ interface Props {
  * eligibility, so readers can compare at a glance before opening the details.
  */
 export default function OpportunityCard({ opp, match, className, from, onDismiss }: Props) {
-  const { data: session } = useSession()
-  const [saved, setSaved] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const { saved, saving, save } = useSaveOpportunity(opp.id)
   // deadlineInfo works in UTC, so server and browser agree in every time zone.
   // The elements showing it keep suppressHydrationWarning for the one case left:
   // a cached page rendered just before UTC midnight and opened just after it.
@@ -55,31 +51,6 @@ export default function OpportunityCard({ opp, match, className, from, onDismiss
   const href = from ? `${cat.href(opp.id)}?from=${encodeURIComponent(from)}` : cat.href(opp.id)
   const rawOrg = (opp.company || opp.hostOrg || '').trim()
   const org = /^(unknown|not specified|n\/a|-)?$/i.test(rawOrg) ? '' : rawOrg
-
-  const save = async () => {
-    if (!session) {
-      toast.error('Sign in to save opportunities')
-      return
-    }
-    setSaving(true)
-    try {
-      const res = await fetch('/api/saved', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ opportunityId: opp.id }),
-      })
-      if (res.ok || res.status === 409) {
-        setSaved(true)
-        toast.success('Saved to your dashboard')
-      } else {
-        toast.error('Could not save right now')
-      }
-    } catch {
-      toast.error('Something went wrong')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const facts = [
     { icon: GraduationCap, label: 'Level', value: opp.programLevel.slice(0, 2).join(', ') || 'All levels' },

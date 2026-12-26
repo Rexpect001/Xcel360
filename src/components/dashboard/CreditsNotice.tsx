@@ -39,7 +39,7 @@ export default function CreditsNotice({ credits, cost, display }: {
 
   const tone = {
     ok: { box: 'border-surface-200 bg-white', icon: 'bg-brand-50 text-brand-700', bar: 'bg-brand-600' },
-    low: { box: 'border-amber-200 bg-amber-50', icon: 'bg-amber-100 text-amber-700', bar: 'bg-amber-600' },
+    low: { box: 'border-brand-200 bg-brand-50', icon: 'bg-brand-100 text-brand-700', bar: 'bg-brand-600' },
     empty: { box: 'border-red-200 bg-red-50', icon: 'bg-red-100 text-red-700', bar: 'bg-red-600' },
   }[state]
 

@@ -13,25 +13,25 @@ const ACTION_BADGE: Record<string, string> = {
   LOGOUT: 'bg-gray-100 text-gray-600',
   SIGNUP: 'bg-teal-100 text-teal-700',
   CREATE: 'bg-brand-100 text-brand-700',
-  UPDATE: 'bg-yellow-100 text-yellow-700',
+  UPDATE: 'bg-brand-100 text-brand-700',
   DELETE: 'bg-red-100 text-red-700',
   PUBLISH: 'bg-green-100 text-green-700',
-  UNPUBLISH: 'bg-orange-100 text-orange-700',
-  ASSIGN_ROLE: 'bg-purple-100 text-purple-700',
+  UNPUBLISH: 'bg-brand-100 text-brand-700',
+  ASSIGN_ROLE: 'bg-brand-100 text-brand-700',
   SAVE_OPPORTUNITY: 'bg-indigo-100 text-indigo-700',
   UNSAVE_OPPORTUNITY: 'bg-gray-100 text-gray-600',
   APPLY: 'bg-accent-100 text-accent-700',
   APPLICATION_STATUS: 'bg-sky-100 text-sky-700',
   PROFILE_UPDATE: 'bg-cyan-100 text-cyan-700',
-  REMINDER_RESPONSE: 'bg-amber-100 text-amber-800',
+  REMINDER_RESPONSE: 'bg-brand-100 text-brand-800',
   REMINDERS_SENT: 'bg-slate-100 text-slate-700',
   PUSH_ENABLED: 'bg-emerald-100 text-emerald-700',
   PUSH_DISABLED: 'bg-gray-100 text-gray-600',
   VIEW: 'bg-gray-100 text-gray-500',
-  DOWNLOAD: 'bg-violet-100 text-violet-700',
-  CONTACT_FORM: 'bg-pink-100 text-pink-700',
-  MENTOR_APPLICATION: 'bg-amber-100 text-amber-700',
-  AI_COMPLETED: 'bg-fuchsia-100 text-fuchsia-700',
+  DOWNLOAD: 'bg-brand-100 text-brand-700',
+  CONTACT_FORM: 'bg-brand-100 text-brand-700',
+  MENTOR_APPLICATION: 'bg-brand-100 text-brand-700',
+  AI_COMPLETED: 'bg-brand-100 text-brand-700',
   AI_FAILED: 'bg-red-100 text-red-700',
 }
 
@@ -189,14 +189,14 @@ export default async function ActivityLogPage({ searchParams }: { searchParams: 
       {/* Reminder answers */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-6">
         <div className="flex items-center gap-2 mb-3">
-          <BellRing className="h-4 w-4 text-amber-600" />
+          <BellRing className="h-4 w-4 text-brand-600" />
           <h2 className="font-semibold text-gray-900 text-sm">Reminder answers (last {range} days)</h2>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             ['APPLIED', 'I have applied', 'text-emerald-700', 'I have applied'],
             ['GATHERING_DOCS', 'Gathering documents', 'text-sky-700', 'gathering'],
-            ['REMIND_LATER', 'Remind me later', 'text-amber-700', 'Remind me later'],
+            ['REMIND_LATER', 'Remind me later', 'text-brand-700', 'Remind me later'],
             ['COMPLETE_PROFILE', 'Complete profile', 'text-brand-700', 'Complete my profile'],
           ].map(([key, label, color, search]) => (
             <Link key={key} href={`/admin/activity${qs({ action: 'REMINDER_RESPONSE', q: search, page: '1' })}`} className="rounded-xl bg-gray-50 px-4 py-3 hover:bg-gray-100">

@@ -368,7 +368,7 @@ export default function AdminImpactPage() {
             <RotateCcw className="h-4 w-4" /> Reset to defaults
           </button>
           <div className="flex items-center gap-3">
-            {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
+            {dirty && <span className="text-xs text-brand-600">Unsaved changes</span>}
             <button
               type="button"
               onClick={save}

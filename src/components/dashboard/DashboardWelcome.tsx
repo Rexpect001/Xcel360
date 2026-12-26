@@ -7,8 +7,8 @@ import Modal from '@/components/ui/Modal'
 
 const STEPS = [
   { Icon: SquareKanban, tone: 'bg-brand-50 text-brand-700', title: 'Track every application', text: 'Save scholarships, then move them from Saved to Result in your pipeline.' },
-  { Icon: PenLine, tone: 'bg-violet-50 text-violet-700', title: 'Write with AI', text: 'Build an academic or job CV, SOPs and cover letters in minutes.' },
-  { Icon: CalendarClock, tone: 'bg-amber-50 text-amber-700', title: 'Never miss a deadline', text: 'Deadlines you save show up under Notifications with reminders before they close.' },
+  { Icon: PenLine, tone: 'bg-brand-50 text-brand-700', title: 'Write with AI', text: 'Build an academic or job CV, SOPs and cover letters in minutes.' },
+  { Icon: CalendarClock, tone: 'bg-brand-50 text-brand-700', title: 'Never miss a deadline', text: 'Deadlines you save show up under Notifications with reminders before they close.' },
 ]
 
 /** Platform updates. Edit when something ships; returning users see this once a month. */

@@ -100,9 +100,20 @@ export async function buildFirstNameMap(emails: string[]): Promise<Map<string, s
 }
 
 /** Replace [First Name] in htmlBody with the recipient's actual first name. */
-export function personalize(html: string, email: string, firstNameMap: Map<string, string>): string {
+export function personalize(body: string, email: string, firstNameMap: Map<string, string>, format: 'html' | 'text' = 'html'): string {
   const name = firstNameMap.get(email.toLowerCase()) ?? 'Scholar'
-  return html.replace(/\[First Name\]/gi, name)
+  // People choose their own names, so in HTML they must be escaped. A replacer function
+  // also stops "$&" in a name being read as a replacement pattern.
+  return body.replace(/\[First Name\]/gi, () => (format === 'html' ? escapeHtml(name) : name))
+}
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+/** Plain text as simple HTML paragraphs, so text-only campaigns still have a preview. */
+export function textToHtml(text: string): string {
+  return text.trim().split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`).join('\n')
 }
 
 // ── Unsubscribe check ────────────────────────────────────────────────────────
@@ -203,7 +214,9 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
 
   // Shared per-run data
   const unsubs = await db.emailUnsubscribe.findMany({ where: { email: { in: slice.map((e) => e.toLowerCase()) } }, select: { email: true } })
-  const unsubSet = new Set(unsubs.map((u: any) => u.email.toLowerCase()))
+  // Never email the same person twice for one campaign, e.g. when a failed one is retried from the start
+  const already = await db.emailLog.findMany({ where: { campaignId, status: 'SENT', to: { in: slice } }, select: { to: true } })
+  const skip = new Set<string>([...unsubs.map((u: any) => u.email), ...already.map((l: any) => l.to)].map((e: string) => e.toLowerCase()))
   const firstNameMap = await buildFirstNameMap(slice)
   const cc = parseJsonArr(campaign.ccRecipients)
   const bcc = parseJsonArr(campaign.bccRecipients)
@@ -225,27 +238,29 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
     // (2026-12-05: 280 duplicates). Now the second run finds the cursor moved
     // and stops. A crash mid-chunk skips at most one chunk instead of repeating it.
     const claim = await db.emailCampaign.updateMany({
-      where: { id: campaignId, sentCount: start + i },
+      where: { id: campaignId, sentCount: start + i, status: 'SENDING' }, // a cancelled campaign stops here
       data: { sentCount: start + i + chunkPos.length },
     })
     if (claim.count === 0) { lostClaim = true; break }
     cursor = start + i + chunkPos.length
 
-    const eligible = chunkPos.filter((e) => !unsubSet.has(e.toLowerCase()))
+    const eligible = chunkPos.filter((e) => !skip.has(e.toLowerCase()))
 
     if (eligible.length) {
       if (provider === 'resend') {
         const { error } = await resend!.batch.send(eligible.map((to) => ({
           from: FROM, to, subject: campaign.subject,
           html: injectUnsubscribeFooter(personalize(campaign.htmlBody, to, firstNameMap), to),
+          // Gmail and Yahoo expect one-click unsubscribe on bulk email
+          headers: { 'List-Unsubscribe': `<${unsubscribeApiUrl(to)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
           ...(cc.length ? { cc } : {}), ...(bcc.length ? { bcc } : {}),
           ...(resendAttachments ? { attachments: resendAttachments } : {}),
         })))
         if (!error) { sent += eligible.length; await logEmailBatch(campaignId, eligible, 'SENT') }
-        else { failed += eligible.length; await logEmailBatch(campaignId, eligible, 'FAILED', String(error)) }
+        else { failed += eligible.length; await logEmailBatch(campaignId, eligible, 'FAILED', error.message || error.name || 'Resend failed') }
       } else {
         const results = await Promise.allSettled(eligible.map(async (to) => {
-          const text = injectUnsubscribePlainFooter(personalize(campaign.textBody, to, firstNameMap), to)
+          const text = injectUnsubscribePlainFooter(personalize(campaign.textBody, to, firstNameMap, 'text'), to)
           const toName = firstNameMap.get(to.toLowerCase()) ?? 'Scholar'
           const { ok, error } = await sendchampOne({ to, toName, from: scFrom!, subject: campaign.subject, text })
           if (!ok) throw new Error(error)
@@ -268,6 +283,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   }
 
   const completed = cursor >= total
-  await db.emailCampaign.update({ where: { id: campaignId }, data: { status: completed ? 'COMPLETED' : 'SENDING' } })
+  // Only while still sending: a cancel that arrived during the last chunk must stick
+  await db.emailCampaign.updateMany({ where: { id: campaignId, status: 'SENDING' }, data: { status: completed ? 'COMPLETED' : 'SENDING' } })
   return { sent, failed, cursor, total, completed, status: completed ? 'COMPLETED' : 'SENDING' }
 }

@@ -295,7 +295,7 @@ export default function AdminCertificatesPage() {
                   onChange={(e) => setNotifyEmail(e.target.checked)}
                   className="rounded border-gray-300 text-brand-700 focus:ring-brand-500"
                 />
-                <span className={notifyEmail ? 'text-gray-600' : 'text-amber-600 font-medium'}>
+                <span className={notifyEmail ? 'text-gray-600' : 'text-brand-600 font-medium'}>
                   {notifyEmail ? 'Email participants' : "Don't email"}
                 </span>
               </label>

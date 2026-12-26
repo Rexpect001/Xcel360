@@ -379,7 +379,7 @@ export default function AdminMentorshipPage() {
           <button
             onClick={() => bulkAction('unavailable')}
             disabled={bulkLoading}
-            className="text-sm font-medium text-yellow-400 hover:text-yellow-300 transition-colors disabled:opacity-50"
+            className="text-sm font-medium text-brand-400 hover:text-brand-300 transition-colors disabled:opacity-50"
           >
             Mark Unavailable
           </button>

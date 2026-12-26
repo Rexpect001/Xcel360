@@ -28,7 +28,7 @@ const ANSWERED: Record<string, string> = {
 }
 
 const typeConfig: Record<NotificationType, { icon: React.ElementType; color: string }> = {
-  DEADLINE_REMINDER: { icon: Calendar, color: 'bg-orange-100 text-orange-600' },
+  DEADLINE_REMINDER: { icon: Calendar, color: 'bg-brand-100 text-brand-600' },
   NEW_OPPORTUNITY: { icon: Sparkles, color: 'bg-brand-100 text-brand-600' },
   APPLICATION_UPDATE: { icon: CheckCheck, color: 'bg-green-100 text-green-600' },
   GENERAL: { icon: Info, color: 'bg-surface-100 text-ink-600' },

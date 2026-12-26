@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import SessionProvider from '@/components/providers/SessionProvider'
 import AppShell from '@/components/layout/AppShell'
 import { ROLE_ACCESS, ROLE_LABELS, type UserRole } from '@/lib/permissions'
-import { dashboardNavGroups } from '@/lib/nav'
+import { dashboardNavGroups, STUDENT_TABS } from '@/lib/nav'
 import { useUnreadNotifications } from '@/components/dashboard/useUnreadNotifications'
 
 /** Fired by the writing tools with the new balance right after a draft. */
@@ -61,6 +61,9 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   return (
     <AppShell
       navGroups={withUnreadCount(withCreditLabel(dashboardNavGroups(allowedSections), credits), unread)}
+      tabs={STUDENT_TABS}
+      topLink={credits === undefined ? undefined : { href: '/dashboard/billing', label: credits === null ? 'Unlimited credits' : `${credits.toLocaleString('en')} credits` }}
+      profileHref="/dashboard/profile"
       bell={{ href: '/dashboard/notifications', count: unread }}
       user={{
         name: session.user?.name ?? 'User',
@@ -69,12 +72,6 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
         badgeLabel: isPrivileged ? roleInfo?.label ?? role : undefined,
         badgeClass: roleInfo?.color,
         admin: isPrivileged,
-      }}
-      promo={{
-        title: 'AI credits',
-        text: 'Every account gets free credits for the AI writing and Launchpad tools.',
-        href: '/dashboard/billing',
-        cta: 'See my credits',
       }}
       showSignOut
     >
@@ -85,8 +82,8 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
 
 function withCreditLabel(groups: ReturnType<typeof dashboardNavGroups>, credits: number | null | undefined) {
   if (credits === undefined) return groups
-  const label = credits === null ? 'Credits (unlimited)' : `Credits (${credits.toLocaleString()})`
-  return groups.map((g) => ({ ...g, items: g.items.map((i) => (i.href === '/dashboard/billing' ? { ...i, label } : i)) }))
+  const value = credits === null ? 'Unlimited' : credits.toLocaleString('en')
+  return groups.map((g) => ({ ...g, items: g.items.map((i) => (i.href === '/dashboard/billing' ? { ...i, value } : i)) }))
 }
 
 function withUnreadCount(groups: ReturnType<typeof dashboardNavGroups>, count: number | undefined) {

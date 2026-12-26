@@ -19,9 +19,9 @@ export function isAdminRole(role: string): boolean {
 
 export const ROLE_LABELS: Record<UserRole, { label: string; color: string; description: string }> = {
   USER:      { label: 'User',      color: 'bg-gray-100 text-gray-700',   description: 'Standard user  -  can browse, save, and apply to scholarships' },
-  EDITOR:    { label: 'Editor',    color: 'bg-yellow-100 text-yellow-700', description: 'Can manage scholarships, jobs, resources, blog posts, and events' },
-  MODERATOR: { label: 'Moderator', color: 'bg-orange-100 text-orange-700', description: 'Can manage events and moderate comments' },
-  MENTOR:    { label: 'Mentor',    color: 'bg-purple-100 text-purple-700', description: 'Can manage resources, blog, mentorship listings, and events' },
+  EDITOR:    { label: 'Editor',    color: 'bg-brand-100 text-brand-700', description: 'Can manage scholarships, jobs, resources, blog posts, and events' },
+  MODERATOR: { label: 'Moderator', color: 'bg-brand-100 text-brand-700', description: 'Can manage events and moderate comments' },
+  MENTOR:    { label: 'Mentor',    color: 'bg-brand-100 text-brand-700', description: 'Can manage resources, blog, mentorship listings, and events' },
   MANAGER:   { label: 'Manager',   color: 'bg-brand-100 text-brand-700',   description: 'Can manage scholarships, jobs, programs, resources, blog, and events' },
   ADMIN:     { label: 'Admin',     color: 'bg-red-100 text-red-700',     description: 'Super admin  -  full access including users, roles, and activity logs' },
 }

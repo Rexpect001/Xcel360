@@ -30,16 +30,16 @@ const ACTION_COLORS: Record<string, string> = {
   LOGIN: 'bg-green-100 text-green-700',
   SIGNUP: 'bg-brand-100 text-brand-700',
   CREATE: 'bg-brand-100 text-brand-700',
-  UPDATE: 'bg-yellow-100 text-yellow-700',
+  UPDATE: 'bg-brand-100 text-brand-700',
   DELETE: 'bg-red-100 text-red-700',
-  PUBLISH: 'bg-purple-100 text-purple-700',
-  ASSIGN_ROLE: 'bg-orange-100 text-orange-700',
+  PUBLISH: 'bg-brand-100 text-brand-700',
+  ASSIGN_ROLE: 'bg-brand-100 text-brand-700',
   LOGIN_FAILED: 'bg-red-100 text-red-600',
 }
 
 const STATUS_META: Record<string, { label: string; color: string; dot: string }> = {
   ACTIVE:    { label: 'Active',    color: 'bg-green-100 text-green-700',  dot: 'bg-green-500' },
-  SUSPENDED: { label: 'Suspended', color: 'bg-yellow-100 text-yellow-700', dot: 'bg-yellow-500' },
+  SUSPENDED: { label: 'Suspended', color: 'bg-surface-200 text-ink-700', dot: 'bg-ink-400' },
   DISABLED:  { label: 'Disabled',  color: 'bg-red-100 text-red-600',      dot: 'bg-red-500' },
 }
 
@@ -302,7 +302,7 @@ export default function AdminUsersPage() {
           <StatCard label="Total Users" value={stats.total} icon={Users} color="bg-brand-50 text-brand-700" />
           <StatCard label="Active Users" value={stats.active} sub={stats.suspended > 0 ? `${stats.suspended} suspended` : undefined} icon={UserCheck} color="bg-green-50 text-green-700" />
           <StatCard label="New This Month" value={stats.newThisMonth} sub={`+${stats.newThisWeek} this week`} icon={UserPlus} color="bg-accent-50 text-brand-700" />
-          <StatCard label="Joined Today" value={stats.newToday} icon={CalendarDays} color="bg-purple-50 text-purple-700" />
+          <StatCard label="Joined Today" value={stats.newToday} icon={CalendarDays} color="bg-brand-50 text-brand-700" />
         </div>
       )}
 
@@ -451,10 +451,10 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
                           {status !== 'ACTIVE' && <button onClick={() => changeStatus(user, 'ACTIVE')} disabled={isUpdating} title="Reactivate" className="p-1.5 rounded-lg text-gray-400 hover:bg-green-50 hover:text-green-600 transition-colors"><UserCheck className="h-4 w-4" /></button>}
-                          {status !== 'SUSPENDED' && <button onClick={() => changeStatus(user, 'SUSPENDED')} disabled={isUpdating} title="Suspend" className="p-1.5 rounded-lg text-gray-400 hover:bg-yellow-50 hover:text-yellow-600 transition-colors"><AlertTriangle className="h-4 w-4" /></button>}
+                          {status !== 'SUSPENDED' && <button onClick={() => changeStatus(user, 'SUSPENDED')} disabled={isUpdating} title="Suspend" className="p-1.5 rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-600 transition-colors"><AlertTriangle className="h-4 w-4" /></button>}
                           {status !== 'DISABLED' && <button onClick={() => changeStatus(user, 'DISABLED')} disabled={isUpdating} title="Disable" className="p-1.5 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"><UserX className="h-4 w-4" /></button>}
                           <button onClick={() => setGiftUser({ id: user.id, label: user.name || user.email })} title="Gift credits" className="p-1.5 rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-700 transition-colors"><Coins className="h-4 w-4" /></button>
-                          <button onClick={() => setPwModal({ userId: user.id, userName: user.name || user.email })} title="Reset password" className="p-1.5 rounded-lg text-gray-400 hover:bg-orange-50 hover:text-orange-600 transition-colors"><KeyRound className="h-4 w-4" /></button>
+                          <button onClick={() => setPwModal({ userId: user.id, userName: user.name || user.email })} title="Reset password" className="p-1.5 rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-600 transition-colors"><KeyRound className="h-4 w-4" /></button>
                           <button onClick={() => deleteUser(user)} title="Delete user" className="p-1.5 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"><Trash2 className="h-4 w-4" /></button>
                           <div className="relative">
                             <select value={user.role ?? 'USER'} disabled={isUpdating} onChange={e => changeRole(user, e.target.value as UserRole)}
@@ -494,7 +494,7 @@ export default function AdminUsersPage() {
               <div className="flex gap-2 flex-shrink-0 flex-wrap">
                 <button onClick={() => openEditUser(detailData?.user ?? detailUser)} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><Pencil className="h-3.5 w-3.5" /> Edit</button>
                 <button onClick={() => { setDetailUser(null); setGiftUser({ id: detailUser.id, label: detailUser.name || detailUser.email }) }} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><Coins className="h-3.5 w-3.5" /> Gift credits</button>
-                <button onClick={() => { setDetailUser(null); setPwModal({ userId: detailUser.id, userName: detailUser.name || detailUser.email }) }} className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 text-orange-600 rounded-xl text-xs font-semibold hover:bg-orange-100 transition-colors"><KeyRound className="h-3.5 w-3.5" /> Reset PW</button>
+                <button onClick={() => { setDetailUser(null); setPwModal({ userId: detailUser.id, userName: detailUser.name || detailUser.email }) }} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-600 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><KeyRound className="h-3.5 w-3.5" /> Reset PW</button>
                 <button onClick={() => { setDetailUser(null); deleteUser(detailUser) }} className="flex items-center gap-1.5 px-3 py-2 bg-red-50 text-red-600 rounded-xl text-xs font-semibold hover:bg-red-100 transition-colors"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
               </div>
             </div>
@@ -601,7 +601,7 @@ export default function AdminUsersPage() {
             <div className="flex gap-3">
               <button onClick={() => { setPwModal(null); setNewPassword('') }} className="flex-1 py-3 border-2 border-gray-200 text-gray-700 rounded-xl font-medium text-sm hover:bg-gray-50 transition-colors">Cancel</button>
               <button onClick={handleResetPassword} disabled={pwSaving || newPassword.length < 8}
-                className="flex-1 py-3 bg-orange-500 text-white rounded-xl font-semibold text-sm hover:bg-orange-600 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+                className="flex-1 py-3 bg-brand-500 text-white rounded-xl font-semibold text-sm hover:bg-brand-600 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
                 {pwSaving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : <><KeyRound className="h-4 w-4" /> Reset Password</>}
               </button>
             </div>

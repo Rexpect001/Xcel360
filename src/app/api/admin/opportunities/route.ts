@@ -10,6 +10,7 @@ import { createSecureResponse, handlePreflight } from '@/lib/security/headers'
 import { logAction } from '@/lib/security/audit'
 import { generateAndStoreOpImage } from '@/lib/generateOpImage'
 import { parseDeadline } from '@/lib/utils'
+import { listingCheckWhere } from '@/lib/listing-checks'
 
 const APP_URL = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -52,6 +53,10 @@ export async function GET(req: NextRequest) {
         { hostOrg: { contains: search, mode: 'insensitive' } },
       ]
     }
+
+    // "To do" lists opened from the admin overview
+    const check = listingCheckWhere(searchParams.get('show'))
+    if (check) where.AND = [check]
 
     const db = prisma as any
     const [opportunities, total] = await Promise.all([

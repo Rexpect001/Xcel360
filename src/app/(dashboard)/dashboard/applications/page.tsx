@@ -101,7 +101,7 @@ export default function ApplicationsPage() {
                     <span className={cn('status-pill', PILL[app.status] ?? 'pill-slate')}>{status?.label}</span>
                     <div className="flex items-center gap-3 text-xs text-ink-400">
                       <span>{completedItems}/{app.checklist.length} docs</span>
-                      <span className={days <= 7 ? 'text-red-600 font-semibold' : days <= 30 ? 'text-amber-700 font-semibold' : ''}>{days > 0 ? `${days}d left` : 'Closed'}</span>
+                      <span className={days <= 7 ? 'text-red-600 font-semibold' : days <= 30 ? 'text-brand-700 font-semibold' : ''}>{days > 0 ? `${days}d left` : 'Closed'}</span>
                     </div>
                   </div>
                 </div>

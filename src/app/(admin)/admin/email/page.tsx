@@ -1,23 +1,31 @@
 'use client'
 import { askConfirm, askText } from '@/components/ui/AskDialog'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { Suspense, useState, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'next/navigation'
+import NextLink from 'next/link'
 import {
   Send, Users, Mail, Clock, CheckCircle, XCircle, Loader2, RefreshCw,
   Bold, Italic, Underline, Link, List, ListOrdered, Quote, Minus,
   Undo, Redo, Paperclip, X, Upload, ChevronDown, FileText, Image,
   File, Save, Code, FlaskConical, BookOpen, Trash2, Play, Ban,
-  ChevronLeft, ChevronRight, AlertCircle, Layers, Eye, RotateCcw, Pencil,
+  ChevronLeft, ChevronRight, AlertCircle, Layers, Eye, RotateCcw, Pencil, Search,
 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Campaign = {
-  id: string; subject: string; htmlBody: string; audience: string; status: string
-  provider?: string
-  totalCount: number; sentCount: number; dailyLimit: number
-  createdAt: string; attachments: string; ccRecipients: string
+  id: string; subject: string; audience: string; status: string; provider: string
+  totalCount: number; sentCount: number; createdAt: string; updatedAt: string
+  /** Real results from the delivery log */
+  delivered: number; failed: number
 }
+/** One campaign with its message, from /api/admin/email/[id]?full=1 */
+type FullCampaign = Omit<Campaign, 'delivered' | 'failed'> & {
+  htmlBody: string; textBody: string | null; dailyLimit: number
+  manualRecipients: string; ccRecipients: string; bccRecipients: string; attachments: string
+}
+type Unsubscribed = { id: string; email: string; createdAt: string }
 type Template = { id: string; name: string; subject: string; htmlBody: string; updatedAt: string }
 type LogEntry = { id: string; campaignId: string; to: string; status: string; error: string | null; sentAt: string }
 type AttachmentMeta = { filename: string; url: string; contentType: string; size: number }
@@ -32,15 +40,40 @@ function formatBytes(b: number) {
   return `${(b / 1048576).toFixed(1)} MB`
 }
 
+const parseList = <T,>(v: string | null | undefined): T[] => {
+  try { const a = JSON.parse(v ?? '[]'); return Array.isArray(a) ? a : [] } catch { return [] }
+}
+const shortDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** An email shown as recipients see it. The sandbox stops anything inside it from running in the admin panel. */
+function EmailFrame({ html, className = '' }: { html: string; className?: string }) {
+  return <iframe title="Email preview" sandbox="" srcDoc={html} className={`w-full rounded-xl border border-surface-200 bg-white ${className}`} />
+}
+
+const AUDIENCE_LABEL: Record<string, string> = { users: 'Registered users', subscribers: 'Subscribers', both: 'Everyone', none: 'Manual list', contacts: 'Contacts list', event: 'Event registrants' }
+const audienceLabel = (a: string) => AUDIENCE_LABEL[a.split(':')[0]] ?? a
+
+/** Pages of the Email section, shown as the menu across the top. `?tab=` keeps each one linkable. */
+const TABS = [
+  { id: 'compose', label: 'Compose' },
+  { id: 'drafts', label: 'Drafts' },
+  { id: 'outbox', label: 'Outbox' },
+  { id: 'history', label: 'History' },
+  { id: 'log', label: 'Delivery log' },
+  { id: 'templates', label: 'Templates' },
+  { id: 'unsubscribed', label: 'Unsubscribed' },
+] as const
+type Tab = (typeof TABS)[number]['id']
+
 // ─── StatusBadge ──────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
     DRAFT:      { label: 'Draft',      color: 'bg-gray-100 text-gray-600',    icon: <Clock className="h-3 w-3" /> },
     SENDING:    { label: 'Sending…',   color: 'bg-brand-100 text-brand-700',    icon: <Loader2 className="h-3 w-3 animate-spin" /> },
-    COMPLETED:  { label: 'Completed',  color: 'bg-green-100 text-green-700',  icon: <CheckCircle className="h-3 w-3" /> },
+    COMPLETED:  { label: 'Sent',  color: 'bg-green-100 text-green-700',  icon: <CheckCircle className="h-3 w-3" /> },
     FAILED:     { label: 'Failed',     color: 'bg-red-100 text-red-700',      icon: <XCircle className="h-3 w-3" /> },
-    CANCELLED:  { label: 'Cancelled',  color: 'bg-orange-100 text-orange-700',icon: <Ban className="h-3 w-3" /> },
+    CANCELLED:  { label: 'Stopped',  color: 'bg-brand-100 text-brand-700',icon: <Ban className="h-3 w-3" /> },
   }
   const s = map[status] ?? map.DRAFT
   return (
@@ -164,7 +197,7 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
       <div ref={editorRef} contentEditable={!sourceMode} suppressContentEditableWarning onInput={handleInput}
         className={`min-h-[280px] px-4 py-3 text-sm text-gray-800 outline-none [&_blockquote]:border-l-4 [&_blockquote]:border-gray-300 [&_blockquote]:pl-3 [&_blockquote]:text-gray-500 [&_a]:text-brand-600 [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 ${sourceMode ? 'hidden' : ''}`}
         style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }} />
-      {sourceMode && <textarea id="html-source-ta" defaultValue={value} className="w-full min-h-[280px] px-4 py-3 text-xs font-mono text-green-400 bg-gray-950 outline-none resize-y" spellCheck={false} />}
+      {sourceMode && <textarea id="html-source-ta" defaultValue={value} onChange={e => onChange(e.target.value)} className="w-full min-h-[280px] px-4 py-3 text-xs font-mono text-green-400 bg-gray-950 outline-none resize-y" spellCheck={false} />}
     </div>
   )
 }
@@ -215,101 +248,143 @@ function AttachmentUploader({ attachments, onAdd, onRemove }: { attachments: Att
 
 // ─── CampaignCard ─────────────────────────────────────────────────────────────
 
-function CampaignCard({ campaign: c, onAction, onView }: { campaign: Campaign; onAction: () => void; onView: () => void }) {
+const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-bold disabled:opacity-50 transition-colors'
+const btnMain = `${btn} bg-brand-600 text-white hover:bg-brand-700`
+const btnLight = `${btn} border border-brand-300 text-brand-700 hover:bg-brand-50`
+const btnDanger = `${btn} text-red-700 hover:bg-red-50`
+
+function CampaignCard({ campaign: c, onAction, onOpen, onDeleted }: {
+  campaign: Campaign; onAction: () => void
+  /** Drafts open in Compose; everything else opens the preview. */
+  onOpen: () => Promise<void>
+  onDeleted?: () => void
+}) {
   const [acting, setActing] = useState(false)
   const pct = c.totalCount > 0 ? Math.round((c.sentCount / c.totalCount) * 100) : 0
-  const audienceLabel: Record<string, string> = { users: 'Registered users', subscribers: 'Subscribers', both: 'Everyone', none: 'Manual list', contacts: 'Master contacts', event: 'Event registrants' }
+  const draft = c.status === 'DRAFT'
 
-  const doAction = async (action: 'send' | 'cancel' | 'delete' | 'retry' | 'resume') => {
-    if (action === 'cancel' && !(await askConfirm('Cancel this campaign?', { details: 'Remaining emails will not be sent.', yes: 'Cancel campaign', no: 'Keep it', danger: true }))) return
-    if (action === 'delete' && !(await askConfirm('Delete this campaign and its logs?', { yes: 'Delete', danger: true }))) return
-    if (action === 'retry' && !(await askConfirm('Retry this campaign?', { details: 'It will restart from the beginning.', yes: 'Retry' }))) return
-    if (action === 'resume' && !(await askConfirm('Resume sending the remaining recipients?', { yes: 'Resume' }))) return
+  const doAction = async (action: 'cancel' | 'delete' | 'retry' | 'resume') => {
+    if (action === 'cancel' && !(await askConfirm('Stop this email?', { details: 'People still waiting will not receive it.', yes: 'Stop sending', no: 'Keep sending', danger: true }))) return
+    if (action === 'delete' && !(await askConfirm(draft ? 'Delete this draft?' : 'Delete this email and its delivery log?', { yes: 'Delete', danger: true }))) return
+    if (action === 'retry' && !(await askConfirm('Send this email again?', { details: 'People who already received it are skipped.', yes: 'Send again' }))) return
+    if (action === 'resume' && !(await askConfirm('Send to the remaining people now?', { yes: 'Continue sending' }))) return
     setActing(true)
     try {
-      if (action === 'delete') {
-        const res = await fetch(`/api/admin/email/${c.id}`, { method: 'DELETE' })
-        if (res.ok) { toast.success('Deleted'); onAction() }
-        else { const d = await res.json(); toast.error(d.error ?? 'Delete failed') }
-      } else {
-        const res = await fetch(`/api/admin/email/${c.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
-        const d = await res.json()
-        if (res.ok) {
-          toast.success(
-            action === 'send' ? `Sending! First batch: ${d.sent}`
-            : action === 'retry' ? `Retrying  -  sent ${d.sent} so far`
-            : action === 'resume' ? `Resumed  -  sent ${d.sent} more${d.status === 'COMPLETED' ? ', now complete' : ''}`
-            : 'Cancelled'
-          )
-          onAction()
-        } else { toast.error(d.error ?? 'Action failed') }
-      }
-    } finally { setActing(false) }
+      const res = await fetch(`/api/admin/email/${c.id}`, action === 'delete'
+        ? { method: 'DELETE' }
+        : { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+      const d = await res.json()
+      if (!res.ok) { toast.error(d.error ?? 'That did not work. Please try again.'); return }
+      toast.success(action === 'delete' ? 'Deleted' : action === 'cancel' ? 'Stopped' : `Sent to ${d.sent} more${d.status === 'COMPLETED' ? '. All done.' : ''}`)
+      if (action === 'delete') onDeleted?.()
+    } catch { toast.error('Could not connect. Please try again.') }
+    finally { setActing(false); onAction() }
   }
+  const open = async () => { setActing(true); try { await onOpen() } finally { setActing(false) } }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="flex items-start justify-between gap-3 mb-3">
+    <li className="rounded-2xl border border-surface-200 bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-gray-900 truncate">{c.subject}</p>
-          <div className="flex items-center gap-3 mt-1 text-xs text-gray-400 flex-wrap">
-            <span className="flex items-center gap-1"><Users className="h-3 w-3" />{audienceLabel[c.audience] ?? c.audience}</span>
-            <span>{new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            {c.provider === 'sendchamp' && <span className="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded font-medium">SendChamp</span>}
-          </div>
+          <p className="text-[17px] font-bold leading-snug text-ink-900 break-words">{c.subject}</p>
+          <p className="mt-0.5 text-sm text-ink-500">
+            {audienceLabel(c.audience)}, {c.totalCount.toLocaleString('en')} {c.totalCount === 1 ? 'person' : 'people'}. {draft ? 'Saved' : 'Created'} {shortDate(draft ? c.updatedAt : c.createdAt)}
+          </p>
         </div>
         <StatusBadge status={c.status} />
       </div>
 
-      <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
-          <span>{c.sentCount.toLocaleString()} / {c.totalCount.toLocaleString()} sent</span>
-          <span>{pct}%</span>
+      {c.status === 'SENDING' && (
+        <div className="mt-4">
+          <div className="h-2 rounded-full bg-surface-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Sent so far"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${pct}%` }} /></div>
+          <p className="mt-1.5 text-sm text-ink-500">{c.sentCount.toLocaleString('en')} of {c.totalCount.toLocaleString('en')} done. The rest continue every morning, or send them now.</p>
         </div>
-        <div className="w-full bg-gray-100 rounded-full h-1.5">
-          <div className={`h-1.5 rounded-full transition-all ${c.status === 'COMPLETED' ? 'bg-green-500' : c.status === 'FAILED' ? 'bg-red-400' : c.status === 'CANCELLED' ? 'bg-orange-400' : c.status === 'DRAFT' ? 'bg-gray-400' : 'bg-brand-700'}`}
-            style={{ width: `${pct}%` }} />
-        </div>
-        {c.status === 'SENDING' && (
-          <p className="text-xs text-gray-400 mt-1.5">{(c.totalCount - c.sentCount).toLocaleString()} remaining · click <span className="font-medium text-gray-500">Resume</span> to continue, or it resumes automatically daily</p>
-        )}
-      </div>
+      )}
+      {!draft && (c.delivered > 0 || c.failed > 0) && (
+        <p className="mt-3 text-sm text-ink-500">
+          <span className="font-bold text-emerald-700">{c.delivered.toLocaleString('en')} sent</span>
+          {c.failed > 0 && <>, <span className="font-bold text-red-700">{c.failed.toLocaleString('en')} failed</span></>}
+        </p>
+      )}
 
-      <div className="flex gap-2 mt-4 pt-4 border-t border-gray-50 flex-wrap">
-        {c.status === 'DRAFT' && (
-          <button onClick={() => doAction('send')} disabled={acting}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 disabled:opacity-50 transition-colors">
-            {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Send Now
-          </button>
-        )}
-        {c.status === 'FAILED' && (
-          <button onClick={() => doAction('retry')} disabled={acting}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 disabled:opacity-50 transition-colors">
-            {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Retry
-          </button>
-        )}
-        {c.status === 'SENDING' && (
-          <>
-            <button onClick={() => doAction('resume')} disabled={acting}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 disabled:opacity-50 transition-colors">
-              {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Resume Sending
-            </button>
-            <button onClick={() => doAction('cancel')} disabled={acting}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-semibold hover:bg-orange-200 disabled:opacity-50 transition-colors">
-              {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />} Cancel
-            </button>
-          </>
-        )}
-        <button onClick={onView}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-100 transition-colors">
-          <Eye className="h-3.5 w-3.5" /> View
-        </button>
-        {['COMPLETED', 'FAILED', 'CANCELLED', 'DRAFT'].includes(c.status) && (
-          <button onClick={() => doAction('delete')} disabled={acting}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 disabled:opacity-50 transition-colors ml-auto">
-            <Trash2 className="h-3.5 w-3.5" /> Delete
-          </button>
-        )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {draft && <button onClick={open} disabled={acting} className={btnMain}><Pencil className="h-4 w-4" /> Open draft</button>}
+        {c.status === 'SENDING' && <>
+          <button onClick={() => doAction('resume')} disabled={acting} className={btnMain}>{acting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Send the rest now</button>
+          <button onClick={() => doAction('cancel')} disabled={acting} className={btnDanger}><Ban className="h-4 w-4" /> Stop</button>
+        </>}
+        {!draft && <button onClick={open} disabled={acting} className={btnLight}><Eye className="h-4 w-4" /> View</button>}
+        {c.status === 'FAILED' && <button onClick={() => doAction('retry')} disabled={acting} className={btnLight}>{acting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Send again</button>}
+        {c.status !== 'SENDING' && <button onClick={() => doAction('delete')} disabled={acting} className={`${btnDanger} ml-auto`}><Trash2 className="h-4 w-4" /> Delete</button>}
+      </div>
+    </li>
+  )
+}
+
+const Spinner = () => <div className="flex justify-center py-16" role="status"><Loader2 className="h-6 w-6 animate-spin text-brand-300" /><span className="sr-only">Loading</span></div>
+
+function Empty({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-surface-200 px-5 py-14 text-center">
+      <Mail className="mx-auto mb-3 h-9 w-9 text-brand-200" aria-hidden />
+      <p className="font-bold text-ink-900">{title}</p>
+      <p className="mt-1 text-[15px] text-ink-500">{text}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <label className="flex min-w-0 w-full sm:w-72 items-center gap-2 rounded-xl border border-surface-300 bg-white px-3.5 focus-within:border-brand-600">
+      <Search className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={label} className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] placeholder:text-ink-400 focus:outline-none" />
+    </label>
+  )
+}
+
+function Chips<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={`rounded-full border px-4 py-2 text-sm font-medium ${value === o.id ? 'border-brand-600 bg-brand-50 font-bold text-brand-800' : 'border-surface-300 text-ink-600 hover:bg-surface-50'}`}>{o.label}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Search + pages for the two address lists (delivery log and unsubscribed). */
+function usePagedList<T>(view: 'log' | 'unsubscribed', key: string, active: boolean, extra = '') {
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState<{ rows: T[]; total: number; pages: number } | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => { setPage(1) }, [q, extra])
+  useEffect(() => {
+    if (!active) return
+    const ctl = new AbortController()
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/admin/email?view=${view}&page=${page}&q=${encodeURIComponent(q)}${extra}`, { signal: ctl.signal })
+        if (!res.ok) throw new Error()
+        const d = await res.json()
+        setData({ rows: d[key], total: d.total, pages: d.pages }); setError(false)
+      } catch { if (!ctl.signal.aborted) setError(true) }
+    }, q ? 300 : 0)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [view, key, active, q, page, extra])
+  return { q, setQ, page, setPage, data, error }
+}
+
+function Pager({ page, pages, setPage }: { page: number; pages: number; setPage: (p: number) => void }) {
+  if (pages <= 1) return null
+  return (
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <p className="text-sm text-ink-500">Page {page} of {pages}</p>
+      <div className="flex gap-2">
+        <button onClick={() => setPage(page - 1)} disabled={page <= 1} className={btnLight}><ChevronLeft className="h-4 w-4" /> Back</button>
+        <button onClick={() => setPage(page + 1)} disabled={page >= pages} className={btnLight}>Next <ChevronRight className="h-4 w-4" /></button>
       </div>
     </div>
   )
@@ -336,7 +411,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;">Warm regards,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -374,7 +449,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;margin-top:24px;">Best of luck,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -412,7 +487,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;">With excitement,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -437,7 +512,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;margin-top:32px;">With gratitude,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -475,9 +550,9 @@ const BASE_TEMPLATES = [
     <div style="text-align:center;margin:36px 0;">
       <a href="https://thexcel360.com" style="display:inline-block;background:#005fc9;color:#ffffff;padding:14px 36px;border-radius:8px;font-weight:bold;text-decoration:none;font-size:16px;">Explore the Platform</a>
     </div>
-    <div style="background:#fef9c3;border-left:4px solid #facc15;border-radius:0 8px 8px 0;padding:20px 24px;margin:28px 0;">
-      <p style="font-size:15px;font-weight:700;color:#92400e;margin:0 0 6px;">Something big is coming.</p>
-      <p style="font-size:15px;color:#78350f;line-height:1.7;margin:0;">Last year we had a Narrative. This year? Stay tuned  -  our next event is shaping up to be something you really don't want to miss.</p>
+    <div style="background:#eef5ff;border-left:4px solid #005fc9;border-radius:0 8px 8px 0;padding:20px 24px;margin:28px 0;">
+      <p style="font-size:15px;font-weight:700;color:#002b5c;margin:0 0 6px;">Something big is coming.</p>
+      <p style="font-size:15px;color:#374151;line-height:1.7;margin:0;">Last year we had a Narrative. This year? Stay tuned  -  our next event is shaping up to be something you really don't want to miss.</p>
     </div>
     <p style="font-size:16px;line-height:1.7;">In the meantime, join our WhatsApp channel for real-time updates, resources, and opportunities dropped straight to your feed.</p>
     <div style="text-align:center;margin:32px 0;">
@@ -487,7 +562,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;margin-top:32px;">With excitement,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -528,7 +603,7 @@ const BASE_TEMPLATES = [
     <p style="font-size:16px;line-height:1.7;margin-top:32px;">Looking forward to seeing you on the platform,<br/><strong>The Xcel360 Team</strong></p>
   </div>
   <div style="background:#f9fafb;padding:24px 32px;text-align:center;border-top:1px solid #e5e7eb;">
-    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2025 Xcel360. Empowering scholars across Africa.</p>
+    <p style="font-size:13px;color:#9ca3af;margin:0;">© 2026 Xcel360. Empowering scholars across Africa.</p>
   </div>
 </div>`,
   },
@@ -592,7 +667,7 @@ function TemplateThumbnail({ type }: { type: string }) {
       {type === 'reconnect' && <>
         <div className={`${bar} w-full`} />
         <div className={`${bar} w-4/5`} />
-        <div className="border-l-2 border-yellow-400 pl-1.5 bg-yellow-50 rounded-r py-1 space-y-1">
+        <div className="border-l-2 border-brand-400 pl-1.5 bg-brand-50 rounded-r py-1 space-y-1">
           <div className={`${bar} w-full`} />
           <div className={`${bar} w-3/5`} />
         </div>
@@ -758,9 +833,9 @@ function TemplateGallery({ onSelect, onClose }: { onSelect: (subject: string, ht
 function CampaignPreviewModal({
   campaign, onClose, onEditResend,
 }: {
-  campaign: Campaign
+  campaign: FullCampaign
   onClose: () => void
-  onEditResend: (subject: string, htmlBody: string) => void
+  onEditResend: () => void
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in"
@@ -773,9 +848,9 @@ function CampaignPreviewModal({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => { onEditResend(campaign.subject, campaign.htmlBody); onClose() }}
+              onClick={() => { onEditResend(); onClose() }}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors">
-              <Send className="h-3.5 w-3.5" /> Edit &amp; Resend
+              <Send className="h-3.5 w-3.5" /> Use again
             </button>
             <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
               <X className="h-5 w-5" />
@@ -783,8 +858,7 @@ function CampaignPreviewModal({
           </div>
         </div>
         <div className="overflow-y-auto flex-1 p-4">
-          <div className="border border-gray-100 rounded-xl overflow-hidden text-sm"
-            dangerouslySetInnerHTML={{ __html: campaign.htmlBody }} />
+          <EmailFrame html={campaign.htmlBody} className="h-[62vh]" />
         </div>
       </div>
     </div>
@@ -805,16 +879,28 @@ const AUDIENCE_OPTIONS = [
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function AdminEmailPage() {
-  const [tab, setTab] = useState<'compose' | 'campaigns' | 'templates' | 'log'>('compose')
+  return <Suspense fallback={<Spinner />}><EmailSection /></Suspense>
+}
+
+function EmailSection() {
+  const requested = useSearchParams().get('tab')
+  const tab: Tab = TABS.find((t) => t.id === requested)?.id ?? 'compose'
+  // pushState keeps the back button working without reloading the page data
+  const setTab = useCallback((t: Tab) => {
+    if (t !== (new URLSearchParams(window.location.search).get('tab') ?? 'compose')) window.history.pushState(null, '', t === 'compose' ? '/admin/email' : `/admin/email?tab=${t}`)
+    window.scrollTo(0, 0)
+  }, [])
+  const [draftId, setDraftId] = useState<string | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
-  const [loadingCampaigns, setLoadingCampaigns] = useState(false)
+  const [loadingCampaigns, setLoadingCampaigns] = useState(true)
+  const [listError, setListError] = useState(false)
   const [resendConfigured, setResendConfigured] = useState<boolean | null>(null)
   const [sendchampConfigured, setSendchampConfigured] = useState<boolean | null>(null)
   const [provider, setProvider] = useState<'resend' | 'sendchamp'>('resend')
 
   const [showGallery, setShowGallery] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
-  const [viewingCampaign, setViewingCampaign] = useState<Campaign | null>(null)
+  const [viewingCampaign, setViewingCampaign] = useState<FullCampaign | null>(null)
 
   // Compose fields
   const [subject, setSubject] = useState('')
@@ -845,34 +931,26 @@ export default function AdminEmailPage() {
   const [showSaveTemplate, setShowSaveTemplate] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null)
 
-  // Log
-  const [logs, setLogs] = useState<LogEntry[]>([])
-  const [logTotal, setLogTotal] = useState(0)
-  const [logPage, setLogPage] = useState(1)
-  const [logPages, setLogPages] = useState(1)
-  const [loadingLog, setLoadingLog] = useState(false)
+  // Lists
+  const [historyFilter, setHistoryFilter] = useState<'ALL' | 'COMPLETED' | 'FAILED' | 'CANCELLED'>('ALL')
+  const [historySearch, setHistorySearch] = useState('')
+  const [logStatus, setLogStatus] = useState<'ALL' | 'SENT' | 'FAILED'>('ALL')
+  const log = usePagedList<LogEntry>('log', 'logs', tab === 'log', logStatus === 'ALL' ? '' : `&status=${logStatus}`)
+  const unsubscribed = usePagedList<Unsubscribed>('unsubscribed', 'people', tab === 'unsubscribed')
 
   const loadCampaigns = useCallback(async () => {
     setLoadingCampaigns(true)
-    try { const res = await fetch('/api/admin/email'); if (res.ok) setCampaigns(await res.json()) }
+    try {
+      const res = await fetch('/api/admin/email')
+      if (!res.ok) throw new Error()
+      setCampaigns(await res.json()); setListError(false)
+    } catch { setListError(true) }
     finally { setLoadingCampaigns(false) }
   }, [])
 
   const loadTemplates = useCallback(async () => {
     const res = await fetch('/api/admin/email/templates')
     if (res.ok) setTemplates(await res.json())
-  }, [])
-
-  const loadLog = useCallback(async (page = 1) => {
-    setLoadingLog(true)
-    try {
-      const res = await fetch(`/api/admin/email?view=log&page=${page}`)
-      const d = await res.json()
-      setLogs(d.logs ?? [])
-      setLogTotal(d.total ?? 0)
-      setLogPage(d.page ?? 1)
-      setLogPages(d.pages ?? 1)
-    } finally { setLoadingLog(false) }
   }, [])
 
   useEffect(() => {
@@ -885,22 +963,60 @@ export default function AdminEmailPage() {
       if (Array.isArray(d)) setEvents(d.map((e: any) => ({ id: e.id, title: e.title, date: e.date, count: e._count?.registrations ?? 0 })))
     }).catch(() => {})
   }, [loadCampaigns, loadTemplates])
-  useEffect(() => { if (tab === 'log') loadLog(1) }, [tab, loadLog])
 
   const resetForm = () => {
     setSubject(''); setHtmlBody(''); setTextBody(''); setToChips([]); setCcChips([])
     setBccChips([]); setAttachments([]); setPreview(false); setShowCcBcc(false)
-    setEventId('')
+    setEventId(''); setDraftId(null); setAudience('subscribers')
     setEditorKey(k => k + 1)
   }
 
-  const loadBaseTemplate = (subj: string, html: string) => {
-    setSubject(subj); setHtmlBody(html); setEditorKey(k => k + 1)
-    toast.success('Template loaded  -  edit the placeholders')
+  /** Before a template or another email replaces what is being written. */
+  const okToReplace = async () => !(subject.trim() || htmlBody.trim() || textBody.trim())
+    || askConfirm('Replace what you are writing?', { details: 'Save it as a draft first if you want to keep it.', yes: 'Replace', no: 'Keep writing' })
+
+  const applyTemplate = async (subj: string, html: string) => {
+    if (!(await okToReplace())) return
+    setSubject(subj); setHtmlBody(html); setProvider('resend'); setPreview(false); setEditorKey(k => k + 1); setTab('compose')
+    toast.success('Template added. Replace the text in [brackets].')
+  }
+
+  const fetchFull = async (id: string): Promise<FullCampaign | null> => {
+    try {
+      const res = await fetch(`/api/admin/email/${id}?full=1`)
+      if (res.ok) return await res.json()
+    } catch { /* same message below */ }
+    toast.error('Could not open it. Please try again.')
+    return null
+  }
+
+  /** Put a saved email back into Compose: a draft carries on, a sent one becomes a new email. */
+  const fillCompose = async (c: FullCampaign) => {
+    if (!(await okToReplace())) return
+    const [group, event = ''] = c.audience.split(':')
+    const isDraft = c.status === 'DRAFT'
+    setDraftId(isDraft ? c.id : null)
+    setSubject(c.subject); setHtmlBody(c.htmlBody); setTextBody(c.textBody ?? '')
+    setProvider(c.provider === 'sendchamp' ? 'sendchamp' : 'resend')
+    setAudience(group in AUDIENCE_LABEL ? group : 'none'); setEventId(event)
+    setDailyLimit(Math.min(100, c.dailyLimit)); setSendAll(false)
+    setToChips(isDraft ? parseList<string>(c.manualRecipients) : [])
+    const cc = isDraft ? parseList<string>(c.ccRecipients) : [], bcc = isDraft ? parseList<string>(c.bccRecipients) : []
+    setCcChips(cc); setBccChips(bcc); setShowCcBcc(cc.length + bcc.length > 0)
+    setAttachments(parseList<AttachmentMeta>(c.attachments)); setPreview(false); setEditorKey(k => k + 1)
+    setTab('compose')
+  }
+
+  const openCampaign = async (c: Campaign) => {
+    const full = await fetchFull(c.id)
+    if (!full) return
+    if (full.status === 'DRAFT') await fillCompose(full)
+    else setViewingCampaign(full)
   }
 
   const buildPayload = (isDraft: boolean) => ({
-    subject, htmlBody, textBody, audience, eventId, provider, dailyLimit, sendAll,
+    subject, htmlBody, textBody, audience, eventId, provider, draftId,
+    dailyLimit: provider === 'sendchamp' ? 5000 : sendAll ? 100 : dailyLimit,
     manualRecipients: toChips, ccRecipients: ccChips,
     bccRecipients: bccChips, attachments, isDraft,
   })
@@ -915,13 +1031,13 @@ export default function AdminEmailPage() {
   }
 
   const handleSaveDraft = async () => {
-    if (!validate()) return
+    if (!subject.trim()) { toast.error('Add a subject so you can find this draft later'); return }
     setSavingDraft(true)
     try {
       const res = await fetch('/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildPayload(true)) })
       const data = await res.json()
       if (!res.ok) { toast.error(data.error ?? 'Save failed'); return }
-      toast.success('Draft saved'); resetForm(); setTab('campaigns'); loadCampaigns()
+      toast.success('Draft saved'); setDraftId(data.campaignId); loadCampaigns()
     } catch { toast.error('Something went wrong') }
     finally { setSavingDraft(false) }
   }
@@ -937,11 +1053,16 @@ export default function AdminEmailPage() {
     try {
       const res = await fetch('/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildPayload(false)) })
       const data = await res.json()
-      if (!res.ok) { toast.error(data.error ?? 'Send failed'); return }
-      data.status === 'COMPLETED'
-        ? toast.success(`Sent to all ${data.sent} recipients!`)
-        : toast.success(`Sent first ${data.sent} of ${data.total}. ${data.remaining} will send tomorrow at 7am.`)
-      resetForm(); setTab('campaigns'); loadCampaigns()
+      if (!res.ok) {
+        toast.error(data.error ?? 'Send failed')
+        // It was created before it stopped, so carry on from Outbox rather than sending it all again
+        if (data.campaignId) { resetForm(); setTab('outbox'); loadCampaigns() }
+        return
+      }
+      if (data.failed > 0) toast.error(`${data.failed} could not be sent. See Delivery log for the reason.`)
+      if (data.status === 'COMPLETED') toast.success(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}`)
+      else toast.success(`Sent to the first ${data.sent}. ${data.remaining} more will go out from tomorrow morning.`)
+      resetForm(); setTab(data.status === 'COMPLETED' ? 'history' : 'outbox'); loadCampaigns()
     } catch { toast.error('Something went wrong') }
     finally { setSending(false) }
   }
@@ -997,33 +1118,34 @@ export default function AdminEmailPage() {
     finally { setSavingTemplate(false) }
   }
 
-  const loadTemplate = (t: Template) => {
-    setSubject(t.subject); setHtmlBody(t.htmlBody); setTab('compose')
-    toast.success(`Loaded "${t.name}"`)
-  }
+  const drafts = campaigns.filter(c => c.status === 'DRAFT')
+  const outbox = campaigns.filter(c => c.status === 'SENDING')
+  const history = campaigns.filter(c => !['DRAFT', 'SENDING'].includes(c.status))
+  const shownHistory = history.filter(c => (historyFilter === 'ALL' || c.status === historyFilter) && c.subject.toLowerCase().includes(historySearch.trim().toLowerCase()))
+  const counts: Partial<Record<Tab, number>> = { drafts: drafts.length, outbox: outbox.length }
+  const ready = subject.trim() && (provider === 'sendchamp' ? textBody.trim() : htmlBody.trim())
 
-  const activeCampaigns = campaigns.filter(c => c.status === 'SENDING')
+  const cards = (list: Campaign[], empty: React.ReactNode) =>
+    listError ? <Empty title="Could not load your emails" text="Check your connection and try again." action={<button onClick={loadCampaigns} className={btnMain}>Try again</button>} />
+    : loadingCampaigns && campaigns.length === 0 ? <Spinner />
+    : list.length === 0 ? empty
+    : <ul className="space-y-3">{list.map(c => <CampaignCard key={c.id} campaign={c} onAction={loadCampaigns} onOpen={() => openCampaign(c)} onDeleted={() => { if (c.id === draftId) setDraftId(null) }} />)}</ul>
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-display text-3xl text-ink-900">Email</h1>
-          <p className="text-gray-500 mt-1">Campaigns, templates and send logs</p>
-        </div>
-        <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
-          {(['compose', 'campaigns', 'templates', 'log'] as const).map(t => (
-            <button key={t} onClick={() => { setTab(t); if (t === 'campaigns') loadCampaigns() }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 capitalize ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-              {t === 'campaigns' && activeCampaigns.length > 0 && (
-                <span className="w-5 h-5 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center">{activeCampaigns.length}</span>
-              )}
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h1 className="font-display text-[26px] sm:text-[30px] font-bold text-ink-900">Email</h1>
+      <nav aria-label="Email" className="-mx-4 mt-4 mb-7 flex gap-1 overflow-x-auto border-b border-surface-200 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {TABS.map(t => (
+          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined}
+            ref={(el) => { if (el && tab === t.id && el.parentElement) { const nav = el.parentElement; if (el.offsetLeft + el.offsetWidth > nav.scrollLeft + nav.clientWidth || el.offsetLeft < nav.scrollLeft) nav.scrollLeft = el.offsetLeft - 24 } }}
+            onClick={() => { setTab(t.id); if (['drafts', 'outbox', 'history'].includes(t.id)) loadCampaigns() }}
+            className={`relative shrink-0 whitespace-nowrap px-3.5 py-3 text-[15px] ${tab === t.id ? 'font-bold text-brand-700 after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t after:bg-brand-600' : 'font-medium text-ink-600 hover:text-ink-900'}`}>
+            {t.label}
+            {!!counts[t.id] && <span className="ml-1.5 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-800">{counts[t.id]}</span>}
+          </button>
+        ))}
+        <NextLink href="/admin/contacts" className="ml-auto shrink-0 whitespace-nowrap px-3.5 py-3 text-[15px] font-medium text-ink-600 hover:text-ink-900">Contacts</NextLink>
+      </nav>
 
       {/* Provider not configured warning */}
       {((provider === 'resend' && resendConfigured === false) || (provider === 'sendchamp' && sendchampConfigured === false)) && (
@@ -1043,15 +1165,22 @@ export default function AdminEmailPage() {
 
       {/* ── Compose ── */}
       {tab === 'compose' && (
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
+        <>
+        {draftId && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3 text-[15px] text-brand-900">
+            <span>You are editing a saved draft.</span>
+            <button onClick={async () => { if (await okToReplace()) resetForm() }} className="font-bold text-brand-700 hover:underline">Start a new email</button>
+          </div>
+        )}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 min-w-0 space-y-4">
             {/* Email header */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-100">
+            <div className="bg-white rounded-2xl border border-surface-200 divide-y divide-gray-100">
               <div className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="w-8 text-right text-xs font-semibold text-gray-400 shrink-0">From</span>
                 <span className="text-gray-500 text-xs">
                   Xcel360 via{' '}
-                  <span className={`font-semibold ${provider === 'sendchamp' ? 'text-purple-600' : 'text-brand-600'}`}>
+                  <span className={`font-semibold ${provider === 'sendchamp' ? 'text-brand-600' : 'text-brand-600'}`}>
                     {provider === 'sendchamp' ? 'SendChamp' : 'Resend'}
                   </span>
                 </span>
@@ -1063,7 +1192,7 @@ export default function AdminEmailPage() {
                   <div className="flex items-center gap-2 mt-2">
                     <CsvImport onImport={emails => setToChips(prev => Array.from(new Set([...prev, ...emails])))} />
                     {toChips.length > 0 && <span className="text-xs text-gray-400">{toChips.length} address{toChips.length > 1 ? 'es' : ''}</span>}
-                    <button type="button" onClick={() => setShowCcBcc(v => !v)} className="ml-auto text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+                    <button type="button" onClick={() => setShowCcBcc(v => !v)} className="ml-auto py-1.5 text-sm font-medium text-brand-700 hover:underline flex items-center gap-1">
                       CC / BCC <ChevronDown className={`h-3 w-3 transition-transform ${showCcBcc ? 'rotate-180' : ''}`} />
                     </button>
                   </div>
@@ -1087,7 +1216,7 @@ export default function AdminEmailPage() {
             </div>
 
             {/* Editor */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+            <div className="bg-white rounded-2xl border border-surface-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-semibold text-gray-700">Message</span>
                 {provider === 'resend' && (
@@ -1096,7 +1225,7 @@ export default function AdminEmailPage() {
                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-brand-700 border border-brand-200 rounded-lg hover:bg-brand-50 transition-colors">
                       <Layers className="h-3.5 w-3.5" /> Templates
                     </button>
-                    <button onClick={() => setPreview(v => !v)} className="text-xs text-brand-700 font-medium hover:text-brand-800">
+                    <button onClick={() => setPreview(v => !v)} className="px-2 py-1.5 text-sm text-brand-700 font-bold hover:underline">
                       {preview ? 'Edit' : 'Preview'}
                     </button>
                   </div>
@@ -1113,7 +1242,7 @@ export default function AdminEmailPage() {
                     value={textBody}
                     onChange={e => setTextBody(e.target.value)}
                     placeholder={`XCEL360 · June 27, 2026\n\nHi [First Name],\n\nWrite your email here...\n\nSee you there!\nThe Xcel360 Team`}
-                    className="w-full min-h-[340px] px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-800 outline-none focus:ring-2 focus:ring-purple-500 resize-y leading-relaxed"
+                    className="w-full min-h-[340px] px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-800 outline-none focus:ring-2 focus:ring-brand-500 resize-y leading-relaxed"
                     spellCheck
                   />
                   <p className="text-xs text-gray-300 mt-1.5">
@@ -1122,30 +1251,44 @@ export default function AdminEmailPage() {
                 </div>
               ) : (
                 preview
-                  ? <div className="min-h-[280px] border border-gray-200 rounded-xl p-4 overflow-auto text-sm" dangerouslySetInnerHTML={{ __html: htmlBody }} />
+                  ? <EmailFrame html={htmlBody} className="h-[480px]" />
                   : <RichTextEditor key={editorKey} value={htmlBody} onChange={setHtmlBody} />
               )}
             </div>
 
             {/* Attachments */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+            <div className="bg-white rounded-2xl border border-surface-200 p-4">
               <p className="text-sm font-semibold text-gray-700 mb-3">Attachments</p>
               <AttachmentUploader attachments={attachments} onAdd={a => setAttachments(p => [...p, a])} onRemove={url => setAttachments(p => p.filter(a => a.url !== url))} />
             </div>
 
             {/* Test send */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-              <p className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2"><FlaskConical className="h-4 w-4 text-amber-500" /> Test Send</p>
+            <div className="bg-white rounded-2xl border border-surface-200 p-4">
+              <p className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2"><FlaskConical className="h-4 w-4 text-brand-500" /> Test Send</p>
               <div className="flex gap-2">
                 <input value={testEmail} onChange={e => setTestEmail(e.target.value)} placeholder="your@email.com"
-                  className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  className="min-w-0 flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
                 <button onClick={handleTestSend} disabled={testSending || !testEmail.trim()}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 disabled:opacity-50 transition-colors whitespace-nowrap">
+                  className="flex items-center gap-2 px-4 py-2.5 bg-brand-500 text-white rounded-xl text-sm font-semibold hover:bg-brand-600 disabled:opacity-50 transition-colors whitespace-nowrap">
                   {testSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
                   Send Test
                 </button>
               </div>
               <p className="text-xs text-gray-400 mt-1.5">Sends to you only with a [TEST] prefix  -  not logged as a campaign.</p>
+            </div>
+
+            {/* Actions */}
+            <div className="grid gap-2 sm:grid-cols-[1.6fr_1fr]">
+              <button onClick={handleSend} disabled={sending || savingDraft || !ready}
+                className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 text-white rounded-xl font-semibold hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {sending ? 'Sending…' : 'Send email'}
+              </button>
+              <button onClick={handleSaveDraft} disabled={sending || savingDraft || !subject.trim()}
+                className="w-full flex items-center justify-center gap-2 py-3 border border-gray-200 text-gray-600 rounded-xl font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm">
+                {savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {savingDraft ? 'Saving…' : draftId ? 'Save draft' : 'Save as draft'}
+              </button>
             </div>
           </div>
 
@@ -1153,11 +1296,11 @@ export default function AdminEmailPage() {
           <div className="space-y-4">
             {/* Templates quick load */}
             {templates.length > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+              <div className="bg-white rounded-2xl border border-surface-200 p-4">
                 <p className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2"><BookOpen className="h-4 w-4 text-brand-600" /> Load Template</p>
                 <div className="space-y-1.5">
                   {templates.slice(0, 5).map(t => (
-                    <button key={t.id} onClick={() => loadTemplate(t)}
+                    <button key={t.id} onClick={() => applyTemplate(t.subject, t.htmlBody)}
                       className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-brand-50 rounded-lg transition-colors text-sm text-gray-700 hover:text-brand-700">
                       <BookOpen className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                       <span className="truncate flex-1">{t.name}</span>
@@ -1169,7 +1312,7 @@ export default function AdminEmailPage() {
             )}
 
             {/* Audience */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+            <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Audience group</label>
               <div className="space-y-2">
                 {AUDIENCE_OPTIONS.map(opt => (
@@ -1208,12 +1351,12 @@ export default function AdminEmailPage() {
             </div>
 
             {/* Send settings */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+            <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Send settings</label>
               {provider === 'sendchamp' ? (
-                <div className="flex items-start gap-2 p-3 bg-purple-50 rounded-xl border border-purple-100">
-                  <CheckCircle className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                  <p className="text-xs text-purple-700 font-medium">SendChamp sends all emails at once  -  no daily limit applies.</p>
+                <div className="flex items-start gap-2 p-3 bg-brand-50 rounded-xl border border-brand-100">
+                  <CheckCircle className="h-4 w-4 text-brand-600 shrink-0 mt-0.5" />
+                  <p className="text-xs text-brand-700 font-medium">SendChamp sends all emails at once  -  no daily limit applies.</p>
                 </div>
               ) : (
                 <>
@@ -1226,16 +1369,16 @@ export default function AdminEmailPage() {
                       <label className="block text-xs font-medium text-gray-600 mb-1.5">Daily limit <span className="text-gray-400">(max 100 free plan)</span></label>
                       <input type="number" min={1} max={100} value={dailyLimit} onChange={e => setDailyLimit(Math.min(100, Math.max(1, Number(e.target.value))))}
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                      <p className="text-xs text-gray-400 mt-1.5">Remaining emails continue at 7am each day.</p>
+                      <p className="text-xs text-gray-400 mt-1.5">The rest continue every morning.</p>
                     </div>
                   )}
-                  {sendAll && <p className="text-xs text-amber-600 bg-amber-50 rounded-lg p-3">Free plan limit is 100/day. Remaining will continue via daily cron.</p>}
+                  {sendAll && <p className="text-xs text-brand-600 bg-brand-50 rounded-lg p-3">The free plan sends 100 a day. The rest continue every morning.</p>}
                 </>
               )}
             </div>
 
             {/* Sending provider */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+            <div className="bg-white rounded-2xl border border-surface-200 p-5">
               <label className="block text-sm font-semibold text-gray-700 mb-3">Sending provider</label>
               <div className="space-y-2">
                 <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'resend' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
@@ -1249,8 +1392,8 @@ export default function AdminEmailPage() {
                     <p className="text-xs text-gray-500">Free tier · 100/day · transactional</p>
                   </div>
                 </label>
-                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'sendchamp' ? 'border-purple-500 bg-purple-50' : 'border-gray-100 hover:border-gray-200'}`}>
-                  <input type="radio" name="provider" value="sendchamp" checked={provider === 'sendchamp'} onChange={() => setProvider('sendchamp')} className="mt-0.5 text-purple-600" />
+                <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${provider === 'sendchamp' ? 'border-brand-500 bg-brand-50' : 'border-gray-100 hover:border-gray-200'}`}>
+                  <input type="radio" name="provider" value="sendchamp" checked={provider === 'sendchamp'} onChange={() => setProvider('sendchamp')} className="mt-0.5 text-brand-600" />
                   <div>
                     <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
                       SendChamp
@@ -1264,7 +1407,7 @@ export default function AdminEmailPage() {
             </div>
 
             {/* Save template */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+            <div className="bg-white rounded-2xl border border-surface-200 p-4">
               {!showSaveTemplate
                 ? <button onClick={() => setShowSaveTemplate(true)} className="w-full flex items-center justify-center gap-2 py-2.5 border border-dashed border-gray-200 text-gray-500 rounded-xl text-sm hover:border-brand-300 hover:text-brand-700 transition-colors">
                     <Save className="h-4 w-4" /> Save as Template
@@ -1285,61 +1428,30 @@ export default function AdminEmailPage() {
               }
             </div>
 
-            {/* Actions */}
-            <div className="space-y-2">
-              <button onClick={handleSend} disabled={sending || savingDraft || !subject.trim() || !htmlBody.trim()}
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 text-white rounded-xl font-semibold hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {sending ? 'Sending…' : 'Send Campaign'}
-              </button>
-              <button onClick={handleSaveDraft} disabled={sending || savingDraft || !subject.trim()}
-                className="w-full flex items-center justify-center gap-2 py-3 border border-gray-200 text-gray-600 rounded-xl font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm">
-                {savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {savingDraft ? 'Saving…' : 'Save as Draft'}
-              </button>
-            </div>
           </div>
         </div>
+        </>
       )}
 
-      {/* ── Campaigns ── */}
-      {tab === 'campaigns' && (
-        <div className="space-y-6">
-          {activeCampaigns.length > 0 && (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Active</h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={async () => {
-                      const res = await fetch('/api/admin/email/resume', { method: 'POST' })
-                      const d = await res.json()
-                      if (res.ok) { toast.success(`Resumed  -  sent ${d.results?.reduce((s: number, r: any) => s + r.sent, 0) ?? 0} emails`); loadCampaigns() }
-                      else toast.error(d.error ?? 'Resume failed')
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors">
-                    <RotateCcw className="h-3 w-3" /> Resume Batch Now
-                  </button>
-                  <button onClick={loadCampaigns} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"><RefreshCw className="h-3 w-3" /> Refresh</button>
-                </div>
-              </div>
-              <div className="space-y-3">{activeCampaigns.map(c => <CampaignCard key={c.id} campaign={c} onAction={loadCampaigns} onView={() => setViewingCampaign(c)} />)}</div>
-            </div>
-          )}
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">{activeCampaigns.length > 0 ? 'History' : 'All Campaigns'}</h2>
-            {loadingCampaigns
-              ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>
-              : campaigns.filter(c => c.status !== 'SENDING').length === 0 && activeCampaigns.length === 0
-              ? <div className="text-center py-16 bg-white rounded-2xl border border-gray-100">
-                  <Mail className="h-10 w-10 mx-auto text-gray-200 mb-3" />
-                  <p className="text-gray-500 font-medium">No campaigns yet</p>
-                  <button onClick={() => setTab('compose')} className="mt-4 text-brand-700 text-sm font-medium">Compose now →</button>
-                </div>
-              : <div className="space-y-3">{campaigns.filter(c => c.status !== 'SENDING').map(c => <CampaignCard key={c.id} campaign={c} onAction={loadCampaigns} onView={() => setViewingCampaign(c)} />)}</div>
-            }
+      {tab === 'drafts' && cards(drafts, <Empty title="No drafts" text="Emails you save before sending are kept here." action={<button onClick={() => setTab('compose')} className={btnMain}>Write an email</button>} />)}
+
+      {tab === 'outbox' && (
+        <>
+          {outbox.length > 0 && <p className="mb-4 text-[15px] text-ink-600">These emails are still going out. Each morning the next group is sent.</p>}
+          {cards(outbox, <Empty title="Nothing is waiting to send" text="Large emails that go out over several days show here." action={<button onClick={() => setTab('history')} className={btnLight}>See sent emails</button>} />)}
+        </>
+      )}
+
+      {tab === 'history' && (
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Chips value={historyFilter} onChange={setHistoryFilter} options={[{ id: 'ALL', label: 'All' }, { id: 'COMPLETED', label: 'Sent' }, { id: 'FAILED', label: 'Failed' }, { id: 'CANCELLED', label: 'Stopped' }]} />
+            <SearchBox value={historySearch} onChange={setHistorySearch} label="Search by subject" />
           </div>
-        </div>
+          {cards(shownHistory, history.length > 0
+            ? <Empty title="No emails match" text="Try another word or choose All." />
+            : <Empty title="No emails sent yet" text="Everything you send is kept here." action={<button onClick={() => setTab('compose')} className={btnMain}>Write an email</button>} />)}
+        </>
       )}
 
       {/* ── Templates ── */}
@@ -1359,7 +1471,7 @@ export default function AdminEmailPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {BASE_TEMPLATES.map(t => (
                 <div key={t.name}
-                  onClick={() => { loadBaseTemplate(t.subject, t.html); setTab('compose') }}
+                  onClick={() => applyTemplate(t.subject, t.html)}
                   className="border border-gray-100 rounded-2xl overflow-hidden hover:border-brand-400 hover:shadow-md transition-all cursor-pointer group">
                   <div className="p-3 bg-gray-50 group-hover:bg-brand-50 transition-colors">
                     <TemplateThumbnail type={t.preview} />
@@ -1389,14 +1501,14 @@ export default function AdminEmailPage() {
                 </div>
               : <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {templates.map(t => (
-                    <div key={t.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
+                    <div key={t.id} className="bg-white rounded-2xl border border-surface-200 p-5 flex flex-col gap-3">
                       <div>
                         <p className="font-semibold text-gray-900 truncate">{t.name}</p>
                         <p className="text-xs text-gray-400 mt-0.5 truncate">{t.subject || 'No subject'}</p>
                         <p className="text-xs text-gray-300 mt-1">{new Date(t.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                       </div>
                       <div className="flex gap-2 mt-auto">
-                        <button onClick={() => loadTemplate(t)}
+                        <button onClick={() => applyTemplate(t.subject, t.htmlBody)}
                           className="flex-1 py-2 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors">
                           Use Template
                         </button>
@@ -1417,72 +1529,62 @@ export default function AdminEmailPage() {
         </div>
       )}
 
-      {/* ── Log ── */}
       {tab === 'log' && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">{logTotal.toLocaleString()} total log entries</p>
-            <button onClick={() => loadLog(logPage)} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"><RefreshCw className="h-3 w-3" /> Refresh</button>
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Chips value={logStatus} onChange={setLogStatus} options={[{ id: 'ALL', label: 'All' }, { id: 'SENT', label: 'Sent' }, { id: 'FAILED', label: 'Failed' }]} />
+            <SearchBox value={log.q} onChange={log.setQ} label="Search by email address" />
           </div>
-          {loadingLog
-            ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>
-            : logs.length === 0
-            ? <div className="text-center py-16 bg-white rounded-2xl border border-gray-100">
-                <Mail className="h-10 w-10 mx-auto text-gray-200 mb-3" />
-                <p className="text-gray-500 font-medium">No log entries yet</p>
-                <p className="text-sm text-gray-400 mt-1">Logs are created when emails are sent.</p>
-              </div>
+          {log.error ? <Empty title="Could not load the delivery log" text="Refresh the page to try again." />
+            : !log.data ? <Spinner />
+            : log.data.rows.length === 0 ? <Empty title="Nothing here" text="Each address you send to is listed here with its result." />
             : <>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b border-gray-100">
-                      <tr>
-                        <th className="text-left px-4 py-3 font-medium text-gray-600">Recipient</th>
-                        <th className="text-left px-4 py-3 font-medium text-gray-600 hidden md:table-cell">Campaign</th>
-                        <th className="text-left px-4 py-3 font-medium text-gray-600">Status</th>
-                        <th className="text-left px-4 py-3 font-medium text-gray-600 hidden lg:table-cell">Sent at</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {logs.map(l => (
-                        <tr key={l.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-gray-700 font-medium">{l.to}</td>
-                          <td className="px-4 py-3 text-gray-500 text-xs hidden md:table-cell font-mono">{l.campaignId.slice(-8)}</td>
-                          <td className="px-4 py-3">
-                            {l.status === 'SENT'
-                              ? <span className="inline-flex items-center gap-1 text-xs text-green-700 font-medium"><CheckCircle className="h-3 w-3" /> Sent</span>
-                              : <span className="inline-flex items-center gap-1 text-xs text-red-600 font-medium" title={l.error ?? ''}><AlertCircle className="h-3 w-3" /> Failed</span>
-                            }
-                          </td>
-                          <td className="px-4 py-3 text-gray-400 text-xs hidden lg:table-cell">{new Date(l.sentAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {logPages > 1 && (
-                  <div className="flex items-center justify-between mt-4 px-1">
-                    <p className="text-sm text-gray-500">Page {logPage} of {logPages}</p>
-                    <div className="flex gap-2">
-                      <button onClick={() => { const p = Math.max(1, logPage - 1); setLogPage(p); loadLog(p) }} disabled={logPage === 1}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40">
-                        <ChevronLeft className="h-4 w-4" /> Prev
-                      </button>
-                      <button onClick={() => { const p = Math.min(logPages, logPage + 1); setLogPage(p); loadLog(p) }} disabled={logPage === logPages}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40">
-                        Next <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-          }
-        </div>
+                <p className="mb-2 text-sm text-ink-500">{log.data.total.toLocaleString('en')} results</p>
+                <ul className="divide-y divide-surface-100 rounded-2xl border border-surface-200">
+                  {log.data.rows.map(l => (
+                    <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 sm:px-5">
+                      <span className="min-w-0">
+                        <span className="block break-all font-medium text-ink-900">{l.to}</span>
+                        <span className="block text-sm text-ink-500">{campaigns.find(c => c.id === l.campaignId)?.subject ?? 'Deleted email'}</span>
+                        {l.error && <span className="block text-sm text-red-700">{l.error === '[object Object]' ? 'The reason was not recorded' : l.error}</span>}
+                      </span>
+                      <span className="text-sm text-ink-500">
+                        <span className={`font-bold ${l.status === 'SENT' ? 'text-emerald-700' : 'text-red-700'}`}>{l.status === 'SENT' ? 'Sent' : 'Failed'}</span>, {new Date(l.sentAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Pager page={log.page} pages={log.data.pages} setPage={log.setPage} />
+              </>}
+        </>
+      )}
+
+      {tab === 'unsubscribed' && (
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[15px] text-ink-600">These people asked for no more emails. They are skipped every time.</p>
+            <SearchBox value={unsubscribed.q} onChange={unsubscribed.setQ} label="Search by email address" />
+          </div>
+          {unsubscribed.error ? <Empty title="Could not load the list" text="Refresh the page to try again." />
+            : !unsubscribed.data ? <Spinner />
+            : unsubscribed.data.rows.length === 0 ? <Empty title={unsubscribed.q ? 'No one matches' : 'No one has unsubscribed'} text="Anyone who uses the unsubscribe link is listed here." />
+            : <>
+                <ul className="divide-y divide-surface-100 rounded-2xl border border-surface-200">
+                  {unsubscribed.data.rows.map(u => (
+                    <li key={u.id} className="flex flex-wrap justify-between gap-x-4 px-4 py-3 sm:px-5">
+                      <span className="break-all font-medium text-ink-900">{u.email}</span>
+                      <span className="text-sm text-ink-500">{shortDate(u.createdAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Pager page={unsubscribed.page} pages={unsubscribed.data.pages} setPage={unsubscribed.setPage} />
+              </>}
+        </>
       )}
 
       {showGallery && (
         <TemplateGallery
-          onSelect={loadBaseTemplate}
+          onSelect={applyTemplate}
           onClose={() => setShowGallery(false)}
         />
       )}
@@ -1500,13 +1602,7 @@ export default function AdminEmailPage() {
         <CampaignPreviewModal
           campaign={viewingCampaign}
           onClose={() => setViewingCampaign(null)}
-          onEditResend={(subject, htmlBody) => {
-            setSubject(subject)
-            setHtmlBody(htmlBody)
-            setEditorKey(k => k + 1)
-            setTab('compose')
-            toast.success('Loaded  -  edit and resend as a new campaign')
-          }}
+          onEditResend={() => fillCompose(viewingCampaign)}
         />
       )}
     </div>

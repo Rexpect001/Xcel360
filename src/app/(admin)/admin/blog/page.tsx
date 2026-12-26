@@ -326,7 +326,7 @@ export default function AdminBlogPage() {
           <button
             onClick={() => handleBulkAction('unpublish')}
             disabled={bulkLoading}
-            className="flex items-center gap-1.5 text-sm font-medium text-yellow-400 hover:text-yellow-300 disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1.5 text-sm font-medium text-brand-400 hover:text-brand-300 disabled:opacity-50 transition-colors"
           >
             <EyeOff className="h-4 w-4" />
             Unpublish

@@ -105,13 +105,13 @@ export default function AdminCommentsPage() {
       ) : (
         <ul className="space-y-3">
           {rows.map((c) => (
-            <li key={c.id} className={cn('bg-white rounded-2xl border p-4 sm:p-5', c.hidden ? 'border-amber-200 bg-amber-50/40' : 'border-gray-100')}>
+            <li key={c.id} className={cn('bg-white rounded-2xl border p-4 sm:p-5', c.hidden ? 'border-brand-200 bg-brand-50/40' : 'border-gray-100')}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                 <span className="font-semibold text-gray-900 text-sm">{c.user.name ?? 'No name'}</span>
                 <span className="break-all">{c.user.email}</span>
                 <span>{formatDistanceToNow(new Date(c.createdAt), { addSuffix: true })}</span>
                 {c.parentId && <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 font-semibold">Reply</span>}
-                {c.hidden && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Hidden{c.hiddenReason === 'REPORTS' ? ' by reports' : ''}</span>}
+                {c.hidden && <span className="px-1.5 py-0.5 rounded bg-brand-100 text-brand-800 font-semibold">Hidden{c.hiddenReason === 'REPORTS' ? ' by reports' : ''}</span>}
                 {c.reportCount > 0 && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-semibold">
                     <Flag className="h-3 w-3" /> {c.reportCount} report{c.reportCount === 1 ? '' : 's'}

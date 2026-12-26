@@ -305,8 +305,8 @@ export default function SiteSettingsPage() {
         <section className="bg-white rounded-2xl border border-slate-100 p-6">
           <div className="flex items-start justify-between gap-6 mb-4">
             <div className="flex items-start gap-4">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${adEnabled ? 'bg-amber-50' : 'bg-slate-100'}`}>
-                <BadgePercent size={18} className={adEnabled ? 'text-amber-600' : 'text-slate-400'} />
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${adEnabled ? 'bg-brand-50' : 'bg-slate-100'}`}>
+                <BadgePercent size={18} className={adEnabled ? 'text-brand-600' : 'text-slate-400'} />
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1">
@@ -402,12 +402,12 @@ export default function SiteSettingsPage() {
                 <p className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1.5">
                   <Eye size={12} /> Preview
                 </p>
-                <div className="rounded-2xl border border-amber-200/70 bg-gradient-to-r from-amber-50 via-white to-brand-50 p-4 flex items-center gap-4">
-                  <div className="w-10 h-10 shrink-0 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                <div className="rounded-2xl border border-brand-200/70 bg-gradient-to-r from-brand-50 via-white to-brand-50 p-4 flex items-center gap-4">
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
                     <Megaphone size={18} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600/80">Sponsored</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-brand-600/80">Sponsored</p>
                     <p className="font-bold text-slate-900 text-sm truncate">{adTitle}</p>
                     {adText && <p className="text-xs text-slate-500 truncate">{adText}</p>}
                   </div>

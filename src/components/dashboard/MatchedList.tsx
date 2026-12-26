@@ -3,17 +3,19 @@
 import { useState } from 'react'
 import { Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import OpportunityCard, { type CardOpportunity } from '@/components/opportunities/OpportunityCard'
+import type { CardOpportunity } from '@/components/opportunities/OpportunityCard'
+import MatchCard from '@/components/dashboard/MatchCard'
 import { track } from '@/lib/track'
 
 type Match = CardOpportunity & { score: number; reasons: string[] }
 
 /**
- * The dashboard's matched scholarships, each with a "Not for me" button.
+ * The dashboard's matches as cards, each with a "Not for me" button.
  * Hiding one teaches the recommender: it won't come back, and similar ones rank lower.
  */
-export default function MatchedList({ items, surface = 'dashboard' }: { items: Match[]; surface?: string }) {
+export default function MatchedList({ items, surface = 'dashboard', initial = 6 }: { items: Match[]; surface?: string; initial?: number }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const [all, setAll] = useState(false)
 
   const dismiss = (opp: Match, position: number) => {
     setHidden((h) => new Set(h).add(opp.id))
@@ -38,15 +40,24 @@ export default function MatchedList({ items, surface = 'dashboard' }: { items: M
   }
 
   const visible = items.filter((o) => !hidden.has(o.id))
+  // Hiding a match brings the next one in, so the grid stays full
+  const shown = new Set((all ? visible : visible.slice(0, initial)).map((o) => o.id))
   if (!visible.length) {
     return <div className="dash-panel p-10 text-center text-ink-500">You&apos;ve hidden all of these. Refresh for new matches.</div>
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {items.map((opp, i) => hidden.has(opp.id) ? null : (
-        <OpportunityCard key={opp.id} opp={opp} match={opp.score} from={surface} onDismiss={() => dismiss(opp, i)} />
+    <>
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {items.map((opp, i) => !shown.has(opp.id) ? null : (
+        <MatchCard key={opp.id} opp={opp} reasons={opp.reasons} from={surface} onDismiss={() => dismiss(opp, i)} />
       ))}
-    </div>
+    </ul>
+    {!all && visible.length > initial && (
+      <button type="button" onClick={() => setAll(true)} className="mt-4 w-full rounded-xl border border-surface-300 py-3 text-sm font-bold text-brand-700 hover:bg-brand-50">
+        Show {visible.length - initial} more
+      </button>
+    )}
+    </>
   )
 }

@@ -60,13 +60,13 @@ export default function DeadlinesPage() {
                 <div className="flex flex-col items-center">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                      isUrgent ? 'bg-red-100' : isModerate ? 'bg-orange-100' : 'bg-green-100'
+                      isUrgent ? 'bg-red-100' : isModerate ? 'bg-brand-100' : 'bg-green-100'
                     }`}
                   >
                     {isUrgent ? (
                       <AlertTriangle className="h-5 w-5 text-red-600" />
                     ) : (
-                      <Clock className={`h-5 w-5 ${isModerate ? 'text-orange-600' : 'text-green-600'}`} />
+                      <Clock className={`h-5 w-5 ${isModerate ? 'text-brand-600' : 'text-green-600'}`} />
                     )}
                   </div>
                   {i < upcoming.length - 1 && <div className="w-0.5 bg-surface-200 flex-1 my-1 min-h-4" />}
@@ -75,7 +75,7 @@ export default function DeadlinesPage() {
                 {/* Card */}
                 <div
                   className={`flex-1 bg-white rounded-2xl border p-5 mb-2 ${
-                    isUrgent ? 'border-red-200' : isModerate ? 'border-orange-200' : 'border-surface-200'
+                    isUrgent ? 'border-red-200' : isModerate ? 'border-brand-200' : 'border-surface-200'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -86,14 +86,14 @@ export default function DeadlinesPage() {
                     <div className="text-right flex-shrink-0">
                       <div
                         className={`text-2xl font-bold ${
-                          isUrgent ? 'text-red-600' : isModerate ? 'text-orange-600' : 'text-green-600'
+                          isUrgent ? 'text-red-600' : isModerate ? 'text-brand-600' : 'text-green-600'
                         }`}
                       >
                         {days}
                       </div>
                       <div
                         className={`text-xs ${
-                          isUrgent ? 'text-red-500' : isModerate ? 'text-orange-500' : 'text-green-500'
+                          isUrgent ? 'text-red-500' : isModerate ? 'text-brand-500' : 'text-green-500'
                         }`}
                       >
                         days left

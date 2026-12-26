@@ -220,7 +220,7 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
                     <td className="text-slate-700">{p.packId}</td>
                     <td className="text-right tabular-nums">{p.credits.toLocaleString()}</td>
                     <td className={cn('text-right tabular-nums', p.channel === PLAY_TEST_CHANNEL ? 'text-slate-400 line-through' : 'font-semibold')}>{formatNaira(p.amount / 100)}</td>
-                    <td className="text-slate-500">{p.channel === PLAY_TEST_CHANNEL && <span className="mr-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Test</span>}{p.provider === 'google_play' ? 'Google Play' : `Paystack${p.channel ? ` (${p.channel})` : ''}`}</td>
+                    <td className="text-slate-500">{p.channel === PLAY_TEST_CHANNEL && <span className="mr-1.5 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">Test</span>}{p.provider === 'google_play' ? 'Google Play' : `Paystack${p.channel ? ` (${p.channel})` : ''}`}</td>
                     <td className="text-xs text-slate-400 font-mono truncate max-w-[160px]">{p.reference}</td>
                   </tr>
                 ))}

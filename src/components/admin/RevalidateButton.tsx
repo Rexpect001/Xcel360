@@ -20,14 +20,12 @@ export default function RevalidateButton() {
     <button
       onClick={handleClick}
       disabled={state === 'loading'}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all
-        disabled:opacity-60
-        bg-brand-600 text-white hover:bg-brand-700"
+      className="btn-light !px-5 disabled:opacity-60"
     >
       {state === 'done' ? (
-        <><CheckCircle className="h-4 w-4" /> Cache Flushed</>
+        <><CheckCircle className="h-4 w-4" /> Pages refreshed</>
       ) : (
-        <><RefreshCw className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} /> Flush Cache Now</>
+        <><RefreshCw className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} /> Refresh pages</>
       )}
     </button>
   )

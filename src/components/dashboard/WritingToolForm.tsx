@@ -525,7 +525,7 @@ function DraftChecks({
         {checks.map((c) => (
           <li key={c.code} className="flex gap-2 text-xs leading-relaxed">
             {c.level === 'warn'
-              ? <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+              ? <AlertTriangle className="h-4 w-4 text-brand-600 flex-shrink-0" />
               : <Info className="h-4 w-4 text-brand-600 flex-shrink-0" />}
             <div>
               <p className="text-ink-700">{c.message}</p>

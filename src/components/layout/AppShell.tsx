@@ -15,8 +15,8 @@ import {
   LayoutDashboard, Bookmark, FileText, Calendar, Bell, UserCircle,
   GraduationCap, BookOpen, Users2, CalendarDays, BookMarked, Briefcase,
   Award, UserCheck, Users, BarChart3, Activity, FolderOpen, Settings,
-  ContactRound, Mail, BadgeCheck, LogOut, Menu, X, ArrowLeft, ShieldCheck,
-  SquareKanban, PenLine, LibraryBig, Headset, Sparkles, ChevronDown, Search, Coins, MessageCircle,
+  ContactRound, Mail, BadgeCheck, LogOut, X, ArrowLeft, ShieldCheck,
+  SquareKanban, PenLine, LibraryBig, Headset, Sparkles, ChevronDown, Search, Coins, MessageCircle, Rocket, MoreHorizontal, Home,
   type LucideIcon,
 } from 'lucide-react'
 import Logo from '@/components/brand/Logo'
@@ -55,6 +55,8 @@ const ICONS = {
   coins: Coins,
   search: Search,
   message: MessageCircle,
+  rocket: Rocket,
+  home: Home,
 } as const
 
 export type IconKey = keyof typeof ICONS
@@ -74,6 +76,8 @@ export interface NavItem {
   badge?: 'PRO' | 'NEW'
   /** Unread count shown as a pill (e.g. notifications). Hidden when 0. */
   count?: number
+  /** Short text at the end of the row (e.g. the credit balance). */
+  value?: string
   /** Sub-pages rendered as a collapsible tree under this item. */
   children?: NavChild[]
 }
@@ -81,6 +85,8 @@ export interface NavItem {
 export interface NavGroup {
   title: string
   items: NavItem[]
+  /** Kept at the foot of the menu, always in view. */
+  pinned?: boolean
 }
 
 interface AppShellProps {
@@ -99,10 +105,14 @@ interface AppShellProps {
   }
   /** Optional link rendered above the sign-out button (e.g. back to dashboard). */
   backLink?: { href: string; label: string }
-  /** Optional promo card at the foot of the sidebar (e.g. Upgrade to Pro). */
-  promo?: { title: string; text: string; href: string; cta: string }
+  /** Main pages shown as buttons along the bottom on phones; "More" opens the full menu. */
+  tabs: NavItem[]
   /** Bell with unread count in the mobile top bar. */
   bell?: { href: string; count?: number }
+  /** Text link in the phone top bar (credits, or back to the student view). */
+  topLink?: { href: string; label: string }
+  /** Where the user's name at the foot of the menu goes. */
+  profileHref?: string
   showSignOut?: boolean
   children: React.ReactNode
 }
@@ -119,7 +129,7 @@ function Badge({ kind }: { kind: 'PRO' | 'NEW' }) {
 function CountPill({ count, label }: { count?: number; label: string }) {
   if (!count) return null
   return (
-    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold leading-5 text-center tabular-nums" aria-label={`${count} unread ${label.toLowerCase()}`}>
+    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand-600 text-white text-[11px] font-bold leading-5 text-center tabular-nums" aria-label={`${count} unread ${label.toLowerCase()}`}>
       {count > 99 ? '99+' : count}
     </span>
   )
@@ -136,18 +146,19 @@ function NavEntry({ item }: { item: NavItem }) {
 
   const rowCls = (active: boolean) =>
     cn(
-      'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] font-medium transition-all w-full',
+      'relative flex items-center gap-3 px-3 py-2.5 md:py-2 rounded-lg text-[15px] font-medium transition-colors w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500',
       active
-        ? 'bg-brand-600 text-white font-semibold shadow-accent'
+        ? "bg-brand-100 text-brand-800 font-bold before:content-[''] before:absolute before:-left-3 before:inset-y-2 before:w-1 before:rounded-r before:bg-brand-600"
         : 'text-ink-600 hover:bg-surface-50 hover:text-ink-900'
     )
 
   if (!item.children?.length) {
     return (
       <Link href={item.href} aria-current={selfActive ? 'page' : undefined} className={rowCls(selfActive)}>
-        <Icon className={cn('h-[18px] w-[18px] shrink-0', selfActive ? 'text-accent-200' : 'text-ink-400')} />
+        <Icon className={cn('h-[18px] w-[18px] shrink-0', selfActive ? 'text-brand-700' : 'text-ink-500')} />
         <span className="flex-1 truncate">{item.label}</span>
         <CountPill count={item.count} label={item.label} />
+        {item.value && <span className="text-sm font-bold text-brand-700 tabular-nums">{item.value}</span>}
         {item.badge && <Badge kind={item.badge} />}
       </Link>
     )
@@ -156,11 +167,11 @@ function NavEntry({ item }: { item: NavItem }) {
   return (
     <div>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={rowCls(selfActive || childActive)}>
-        <Icon className={cn('h-[18px] w-[18px] shrink-0', selfActive || childActive ? 'text-accent-200' : 'text-ink-400')} />
+        <Icon className={cn('h-[18px] w-[18px] shrink-0', selfActive || childActive ? 'text-brand-700' : 'text-ink-500')} />
         <span className="flex-1 truncate text-left">{item.label}</span>
         <CountPill count={item.count} label={item.label} />
         {item.badge && <Badge kind={item.badge} />}
-        <ChevronDown className={cn('h-4 w-4 transition-transform', selfActive || childActive ? 'text-brand-100' : 'text-ink-400', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 transition-transform', selfActive || childActive ? 'text-brand-700' : 'text-ink-400', open && 'rotate-180')} />
       </button>
       {open && (
         <ul className="ml-[21px] mt-1 mb-1.5 border-l border-surface-300">
@@ -188,13 +199,21 @@ function NavEntry({ item }: { item: NavItem }) {
   )
 }
 
+const tabCls = (active: boolean) =>
+  cn(
+    'flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-xs',
+    active ? 'bg-brand-100 font-bold text-brand-800' : 'text-ink-600',
+  )
+
 export default function AppShell({
   brandTag,
   navGroups,
   user,
   backLink,
-  promo,
+  tabs,
   bell,
+  topLink,
+  profileHref,
   showSignOut = true,
   children,
 }: AppShellProps) {
@@ -204,10 +223,13 @@ export default function AppShell({
   // Close the mobile drawer on navigation
   useEffect(() => { setMobileOpen(false) }, [pathname])
 
-  // Lock body scroll while the drawer is open
+  // While the phone menu is open: no scrolling behind it, and Escape closes it
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false) }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey) }
   }, [mobileOpen])
 
   const sidebar = (mobile = false) => (
@@ -230,10 +252,10 @@ export default function AppShell({
 
       {/* Nav groups */}
       <div className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-4 pt-1">
-        {navGroups.map((group, gi) => (
-          <div key={group.title} className={cn(gi > 0 && 'mt-6')}>
-            <p className="text-[11px] font-bold text-ink-400 uppercase tracking-[0.14em] px-3 mb-2">{group.title}</p>
-            <nav className="space-y-1" aria-label={group.title}>
+        {navGroups.filter((g) => !g.pinned).map((group, gi) => (
+          <div key={group.title || 'main'} className={cn(gi > 0 && 'mt-5 md:mt-4')}>
+            {group.title && <p className="text-[13px] font-medium text-ink-400 px-3 mb-1">{group.title}</p>}
+            <nav className="space-y-0.5" aria-label={group.title || 'Main'}>
               {group.items.map((item) => <NavEntry key={item.href + item.label} item={item} />)}
             </nav>
           </div>
@@ -242,21 +264,14 @@ export default function AppShell({
       </div>
 
       {/* User + footer actions */}
-      <div className="px-3 pb-3 pt-2 shrink-0 space-y-2 border-t border-surface-100">
-        {promo && (
-          <Link href={promo.href} className="block rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-3 text-white hover:to-brand-900 transition-colors">
-            <p className="flex items-center gap-2 text-sm font-semibold">
-              <span className="h-7 w-7 rounded-full bg-white/15 flex items-center justify-center shrink-0"><Sparkles className="h-3.5 w-3.5 text-accent-200" /></span>
-              <span className="min-w-0">
-                <span className="block truncate">{promo.title}</span>
-                <span className="block text-[11px] font-normal text-brand-100 truncate">{promo.text}</span>
-              </span>
-            </p>
-            <span className="mt-2.5 flex items-center justify-between rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-ink-900">{promo.cta}<ChevronDown className="h-3.5 w-3.5 -rotate-90 text-ink-400" /></span>
-          </Link>
-        )}
-        <div className="flex items-center gap-3 px-2.5 py-2 rounded-2xl bg-surface-50 ring-1 ring-surface-200">
-          <div className="w-9 h-9 bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
+      <div className="px-3 pb-3 pt-2 shrink-0 border-t border-surface-200">
+        {navGroups.filter((g) => g.pinned).map((group) => (
+          <nav key={group.title} aria-label={group.title}>
+            {group.items.map((item) => <NavEntry key={item.href} item={item} />)}
+          </nav>
+        ))}
+        <div className="flex items-center gap-3 px-2.5 py-2">
+          <div className="w-9 h-9 bg-brand-800 text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
             {user.image ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={user.image} alt="" className="h-full w-full object-cover" />
@@ -265,7 +280,9 @@ export default function AppShell({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-ink-900 truncate">{user.name}</div>
+            {profileHref
+              ? <Link href={profileHref} title="My profile" className="block truncate text-sm font-semibold text-ink-900 hover:underline">{user.name}</Link>
+              : <div className="text-sm font-semibold text-ink-900 truncate">{user.name}</div>}
             {user.badgeLabel ? (
               <span className={cn('inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded mt-0.5', user.badgeClass ?? 'bg-surface-100 text-ink-600')}>
                 {user.admin && <ShieldCheck className="h-3 w-3" />}
@@ -301,43 +318,53 @@ export default function AppShell({
   )
 
   return (
-    <div className="min-h-screen bg-surface-100 flex">
+    <div className="min-h-screen bg-white flex">
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex flex-col w-[256px] fixed top-3 bottom-3 left-3 z-30 rounded-3xl overflow-hidden ring-1 ring-surface-200 shadow-soft">
+      <aside className="hidden md:flex flex-col w-[248px] fixed inset-y-0 left-0 z-30 border-r border-surface-200">
         {sidebar()}
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Phone: the full menu slides up from the bottom */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
+        <div className="md:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-ink-950/50" onClick={() => setMobileOpen(false)} />
-          <div className="relative w-[290px] max-w-[85vw] h-full flex flex-col shadow-xl">
+          <div className="absolute inset-x-0 bottom-0 h-[85vh] rounded-t-3xl overflow-hidden shadow-xl">
             {sidebar(true)}
           </div>
         </div>
       )}
 
+      {/* Phone: main pages along the bottom */}
+      <nav aria-label="Quick menu" className="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-flow-col auto-cols-fr bg-white border-t border-surface-200 px-1 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
+        {tabs.map((t) => {
+          const Icon = ICONS[t.icon]
+          const active = matches(pathname, t.href, t.exact)
+          return (
+            <Link key={t.href} href={t.href} aria-current={active ? 'page' : undefined} className={tabCls(active)}>
+              <Icon className="h-[21px] w-[21px]" /> {t.label}
+            </Link>
+          )
+        })}
+        <button type="button" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} className={tabCls(false)}>
+          <MoreHorizontal className="h-[21px] w-[21px]" /> More
+        </button>
+      </nav>
+
       {/* Main column */}
-      <main className="md:ml-[268px] flex-1 flex flex-col min-h-screen min-w-0">
+      <main className="md:ml-[248px] overflow-x-clip flex-1 flex flex-col min-h-screen min-w-0">
         {/* Mobile top bar */}
         <div className="md:hidden sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-surface-200 px-4 h-14 flex items-center gap-3">
-          <button
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            className="p-1.5 rounded-lg hover:bg-surface-100 text-ink-700 transition-colors"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
           <Logo tag={brandTag} size="h-5" />
+          {topLink && <Link href={topLink.href} className="ml-auto py-2 text-sm font-bold text-brand-700">{topLink.label}</Link>}
           {bell && (
             <Link
               href={bell.href}
               aria-label={bell.count ? `Notifications, ${bell.count} unread` : 'Notifications'}
-              className="ml-auto relative p-2 rounded-lg text-ink-600 hover:bg-surface-100 transition-colors"
+              className={cn(!topLink && 'ml-auto', 'relative p-2 rounded-lg text-ink-600 hover:bg-surface-100 transition-colors')}
             >
               <Bell className="h-5 w-5" />
               {!!bell.count && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums">
                   {bell.count > 99 ? '99+' : bell.count}
                 </span>
               )}
@@ -345,7 +372,7 @@ export default function AppShell({
           )}
         </div>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full">{children}</div>
+        <div className="flex-1 p-4 pb-28 sm:p-6 sm:pb-28 md:pb-8 lg:p-8 max-w-[1240px] w-full">{children}</div>
       </main>
     </div>
   )

@@ -25,7 +25,7 @@ export function deadlineLabel(days: number): { text: string; color: string } {
   if (days <= 0)   return { text: 'Closed', color: 'text-gray-400 bg-gray-100' }
   if (days === 1)  return { text: '1 day left', color: 'text-red-600 bg-red-50' }
   if (days <= 7)   return { text: `${days} days left`, color: 'text-red-600 bg-red-50' }
-  if (days <= 30)  return { text: `${days} days left`, color: 'text-orange-600 bg-orange-50' }
+  if (days <= 30)  return { text: `${days} days left`, color: 'text-brand-600 bg-brand-50' }
   return { text: `${days} days left`, color: 'text-emerald-600 bg-emerald-50' }
 }
 
@@ -40,8 +40,8 @@ export function getDeadlineColor(daysLeft: number): string {
   const urgency = getDeadlineUrgency(daysLeft)
   switch (urgency) {
     case 'critical': return 'text-red-600 bg-red-50'
-    case 'urgent': return 'text-orange-600 bg-orange-50'
-    case 'moderate': return 'text-yellow-600 bg-yellow-50'
+    case 'urgent': return 'text-red-600 bg-red-50'
+    case 'moderate': return 'text-brand-600 bg-brand-50'
     default: return 'text-green-600 bg-green-50'
   }
 }
@@ -62,8 +62,8 @@ export function getFundingBadgeColor(fundingType: string): string {
   switch (fundingType) {
     case 'Fully funded': return 'bg-green-100 text-green-700'
     case 'Partial': return 'bg-brand-100 text-brand-700'
-    case 'Stipend': return 'bg-purple-100 text-purple-700'
-    case 'Tuition waiver': return 'bg-orange-100 text-orange-700'
+    case 'Stipend': return 'bg-brand-100 text-brand-700'
+    case 'Tuition waiver': return 'bg-brand-100 text-brand-700'
     default: return 'bg-gray-100 text-gray-700'
   }
 }

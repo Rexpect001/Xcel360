@@ -174,7 +174,7 @@ export default function AdminProgramsPage() {
           <div className="flex gap-2">
             <button
               onClick={() => setBulkPanel(v => !v)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${bulkPanel ? 'bg-violet-700 text-white border-violet-700' : 'bg-white text-violet-700 border-violet-200 hover:bg-violet-50'}`}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${bulkPanel ? 'bg-brand-700 text-white border-brand-700' : 'bg-white text-brand-700 border-brand-200 hover:bg-brand-50'}`}
             >
               <Upload className="h-4 w-4" />
               Bulk Import
@@ -188,7 +188,7 @@ export default function AdminProgramsPage() {
 
         {/* Bulk import panel */}
         {bulkPanel && (
-          <div className="mb-6 bg-violet-50 border border-violet-100 rounded-2xl p-5">
+          <div className="mb-6 bg-brand-50 border border-brand-100 rounded-2xl p-5">
             <h3 className="font-semibold text-gray-900 mb-1">Bulk Import Beneficiaries</h3>
             <p className="text-sm text-gray-500 mb-3">
               One person per line. Format: <code className="bg-white px-1 rounded text-xs">FirstName, Department, School</code>
@@ -196,7 +196,7 @@ export default function AdminProgramsPage() {
             <select
               value={selectedProgram}
               onChange={e => setSelectedProgram(e.target.value)}
-              className="w-full px-3 py-2 border border-violet-200 rounded-xl text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-violet-400"
+              className="w-full px-3 py-2 border border-brand-200 rounded-xl text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-brand-400"
             >
               <option value=""> -  No program (general)  - </option>
               {programs.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
@@ -206,10 +206,10 @@ export default function AdminProgramsPage() {
               value={bulkText}
               onChange={e => setBulkText(e.target.value)}
               placeholder={"Amara, Engineering, University of Lagos\nFatima, Medicine, UNILAG\nChris, Law, ABU Zaria"}
-              className="w-full px-3 py-2.5 border border-violet-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 font-mono resize-none mb-3"
+              className="w-full px-3 py-2.5 border border-brand-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 font-mono resize-none mb-3"
             />
             <div className="flex gap-3">
-              <button onClick={handleBulkImport} disabled={bulkSaving || !bulkText.trim()} className="flex items-center gap-2 bg-violet-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-violet-800 disabled:opacity-50 transition-colors">
+              <button onClick={handleBulkImport} disabled={bulkSaving || !bulkText.trim()} className="flex items-center gap-2 bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-brand-800 disabled:opacity-50 transition-colors">
                 {bulkSaving ? 'Importing...' : `Import ${bulkText.split('\n').filter(l => l.trim()).length} names`}
               </button>
               <button onClick={() => { setBulkPanel(false); setBulkText('') }} className="px-5 py-2.5 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>

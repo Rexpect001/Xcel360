@@ -4,7 +4,7 @@ import { isAdminRole, ROLE_ACCESS, ROLE_LABELS } from '@/lib/permissions'
 import type { UserRole } from '@/lib/permissions'
 import AppShell from '@/components/layout/AppShell'
 import SessionProvider from '@/components/providers/SessionProvider'
-import { adminNavGroups } from '@/lib/nav'
+import { adminNavGroups, adminTabsForRole } from '@/lib/nav'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getAuth()
@@ -19,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <AppShell
       brandTag="Admin"
       navGroups={adminNavGroups(allowedSections)}
+      tabs={adminTabsForRole(allowedSections)}
       user={{
         name: session.user.name ?? session.user.email ?? 'Admin',
         email: session.user.email ?? '',
@@ -27,7 +28,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         badgeClass: roleInfo?.color,
         admin: true,
       }}
-      backLink={{ href: '/dashboard', label: 'Back to Dashboard' }}
+      topLink={{ href: '/dashboard', label: 'Student view' }}
+      profileHref="/dashboard/profile"
+      backLink={{ href: '/dashboard', label: 'Student view' }}
       showSignOut
     >
       {children}

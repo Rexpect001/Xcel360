@@ -13,7 +13,7 @@ const variantClasses = {
   gray: 'bg-surface-100 text-surface-700',
   red: 'bg-danger-100 text-danger-700',
   purple: 'bg-indigo-100 text-indigo-700',
-  yellow: 'bg-amber-100 text-amber-700',
+  yellow: 'bg-brand-100 text-brand-700',
 }
 
 export default function Badge({ children, variant = 'blue', className }: BadgeProps) {
