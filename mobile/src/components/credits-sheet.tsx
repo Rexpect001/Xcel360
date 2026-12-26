@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, View } from 'react-native'
+import { Modal, Pressable, ScrollView, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Loading, Message, Text } from '@/components/ui'

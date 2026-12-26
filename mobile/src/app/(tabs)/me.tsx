@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { router } from '@/lib/router'
 import * as Clipboard from 'expo-clipboard'
 import { Ionicons } from '@expo/vector-icons'

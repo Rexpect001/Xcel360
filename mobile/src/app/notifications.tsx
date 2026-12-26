@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Alert, FlatList, Linking, Platform, Pressable, RefreshControl, View } from 'react-native'
+import { FlatList, Linking, Platform, Pressable, RefreshControl, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Stack } from 'expo-router'
 import { router } from '@/lib/router'
 import * as Notifications from 'expo-notifications'

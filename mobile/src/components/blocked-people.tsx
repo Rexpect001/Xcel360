@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, View } from 'react-native'
+import { View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BottomSheet } from '@/components/bottom-sheet'
 import { Avatar, Button, Loading, Message, Text } from '@/components/ui'

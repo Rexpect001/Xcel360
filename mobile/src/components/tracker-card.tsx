@@ -1,4 +1,5 @@
-import { Alert, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from '@/lib/router'
 import { Monogram, Text } from '@/components/ui'

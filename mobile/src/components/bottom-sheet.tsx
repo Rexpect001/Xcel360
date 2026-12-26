@@ -31,8 +31,7 @@ export function BottomSheet({ visible, title, hint, onClose, children }: {
 }
 
 /**
- * A list of choices plus Cancel. Use this instead of Alert.alert for more than two choices:
- * Android's alert shows three buttons at most and silently drops the rest, Cancel included.
+ * A list of choices plus Cancel. Use this instead of Alert for more than two choices.
  */
 export function OptionSheet({ visible, title, hint, options, onClose }: {
   visible: boolean; title: string; hint?: string; options: { label: string; onPress: () => void }[]; onClose: () => void

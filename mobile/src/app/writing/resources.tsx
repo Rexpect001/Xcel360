@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from 'react-native'
+import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Stack } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { Button, Card, Loading, Message, SectionHeader, Text } from '@/components/ui'

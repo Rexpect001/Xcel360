@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/lib/router'
 import { CreditsSheet } from '@/components/credits-sheet'

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Alert, Pressable, TextInput, View } from 'react-native'
+import { Pressable, TextInput, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Ionicons } from '@expo/vector-icons'
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { router } from '@/lib/router'

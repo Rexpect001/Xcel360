@@ -18,6 +18,7 @@ import { AuthProvider } from '@/providers/auth-provider'
 import { PushProvider } from '@/providers/push-provider'
 import { BillingProvider } from '@/providers/billing-provider'
 import { fonts, useColors } from '@/constants/theme'
+import { AlertHost } from '@/components/app-alert'
 import { RouterBinder } from '@/lib/router'
 
 // Hold the splash until the brand fonts are ready, so text never jumps.
@@ -48,6 +49,7 @@ export default function RootLayout() {
             <PushProvider />
             <BillingProvider />
             <Navigator />
+            <AlertHost />
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { Alert, AppState, Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { initAds } from '@/lib/ad-sdk'
 import { BILLING_METHOD, confirmPlayPurchase, useRefreshAfterPurchase } from '@/lib/billing'
 import { connectBilling, onPurchases, unfinishedPurchases } from '@/lib/play-billing'

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { AppState, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { router } from '@/lib/router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

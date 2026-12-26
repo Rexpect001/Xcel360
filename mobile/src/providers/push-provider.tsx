@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Alert, AppState, Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { router } from '@/lib/router'
 import * as Notifications from 'expo-notifications'
 import { useQueryClient } from '@tanstack/react-query'
