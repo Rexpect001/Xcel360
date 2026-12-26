@@ -7,6 +7,7 @@ import type { Prisma } from '@prisma/client'
 import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { formatNaira } from '@/lib/billing'
+import { PLAY_TEST_CHANNEL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 
 const DAY = 864e5
@@ -50,13 +51,16 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
   const ledgerWhere: Prisma.CreditEntryWhereInput = { ...inPeriod, delta: { not: 0 }, ...(reason ? { reason } : {}), ...(userMatch ? { user: userMatch } : {}) }
   const paidWhere: Prisma.PaymentWhereInput = { status: 'SUCCESS', ...(since ? { OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }] } : {}) }
 
-  const [bySource, byTool, outstanding, walletUsers, paidByProvider, payers, payments, failedPayments, ledger, ledgerCount, topSpenders, topBuyers] = await Promise.all([
+  // Income leaves out test purchases. Channel can be empty, and SQL "not equal" skips empty values, so allow null explicitly.
+  const incomeWhere: Prisma.PaymentWhereInput = { AND: [paidWhere, { OR: [{ channel: null }, { channel: { not: PLAY_TEST_CHANNEL } }] }] }
+
+  const [bySource, byTool, outstanding, walletUsers, paidByProvider, payers, payments, failedPayments, ledger, ledgerCount, topSpenders, topBuyers, tests] = await Promise.all([
     prisma.creditEntry.groupBy({ by: ['reason'], where: inPeriod, _sum: { delta: true }, _count: { _all: true } }),
     prisma.creditEntry.groupBy({ by: ['note'], where: { ...inPeriod, reason: 'DRAFT' }, _sum: { delta: true }, _count: { _all: true }, orderBy: { _sum: { delta: 'asc' } } }),
     prisma.creditEntry.aggregate({ _sum: { delta: true } }),
     prisma.creditEntry.groupBy({ by: ['userId'] }).then((r) => r.length),
-    prisma.payment.groupBy({ by: ['provider'], where: paidWhere, _sum: { amount: true, credits: true }, _count: { _all: true } }),
-    prisma.payment.groupBy({ by: ['userId'], where: paidWhere }).then((r) => r.length),
+    prisma.payment.groupBy({ by: ['provider'], where: incomeWhere, _sum: { amount: true, credits: true }, _count: { _all: true } }),
+    prisma.payment.groupBy({ by: ['userId'], where: incomeWhere }).then((r) => r.length),
     prisma.payment.findMany({
       where: { ...paidWhere, ...(userMatch ? { user: userMatch } : {}) }, orderBy: { createdAt: 'desc' }, take: 25,
       select: { id: true, reference: true, packId: true, credits: true, amount: true, provider: true, channel: true, paidAt: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
@@ -68,7 +72,8 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
     }),
     prisma.creditEntry.count({ where: ledgerWhere }),
     prisma.creditEntry.groupBy({ by: ['userId'], where: { ...inPeriod, reason: 'DRAFT' }, _sum: { delta: true }, _count: { _all: true }, orderBy: { _sum: { delta: 'asc' } }, take: 10 }),
-    prisma.payment.groupBy({ by: ['userId'], where: paidWhere, _sum: { amount: true, credits: true }, _count: { _all: true }, orderBy: { _sum: { amount: 'desc' } }, take: 10 }),
+    prisma.payment.groupBy({ by: ['userId'], where: incomeWhere, _sum: { amount: true, credits: true }, _count: { _all: true }, orderBy: { _sum: { amount: 'desc' } }, take: 10 }),
+    prisma.payment.aggregate({ where: { ...inPeriod, channel: PLAY_TEST_CHANNEL }, _sum: { credits: true }, _count: { _all: true } }),
   ])
 
   const people = await prisma.user.findMany({
@@ -85,6 +90,8 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
   const freeGiven = sum('FREE_GRANT') + sum('REFERRAL') + sum('AD_REWARD') + Math.max(0, sum('ADMIN'))
   const revenueKobo = paidByProvider.reduce((a, p) => a + (p._sum.amount ?? 0), 0)
   const provider = (p: string) => paidByProvider.find((x) => x.provider === p)
+  const testCount = tests._count._all
+  const testCredits = tests._sum.credits ?? 0
   const periodLabel = PERIODS.find((p) => p.v === days)!.label.toLowerCase()
 
   const link = (patch: Partial<Search>) => {
@@ -120,13 +127,13 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label={`Revenue, ${periodLabel}`} value={formatNaira(revenueKobo / 100)}
           hint={`${payers} paying ${payers === 1 ? 'person' : 'people'} · Paystack ${formatNaira((provider('paystack')?._sum.amount ?? 0) / 100)} · Play ${formatNaira((provider('google_play')?._sum.amount ?? 0) / 100)}`} />
-        <Stat label="Credits bought" value={sum('PURCHASE').toLocaleString()} hint={`${count('PURCHASE')} purchases${failedPayments ? ` · ${failedPayments} failed payments` : ''}`} />
+        <Stat label="Credits bought" value={Math.max(0, sum('PURCHASE') - testCredits).toLocaleString()} hint={`${Math.max(0, count('PURCHASE') - testCount)} purchases${testCount ? ` · ${testCount} test not counted` : ''}${failedPayments ? ` · ${failedPayments} failed payments` : ''}`} />
         <Stat label="Credits spent" value={spent.toLocaleString()} hint={`${count('DRAFT')} drafts · ${refunded.toLocaleString()} refunded`} />
         <Stat label="Credits given free" value={freeGiven.toLocaleString()} hint="Welcome, referrals, ads and gifts" />
       </div>
       <p className="text-xs text-slate-500 -mt-3">
         Unspent credits across all accounts right now: <strong className="text-slate-700">{(outstanding._sum.delta ?? 0).toLocaleString()}</strong> ({walletUsers.toLocaleString()} accounts).
-        Play revenue uses the Play price entered for each pack (before Google&apos;s fee).
+        Play revenue uses the Play price entered for each pack (before Google&apos;s fee). Test purchases are not counted as revenue.
       </p>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -212,8 +219,8 @@ export default async function AdminCreditsPage({ searchParams }: { searchParams:
                     <td><Person user={p.user} /></td>
                     <td className="text-slate-700">{p.packId}</td>
                     <td className="text-right tabular-nums">{p.credits.toLocaleString()}</td>
-                    <td className="text-right tabular-nums font-semibold">{formatNaira(p.amount / 100)}</td>
-                    <td className="text-slate-500">{p.provider === 'google_play' ? 'Google Play' : `Paystack${p.channel ? ` (${p.channel})` : ''}`}</td>
+                    <td className={cn('text-right tabular-nums', p.channel === PLAY_TEST_CHANNEL ? 'text-slate-400 line-through' : 'font-semibold')}>{formatNaira(p.amount / 100)}</td>
+                    <td className="text-slate-500">{p.channel === PLAY_TEST_CHANNEL && <span className="mr-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Test</span>}{p.provider === 'google_play' ? 'Google Play' : `Paystack${p.channel ? ` (${p.channel})` : ''}`}</td>
                     <td className="text-xs text-slate-400 font-mono truncate max-w-[160px]">{p.reference}</td>
                   </tr>
                 ))}

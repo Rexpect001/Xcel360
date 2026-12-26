@@ -266,6 +266,9 @@ export async function suggestPack(userId: string) {
 // Play Console in-app product ids are set per pack in Admin > Site Settings > Credits & pricing.
 const PACKAGE_NAME = 'com.thexcel360.app'
 
+/** Payment.channel for licence-tester purchases. They add credits but are never income. */
+export const PLAY_TEST_CHANNEL = 'google_play_test'
+
 /** The account id sent with a Play purchase, so a purchase can't be claimed by another user. */
 export const playAccountId = (userId: string) => createHash('sha256').update(`xcel360:${userId}`).digest('hex').slice(0, 64)
 
@@ -313,7 +316,7 @@ export async function verifyPlayPurchase(userId: string, productId: string, purc
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
   if (res.status === 404 || res.status === 400) return { ok: false, status: 'invalid', error: 'This purchase could not be found.' }
   if (!res.ok) return { ok: false, status: 'error', error: 'Could not reach Google Play. Your purchase is safe; we will retry.' }
-  const p = (await res.json()) as { purchaseState?: number; consumptionState?: number; orderId?: string; obfuscatedExternalAccountId?: string; purchaseTimeMillis?: string; regionCode?: string }
+  const p = (await res.json()) as { purchaseState?: number; consumptionState?: number; orderId?: string; obfuscatedExternalAccountId?: string; purchaseTimeMillis?: string; regionCode?: string; purchaseType?: number }
 
   if (p.purchaseState === 2) return { ok: false, status: 'pending', error: 'Your payment is still pending. Credits arrive when it completes.' }
   if (p.purchaseState !== 0) return { ok: false, status: 'invalid', error: 'This purchase was cancelled or refunded.' }
@@ -326,6 +329,8 @@ export async function verifyPlayPurchase(userId: string, productId: string, purc
   // never auto-refunds it after 3 days if the app's own finish step fails.
   const consume = () => (p.consumptionState === 1 ? Promise.resolve() : consumePlayPurchase(token, productId, purchaseToken))
 
+  // Google sets purchaseType 0 for licence testers: credits are added but no money is paid
+  const isTest = p.purchaseType === 0
   const orderId = p.orderId ?? createHash('sha256').update(purchaseToken).digest('hex').slice(0, 40)
   const reference = `play:${orderId}`
   await ensureWallet(userId)
@@ -336,13 +341,13 @@ export async function verifyPlayPurchase(userId: string, productId: string, purc
         prisma.payment.create({
           data: {
             userId, provider: 'google_play', reference, packId: pack.id, credits: pack.credits,
-            amount: (pack.playPriceNaira ?? pack.priceNaira) * 100, currency: 'NGN', status: 'SUCCESS', channel: 'google_play',
+            amount: (pack.playPriceNaira ?? pack.priceNaira) * 100, currency: 'NGN', status: 'SUCCESS', channel: isTest ? PLAY_TEST_CHANNEL : 'google_play',
             paidAt: p.purchaseTimeMillis ? new Date(Number(p.purchaseTimeMillis)) : new Date(),
           },
         }),
-        prisma.creditEntry.create({ data: { userId, delta: pack.credits, reason: 'PURCHASE', reference, note: `${pack.credits} credits (${pack.id}, Google Play${pack.bonusCredits ? `, incl. ${pack.bonusCredits} bonus` : ''})` } }),
+        prisma.creditEntry.create({ data: { userId, delta: pack.credits, reason: 'PURCHASE', reference, note: `${pack.credits} credits (${pack.id}, Google Play${pack.bonusCredits ? `, incl. ${pack.bonusCredits} bonus` : ''}${isTest ? ', test' : ''})` } }),
       ])
-      await logActivity({ userId, action: 'PURCHASE', resource: 'credits', resourceName: `${pack.name} (${pack.credits} credits)`, details: `Google Play order ${orderId}`, source: 'app' })
+      await logActivity({ userId, action: 'PURCHASE', resource: 'credits', resourceName: `${pack.name} (${pack.credits} credits)`, details: `Google Play ${isTest ? 'test ' : ''}order ${orderId}`, source: 'app' })
       await consume()
       return { ok: true, status: 'credited', credits: pack.credits, balance: await getBalance(userId) }
     } catch (error) {
