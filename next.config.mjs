@@ -11,6 +11,7 @@ const nextConfig = {
     swrDelta: 60,
     outputFileTracingIncludes: {
       '/api/admin/certificates/**': ['./src/lib/certificates/fonts/**'],
+      '/api/admin/social/**': ['./src/lib/social/fonts/**'],
     },
   },
 

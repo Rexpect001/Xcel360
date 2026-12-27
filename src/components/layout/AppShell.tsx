@@ -16,7 +16,7 @@ import {
   GraduationCap, BookOpen, Users2, CalendarDays, BookMarked, Briefcase,
   Award, UserCheck, Users, BarChart3, Activity, FolderOpen, Settings,
   ContactRound, Mail, BadgeCheck, LogOut, X, ArrowLeft, ShieldCheck,
-  SquareKanban, PenLine, LibraryBig, Headset, Sparkles, ChevronDown, Search, Coins, MessageCircle, Rocket, MoreHorizontal, Home,
+  SquareKanban, PenLine, LibraryBig, Headset, Sparkles, ChevronDown, Search, Coins, MessageCircle, Rocket, MoreHorizontal, Home, Megaphone,
   type LucideIcon,
 } from 'lucide-react'
 import Logo from '@/components/brand/Logo'
@@ -57,6 +57,7 @@ const ICONS = {
   message: MessageCircle,
   rocket: Rocket,
   home: Home,
+  megaphone: Megaphone,
 } as const
 
 export type IconKey = keyof typeof ICONS

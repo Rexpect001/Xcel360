@@ -827,3 +827,42 @@ model CommentReport {
 
   @@unique([commentId, userId])
 }
+
+// ─── Social Manager: posts of the day, chosen and written by AI for staff to share ───
+
+model SocialDay {
+  day       String       @id // Lagos date, e.g. 2026-12-26
+  status    String       @default("WRITING") // WRITING | READY | FAILED
+  startedAt DateTime     @default(now())
+  runs      Int          @default(1) // paid AI runs today (first writing, retries, swaps)
+  skipped   Json         @default("[]") // [{ id, title, reason }] listings that failed a check
+  swapped   String[] // listing ids staff replaced, or that Africans cannot apply to, so they don't come straight back
+  posts     SocialPost[]
+}
+
+model SocialPost {
+  id            String    @id @default(cuid())
+  day           String
+  slot          Int
+  opportunityId String
+  title         String
+  country       String
+  deadline      DateTime
+  sourceUrl     String
+  confirmed     Boolean // the deadline was seen on the official page
+  kicker        String
+  headline      String
+  line          String
+  whatsapp      String    @db.Text
+  instagram     String    @db.Text
+  x             String    @db.Text
+  linkedin      String    @db.Text
+  postedAt      DateTime?
+  postedBy      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  dayRow        SocialDay @relation(fields: [day], references: [day], onDelete: Cascade)
+
+  @@unique([day, slot])
+  @@index([opportunityId])
+}
