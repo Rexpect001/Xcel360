@@ -57,6 +57,11 @@ async function main() {
     signatureName: tpl?.signatureName ?? null,
     signatureTitle: tpl?.signatureTitle ?? null,
     bodyText: tpl?.bodyText ?? null,
+    design: tpl?.design ?? 'classic',
+    speaker: tpl?.speaker ?? null,
+    signature2Url: tpl?.signature2Url ?? null,
+    signature2Name: tpl?.signature2Name ?? null,
+    signature2Title: tpl?.signature2Title ?? null,
   }
 
   const regs = await db.eventRegistration.findMany({ where: { eventId: EVENT_ID }, select: { id: true, fullName: true, email: true } })

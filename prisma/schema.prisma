@@ -590,6 +590,11 @@ model CertificateTemplate {
   signatureName   String? // e.g. "Dr. Jane Doe"
   signatureTitle  String? // e.g. "Program Director"
   bodyText        String?  @db.Text // supports {{FULL_NAME}}, {{EVENT_NAME}}, {{EVENT_DATE}}, {{CERTIFICATE_ID}}, {{ISSUE_DATE}}
+  design          String   @default("classic") // "classic" | "panels" (blue corners, two signatures)
+  speaker         String? // panels only: shown as "Main speaker"
+  signature2Url   String? // panels only: second signer, printed first
+  signature2Name  String?
+  signature2Title String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }

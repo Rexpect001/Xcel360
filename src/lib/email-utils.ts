@@ -258,6 +258,9 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const resend = provider === 'resend' ? new Resend(process.env.RESEND_API_KEY!) : null
   const scFrom = provider === 'sendchamp' ? parseFromString(FROM) : null
   const personal = isPersonal(campaign.audience, total)
+  // A reminder to people who registered for that event may leave the footer out: put <!--no-footer--> in the email.
+  // Anything sent to a wider audience always carries it.
+  const noFooter = personal || (String(campaign.audience).startsWith('event:') && campaign.htmlBody.includes('<!--no-footer-->'))
   // Resend's batch call cannot carry attachments, so those go one by one
   const CHUNK = provider === 'microsoft' || resendAttachments ? 1 : provider === 'sendchamp' ? SENDCHAMP_CHUNK : RESEND_CHUNK
 
@@ -292,7 +295,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
         const [to] = eligible // one at a time
         const began = Date.now()
         const body = personalize(campaign.htmlBody, to, firstNameMap)
-        const { ok, error, later } = await sendFromMailbox({ to, subject: campaign.subject, html: personal ? body : injectUnsubscribeFooter(body, to), cc, bcc, attachments: graphAttachments })
+        const { ok, error, later } = await sendFromMailbox({ to, subject: campaign.subject, html: noFooter ? body : injectUnsubscribeFooter(body, to), cc, bcc, attachments: graphAttachments })
         if (later) { paused = error; await giveBack(start + i); break }
         if (ok) { sent++; refusals = 0 } else { failed++; refusals++ }
         await logEmailBatch(campaignId, [to], ok ? 'SENT' : 'FAILED', error)

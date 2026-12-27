@@ -33,6 +33,11 @@ export async function POST(req: NextRequest) {
       signatureName: body.signatureName?.trim() || null,
       signatureTitle: body.signatureTitle?.trim() || null,
       bodyText: body.bodyText?.trim() || null,
+      design: body.design === 'panels' ? 'panels' : 'classic',
+      speaker: body.speaker?.trim() || null,
+      signature2Url: body.signature2Url || null,
+      signature2Name: body.signature2Name?.trim() || null,
+      signature2Title: body.signature2Title?.trim() || null,
     }
 
     // Manual upsert  -  eventId is a nullable @unique field, which Prisma cannot

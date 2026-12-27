@@ -10,7 +10,7 @@ const nextConfig = {
     // CDN keeps serving the old copy for up to a minute while Next refreshes it.
     swrDelta: 60,
     outputFileTracingIncludes: {
-      '/api/admin/certificates/**': ['./src/lib/certificates/fonts/**'],
+      '/api/admin/certificates/**': ['./src/lib/certificates/fonts/**', './src/lib/certificates/panels/**'],
       '/api/admin/social/**': ['./src/lib/social/fonts/**'],
     },
   },

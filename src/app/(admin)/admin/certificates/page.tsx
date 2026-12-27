@@ -45,7 +45,19 @@ interface Template {
   signatureName?: string | null
   signatureTitle?: string | null
   bodyText?: string | null
+  design?: string | null
+  speaker?: string | null
+  signature2Url?: string | null
+  signature2Name?: string | null
+  signature2Title?: string | null
 }
+
+type AssetKind = 'background' | 'logo' | 'signature' | 'signature2'
+
+const DESIGNS = [
+  { id: 'classic', name: 'Classic', note: 'The original Xcel design with one signature' },
+  { id: 'panels', name: 'Blue panels', note: 'Partner logo, main speaker and up to two signatures' },
+]
 
 type StatusFilter = 'all' | 'issued' | 'pending' | 'revoked'
 
@@ -234,6 +246,7 @@ export default function AdminCertificatesPage() {
 
           {/* Template settings */}
           <TemplatePanel
+            key={eventId}
             eventId={eventId}
             open={showTemplate}
             onToggle={() => setShowTemplate((v) => !v)}
@@ -430,17 +443,20 @@ function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boo
       .catch(() => setLoaded(true))
   }, [open, loaded, eventId])
 
-  const upload = async (kind: 'background' | 'logo' | 'signature', file: File) => {
+  const design = tpl.design ?? 'classic'
+  const panels = design === 'panels'
+
+  const upload = async (kind: AssetKind, file: File) => {
     setUploading(kind)
     const fd = new FormData()
     fd.append('file', file)
-    fd.append('kind', kind)
+    fd.append('kind', kind === 'signature2' ? 'signature' : kind)
     try {
       const res = await fetch('/api/admin/certificates/upload', { method: 'POST', body: fd })
       const d = await res.json()
       if (!res.ok) throw new Error(d.error || 'Upload failed')
       setTpl((t) => ({ ...t, [`${kind}Url`]: d.url }))
-      toast.success(`${kind} uploaded`)
+      toast.success('Picture uploaded. Save the design to keep it.')
     } catch (e: any) {
       toast.error(e.message || 'Upload failed')
     } finally {
@@ -472,18 +488,35 @@ function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boo
         <Settings2 className="h-5 w-5 text-brand-700" />
         <div className="flex-1">
           <p className="font-semibold text-gray-900 text-sm">Certificate Design</p>
-          <p className="text-xs text-gray-500">Background, logo, signature &amp; text for this event</p>
+          <p className="text-xs text-gray-500">Design, logo, signatures &amp; text for this event</p>
         </div>
         <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div className="border-t border-gray-50 p-5 space-y-5">
-          <div className="grid sm:grid-cols-3 gap-4">
-            <AssetUpload label="Background" kind="background" url={tpl.backgroundUrl} uploading={uploading} onUpload={upload} />
-            <AssetUpload label="Logo" kind="logo" url={tpl.logoUrl} uploading={uploading} onUpload={upload} />
-            <AssetUpload label="Signature" kind="signature" url={tpl.signatureUrl} uploading={uploading} onUpload={upload} />
+          <div role="group" aria-label="Design" className="grid sm:grid-cols-2 gap-3">
+            {DESIGNS.map((d) => (
+              <button key={d.id} type="button" aria-pressed={design === d.id} onClick={() => setTpl({ ...tpl, design: d.id })}
+                className={`text-left rounded-xl border-2 px-4 py-3 transition-colors ${design === d.id ? 'border-brand-600 bg-brand-50' : 'border-gray-200 hover:border-brand-300'}`}>
+                <span className="block text-sm font-semibold text-gray-900">{d.name}</span>
+                <span className="block text-xs text-gray-500 mt-0.5">{d.note}</span>
+              </button>
+            ))}
           </div>
+
+          <div className="grid sm:grid-cols-3 gap-4">
+            <AssetUpload label={panels ? 'Partner logo (beside Xcel)' : 'Logo'} kind="logo" url={tpl.logoUrl} uploading={uploading} onUpload={upload} />
+            <AssetUpload label="Signature" kind="signature" url={tpl.signatureUrl} uploading={uploading} onUpload={upload} />
+            {panels
+              ? <AssetUpload label="Second signature" kind="signature2" url={tpl.signature2Url} uploading={uploading} onUpload={upload} />
+              : <AssetUpload label="Background" kind="background" url={tpl.backgroundUrl} uploading={uploading} onUpload={upload} />}
+          </div>
+          {panels && tpl.signature2Name && !tpl.signature2Url && (
+            <p className="text-sm text-gray-700 bg-brand-50 border border-brand-200 rounded-xl px-4 py-3">
+              {tpl.signature2Name}&apos;s signature is missing, so certificates will show an empty line above the name.
+            </p>
+          )}
 
           <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Certificate Type">
@@ -503,6 +536,26 @@ function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boo
             </Field>
           </div>
 
+          {panels && (
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Field label="Main Speaker (optional)">
+              <input value={tpl.speaker ?? ''} onChange={(e) => setTpl({ ...tpl, speaker: e.target.value })}
+                placeholder="Dr. Jane Doe"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none" />
+            </Field>
+            <Field label="Second Signature Name">
+              <input value={tpl.signature2Name ?? ''} onChange={(e) => setTpl({ ...tpl, signature2Name: e.target.value })}
+                placeholder="Dr. John Doe"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none" />
+            </Field>
+            <Field label="Second Signature Title">
+              <input value={tpl.signature2Title ?? ''} onChange={(e) => setTpl({ ...tpl, signature2Title: e.target.value })}
+                placeholder="Founder"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none" />
+            </Field>
+          </div>
+          )}
+
           <Field label="Body Text (optional)">
             <textarea value={tpl.bodyText ?? ''} onChange={(e) => setTpl({ ...tpl, bodyText: e.target.value })}
               rows={3} placeholder="for active participation in {{EVENT_NAME}}, held on {{EVENT_DATE}}."
@@ -512,7 +565,11 @@ function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boo
             </p>
           </Field>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <a href={`/api/admin/certificates/preview?eventId=${eventId}`} target="_blank" rel="noreferrer"
+              className="flex items-center gap-2 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors">
+              <ExternalLink className="h-4 w-4" /> Preview saved design
+            </a>
             <button onClick={save} disabled={saving}
               className="flex items-center gap-2 bg-brand-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-colors disabled:opacity-50">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save Design
@@ -528,10 +585,10 @@ function AssetUpload({
   label, kind, url, uploading, onUpload,
 }: {
   label: string
-  kind: 'background' | 'logo' | 'signature'
+  kind: AssetKind
   url?: string | null
   uploading: string | null
-  onUpload: (kind: 'background' | 'logo' | 'signature', file: File) => void
+  onUpload: (kind: AssetKind, file: File) => void
 }) {
   return (
     <div>

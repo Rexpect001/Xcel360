@@ -43,6 +43,11 @@ export async function resolveTemplate(eventId: string): Promise<CertificateTempl
     signatureName: t?.signatureName ?? null,
     signatureTitle: t?.signatureTitle ?? null,
     bodyText: t?.bodyText ?? null,
+    design: t?.design ?? 'classic',
+    speaker: t?.speaker ?? null,
+    signature2Url: t?.signature2Url ?? null,
+    signature2Name: t?.signature2Name ?? null,
+    signature2Title: t?.signature2Title ?? null,
   }
 }
 

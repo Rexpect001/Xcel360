@@ -31,6 +31,13 @@ export interface CertificateTemplateData {
   signatureName?: string | null
   signatureTitle?: string | null
   bodyText?: string | null
+  /** 'classic' (the original) or 'panels' (panels.ts) */
+  design?: string | null
+  /** Main speaker and second signer: only on the 'panels' design */
+  speaker?: string | null
+  signature2Url?: string | null
+  signature2Name?: string | null
+  signature2Title?: string | null
 }
 
 // ── Palette (sampled from the Xcel360 reference design) ────────────────────────
@@ -51,7 +58,7 @@ const BLOB_BLUE = rgb(0.82, 0.89, 0.98)
 const PAGE_W = 842 // A4 landscape (pt)
 const PAGE_H = 595
 
-function fmtDate(d: Date | string): string {
+export function fmtDate(d: Date | string): string {
   return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
@@ -62,12 +69,12 @@ function fmtDate(d: Date | string): string {
  */
 export function toDisplayName(raw: string): string {
   return (raw ?? '').trim().split(/\s+/).map((word) => {
-    const letters = word.replace(/[^A-Za-z]/g, '')
+    const letters = word.replace(new RegExp('[^\\p{L}]', 'gu'), '')
     if (!letters) return word
     const isAllCaps = letters === letters.toUpperCase()
     const isAllLower = letters === letters.toLowerCase()
     if (!isAllCaps && !isAllLower) return word // already mixed case  -  keep
-    return word.toLowerCase().replace(/(^|[-'’])([a-z])/g, (_, p, c) => p + c.toUpperCase())
+    return word.toLowerCase().replace(new RegExp("(^|[-'’])(\\p{Ll})", 'gu'), (_, p, c) => p + c.toUpperCase())
   }).join(' ')
 }
 
@@ -80,7 +87,7 @@ export function applyPlaceholders(template: string, data: CertificateData): stri
     .replace(/\{\{\s*ISSUE_DATE\s*\}\}/g, fmtDate(data.issueDate))
 }
 
-async function embedRemoteImage(pdf: PDFDocument, url: string): Promise<PDFImage | null> {
+export async function embedRemoteImage(pdf: PDFDocument, url: string): Promise<PDFImage | null> {
   try {
     const res = await fetch(url)
     if (!res.ok) return null
@@ -203,6 +210,8 @@ export async function generateCertificatePdf(
   data: CertificateData,
   template: CertificateTemplateData = {},
 ): Promise<Uint8Array> {
+  if (template.design === 'panels') return (await import('./panels')).generatePanelsPdf(data, template)
+
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit)
   const page = pdf.addPage([PAGE_W, PAGE_H])
