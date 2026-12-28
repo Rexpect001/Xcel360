@@ -2,10 +2,11 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 
+/** The file of one published resource. Public: no account needed (see src/middleware.ts). */
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const db = prisma as any
-    const resource = await db.resource.findUnique({ where: { id: params.id } })
+    const resource = await db.resource.findFirst({ where: { id: params.id, published: true } })
     if (!resource || !resource.fileUrl) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
@@ -41,18 +42,5 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     })
   } catch {
     return NextResponse.json({ error: 'Server error' }, { status: 500 })
-  }
-}
-
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  try {
-    const db = prisma as any
-    await db.resource.update({
-      where: { id: params.id },
-      data: { downloads: { increment: 1 } },
-    })
-    return NextResponse.json({ ok: true })
-  } catch {
-    return NextResponse.json({ ok: false })
   }
 }

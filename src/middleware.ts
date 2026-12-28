@@ -62,6 +62,8 @@ export const config = {
   // and reporting check the session in the route (src/app/api/comments).
   // mobile/ is excluded because the app signs in with bearer tokens, not the
   // website cookie; its signed-in routes check the token themselves (withUser).
+  // resources/<id>/download is excluded because the free templates and guides can be
+  // downloaded without an account; the route only serves published resources.
   // health is the deploy health check, called with no session.
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|track$|og|events/|certificate/|verify/|cron/|mobile/|comments$|comments/|health$).*)'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|track$|og|events/|certificate/|verify/|cron/|mobile/|comments$|comments/|resources/[^/]+/download$|health$).*)'],
 }
