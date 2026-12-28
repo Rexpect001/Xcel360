@@ -171,7 +171,7 @@ export default function NotificationsScreen() {
             </View>
           </Card>
         )}
-        ListEmptyComponent={list.isPending ? <Loading /> : list.isError
+        ListEmptyComponent={list.isPending ? <Loading variant="page" flush label="Opening your notifications" /> : list.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load notifications" text={list.error.message} action={<Button label="Try again" onPress={() => { void list.refetch() }} />} />
           : <Message icon="notifications-outline" title="You're all caught up" text="Reminders and notices appear here. Each one clears once you open it." />}
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}

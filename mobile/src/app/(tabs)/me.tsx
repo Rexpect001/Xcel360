@@ -188,7 +188,7 @@ function ProfileForm({ initialName, onDone }: { initialName: string; onDone: () 
     setInApp(p.notifyInApp); setEmail(p.notifyEmail)
   }, [p])
 
-  if (profile.isPending) return <Loading />
+  if (profile.isPending) return <Loading variant="page" flush label="Opening your profile" />
   // Never show the form empty after a failed load: saving it would blank the real profile
   if (profile.isError || !p) {
     return (

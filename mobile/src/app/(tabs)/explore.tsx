@@ -121,10 +121,10 @@ export default function Explore() {
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage() }}
-        ListEmptyComponent={list.isPending ? <Loading /> : list.isError
+        ListEmptyComponent={list.isPending ? <Loading variant="page" flush label={category === 'JOB' ? 'Finding jobs' : category === 'INTERNSHIP' ? 'Finding internships' : 'Finding scholarships'} /> : list.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load results" text={list.error.message} action={<Button label="Try again" onPress={() => list.refetch()} />} />
           : <Message icon="search-outline" title="No matches" text="Try fewer words, or remove a filter." />}
-        ListFooterComponent={list.isFetchingNextPage ? <Loading /> : <View style={{ height: space.xl }} />}
+        ListFooterComponent={list.isFetchingNextPage ? <Loading variant="more" label="Loading more" /> : <View style={{ height: space.xl }} />}
         contentContainerStyle={{ paddingHorizontal: space.lg }}
         refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch() }} tintColor={c.brand} />}
       />

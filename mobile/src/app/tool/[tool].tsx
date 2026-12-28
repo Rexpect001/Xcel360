@@ -88,7 +88,7 @@ export default function ToolScreen() {
   })
 
   if (status !== 'authenticated') return <SignInPrompt title="Sign in to use the writing tools" text="Your drafts are saved to your account, so you can also open them on thexcel360.com." />
-  if (form.isPending) return <Loading />
+  if (form.isPending) return <Loading variant="page" label="Opening the tool" />
   if (form.isError || !f) return <Message icon="alert-circle-outline" title="Couldn't open this tool" text={form.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
 
   const run = async (action: 'generate' | 'fix') => {

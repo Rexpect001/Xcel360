@@ -115,7 +115,7 @@ function SignedInHome() {
 
   return (
     <TabScreen right={search}>
-      {home.isPending ? <Loading /> : home.isError ? (
+      {home.isPending ? <Loading variant="page" label="Finding your scholarships" /> : home.isError ? (
         <Message icon="cloud-offline-outline" title="Couldn't load your home" text={home.error.message} action={<Button label="Try again" onPress={() => { void home.refetch() }} />} />
       ) : (
         <FlatList
@@ -168,7 +168,7 @@ function GuestHome() {
         data={items}
         keyExtractor={(m) => m.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={soon.isPending ? <Loading /> : soon.isError
+        ListEmptyComponent={soon.isPending ? <Loading variant="page" flush label="Checking deadlines" /> : soon.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load scholarships" text={soon.error.message} action={<Button label="Try again" onPress={() => { void soon.refetch() }} />} />
           : <Message title="Nothing closing this month" />}
         renderItem={({ item }) => <ListingCard item={item} />}

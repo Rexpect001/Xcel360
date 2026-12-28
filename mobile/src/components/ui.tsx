@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { TOUCH, fonts, radius, space, useColors } from '@/constants/theme'
 
+export { Loading } from './xcel-loader'
+
 type IconName = keyof typeof Ionicons.glyphMap
 
 /**
@@ -265,15 +267,6 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
           <Text style={{ fontFamily: fonts.display, fontSize: 13.5 }} color={c.link}>{action}</Text>
         </Pressable>
       ) : null}
-    </View>
-  )
-}
-
-export function Loading({ label = 'Loading' }: { label?: string }) {
-  const c = useColors()
-  return (
-    <View style={{ padding: space.xxl, alignItems: 'center' }} accessibilityLabel={label}>
-      <ActivityIndicator color={c.brand} />
     </View>
   )
 }

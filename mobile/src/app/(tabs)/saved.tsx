@@ -62,7 +62,7 @@ export default function Saved() {
         ) : undefined}
         renderItem={({ item }) => <TrackerCard item={item} />}
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
-        ListEmptyComponent={tracker.isPending ? <Loading /> : tracker.isError
+        ListEmptyComponent={tracker.isPending ? <Loading variant="page" flush label="Opening your saved list" /> : tracker.isError
           ? <Message icon="cloud-offline-outline" title="Couldn't load your applications" text={tracker.error.message} action={<Button label="Try again" onPress={() => tracker.refetch()} />} />
           : filter !== 'ALL'
             ? <Message icon="file-tray-outline" title={`Nothing in ${STAGES.find((s) => s.id === filter)?.title} yet`} text={EMPTY[filter]} />
