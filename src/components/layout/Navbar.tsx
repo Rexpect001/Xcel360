@@ -26,6 +26,7 @@ const NAV: NavEntry[] = [
       { href: '/jobs', label: 'Jobs', icon: Briefcase, desc: 'Full-time and remote roles' },
     ],
   },
+  { label: 'Get the app', href: '/app' },
   { label: 'Resources', href: '/resources' },
   { label: 'Events', href: '/events' },
   { label: 'News', href: '/news' },

@@ -23,7 +23,7 @@ export default function ShareAppButton({ url }: { url: string }) {
       onClick={share}
       className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white text-brand-700 font-semibold py-3 hover:bg-brand-100 transition-colors"
     >
-      <Share2 className="h-4 w-4" /> Share the app with a friend
+      <Share2 className="h-4 w-4" /> Share the app
     </button>
   )
 }
