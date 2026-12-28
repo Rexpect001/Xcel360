@@ -5,7 +5,8 @@ import { reactToComment } from '@/lib/comments-service'
 export const OPTIONS = preflight
 
 /** POST { type: "LIKE" | "LOVE" | null } - react to a comment, change it, or (null) take it back. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const body = await readJson(req)
     try {

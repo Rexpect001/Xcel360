@@ -7,10 +7,8 @@ const db = prisma as any
 
 // Public verification endpoint  -  no auth. Returns the minimum needed to
 // confirm a certificate's authenticity and status.
-export async function GET(
-  _req: Request,
-  { params }: { params: { certificateId: string } },
-) {
+export async function GET(_req: Request, props: { params: Promise<{ certificateId: string }> }) {
+  const params = await props.params
   try {
     const cert = await db.certificate.findUnique({
       where: { certificateId: params.certificateId },

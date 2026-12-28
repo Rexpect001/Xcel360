@@ -6,7 +6,8 @@ import { getOwnDraft, trashDraft } from '@/lib/writing-drafts'
 export const OPTIONS = preflight
 
 /** PATCH { output } saves edits; { restorePrevious: true } swaps back to the previous version. */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const draft = await getOwnDraft(user.id, params.id)
     if (!draft) return fail('Draft not found.', 404)
@@ -27,7 +28,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 /** DELETE moves the draft to Trash (restorable on the website for 30 days). */
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const draft = await getOwnDraft(user.id, params.id)
     if (!draft) return fail('Draft not found.', 404)

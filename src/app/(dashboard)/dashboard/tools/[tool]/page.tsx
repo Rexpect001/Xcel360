@@ -11,13 +11,14 @@ import { getOpportunityContext, getOwnDraft, latestLaunchpadAnswers, toSummary }
 
 export const dynamic = 'force-dynamic'
 
-export default async function WritingToolPage({
-  params,
-  searchParams,
-}: {
-  params: { tool: string }
-  searchParams: { draft?: string; opportunity?: string }
-}) {
+export default async function WritingToolPage(
+  props: {
+    params: Promise<{ tool: string }>
+    searchParams: Promise<{ draft?: string; opportunity?: string }>
+  }
+) {
+  const searchParams = await props.searchParams
+  const params = await props.params
   if (!isToolId(params.tool)) notFound()
   const tool = WRITING_TOOLS[params.tool]
   const startup = tool.id.startsWith('startup-')

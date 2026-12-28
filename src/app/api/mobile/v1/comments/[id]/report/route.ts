@@ -5,7 +5,8 @@ import { reportComment } from '@/lib/comments-service'
 export const OPTIONS = preflight
 
 /** POST { reason } - report someone else's comment. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const body = await readJson(req)
     try {

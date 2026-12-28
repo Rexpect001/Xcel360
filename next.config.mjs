@@ -4,15 +4,9 @@ const nextConfig = {
   output: 'standalone',
   // Bundle the certificate fonts into the server function so
   // fs.readFileSync can load them at runtime.
-  experimental: {
-    instrumentationHook: true, // src/instrumentation.ts
-    // ISR pages send `s-maxage=<revalidate>, stale-while-revalidate=60`, so a
-    // CDN keeps serving the old copy for up to a minute while Next refreshes it.
-    swrDelta: 60,
-    outputFileTracingIncludes: {
-      '/api/admin/certificates/**': ['./src/lib/certificates/fonts/**', './src/lib/certificates/panels/**'],
-      '/api/admin/social/**': ['./src/lib/social/fonts/**'],
-    },
+  outputFileTracingIncludes: {
+    '/api/admin/certificates/**': ['./src/lib/certificates/fonts/**', './src/lib/certificates/panels/**'],
+    '/api/admin/social/**': ['./src/lib/social/fonts/**'],
   },
 
   async redirects() {
@@ -88,7 +82,20 @@ const nextConfig = {
       key: 'Cache-Control',
       value: 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
     }
+    // Pages rebuilt in the background (`export const revalidate`). Next's own header would
+    // let Cloudflare serve an old copy for up to a year, and lowering `expireTime` makes
+    // visitors wait for the database once a page is that old. So the header is set here:
+    // Cloudflare keeps a copy for 60 s and may serve it for 60 s more while it refreshes.
+    // Add new pages that export `revalidate` to this list.
+    const isrPageCache = { key: 'Cache-Control', value: 's-maxage=60, stale-while-revalidate=60' }
     return [
+      ...[
+        '/',
+        '/:page(about|events|how-to-search|impact|internships|jobs|mentorship|news|opportunities|programs|resources|scholarships|success-stories)',
+        '/:section(events|internships|jobs|news|opportunities|resources|scholarships)/:id',
+      ].map((source) => ({ source, headers: [isrPageCache] })),
+      // Signed-in pages stay out of shared caches
+      { source: '/dashboard/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-cache, no-store, max-age=0, must-revalidate' }] },
       ...['/brand/:file*', '/downloads/:file*', '/:file(logo.*|logo-icon.jpg|logo-white.jpg|hero-image.png|og-image.jpg|llms.txt)'].map(
         (source) => ({ source, headers: [publicAssetCache] })
       ),

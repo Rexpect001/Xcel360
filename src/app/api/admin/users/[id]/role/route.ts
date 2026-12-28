@@ -8,7 +8,8 @@ import { logActivity } from '@/lib/activity-logger'
 const VALID_ROLES = ['USER', 'EDITOR', 'MODERATOR', 'MENTOR', 'MANAGER', 'ADMIN'] as const
 type ValidRole = typeof VALID_ROLES[number]
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getAuth()
   if (!session || session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

@@ -17,7 +17,8 @@ const THEMES = [
 const file = (...p: string[]) => readFile(path.join(process.cwd(), ...p))
 
 /** The square picture that goes with a post (1080 x 1080). */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try { await requireAdmin('/social') } catch { return new Response('Forbidden', { status: 403 }) }
   const post = await prisma.socialPost.findUnique({ where: { id: params.id } })
   if (!post) return new Response('Not found', { status: 404 })

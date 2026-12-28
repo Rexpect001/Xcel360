@@ -24,7 +24,8 @@ const db = prisma as any
 // (not turned into a 404) so the error page is never written to the ISR cache.
 const getPost = cache((slug: string) => db.blogPost.findFirst({ where: { slug, published: true } }))
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params
   const post = await getPost(params.slug)
   if (!post) return { title: 'Story not found' }
   return {
@@ -44,7 +45,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   }
 }
 
-export default async function NewsArticlePage({ params }: { params: { slug: string } }) {
+export default async function NewsArticlePage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params
   const post = await getPost(params.slug)
   if (!post) notFound()
 

@@ -34,7 +34,8 @@ type Search = { days?: string; reason?: string; q?: string; page?: string }
  * Credits report: money in, credits in and out by source, what credits are spent on,
  * who bought, who received gifts and rewards, and every ledger entry with filters.
  */
-export default async function AdminCreditsPage({ searchParams }: { searchParams: Search }) {
+export default async function AdminCreditsPage(props: { searchParams: Promise<Search> }) {
+  const searchParams = await props.searchParams
   const session = await getAuth()
   if (!session || session.user.role !== 'ADMIN') redirect('/')
 

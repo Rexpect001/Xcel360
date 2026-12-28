@@ -15,7 +15,8 @@ const REASONS: Record<string, string> = {
  * POST { reason, note? } -> report an AI-generated draft (Google Play AI-generated content policy).
  * Stored in the activity log with an excerpt, and every admin gets a notification to review it.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const body = await readJson(req)
     const reason = typeof body?.reason === 'string' && REASONS[body.reason] ? body.reason : null

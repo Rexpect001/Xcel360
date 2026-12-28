@@ -16,7 +16,8 @@ export const metadata: Metadata = {
  * the download starts. No ads here - Google policy bars ad units on
  * wait/navigation screens like this one.
  */
-export default async function ResourceDownloadPage({ params }: { params: { id: string } }) {
+export default async function ResourceDownloadPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const resource = await (prisma as any).resource
     .findUnique({
       where: { id: params.id },

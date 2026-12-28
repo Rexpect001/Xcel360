@@ -17,7 +17,8 @@ const LINKISH = /[<>]|:\/\/|www\.|\.(com|net|org|xyz|io|ly|me|info|top|site|link
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     // Generous for a campus or office sharing one address; stops a script
     if (!(await limitKey('event-reg-ip', clientIp(req.headers), 30, 3600))) {

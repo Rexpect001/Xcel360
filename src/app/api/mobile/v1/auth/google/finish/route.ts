@@ -6,7 +6,7 @@ import { CHALLENGE_COOKIE, COOKIE_PATH, REDIRECT_COOKIE, allowedRedirect, signGo
 
 /** Step 3: Google sign-in finished on the website; hand a one-time code back to the app. */
 export async function GET() {
-  const jar = cookies()
+  const jar = await cookies()
   const challenge = jar.get(CHALLENGE_COOKIE)?.value ?? null
   const redirect = allowedRedirect(jar.get(REDIRECT_COOKIE)?.value ?? null)
   if (!redirect) {

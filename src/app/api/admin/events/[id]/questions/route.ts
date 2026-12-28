@@ -7,7 +7,8 @@ import { QUESTION_TYPES, cleanQuestionOptions } from '@/lib/event-questions'
 const TYPES: string[] = QUESTION_TYPES.map((t) => t.value)
 
 // GET  -  fetch questions for an event
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireAdmin('/events')
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,7 +26,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 // PUT  -  sync the event's questions to the list sent. Questions sent with an
 // id are updated in place so registrants' answers to them are kept; questions
 // left out are deleted (their answers go with them); the rest are created.
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireAdmin('/events')
   } catch {

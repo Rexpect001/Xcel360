@@ -3,7 +3,7 @@ import { unstable_cache } from 'next/cache'
 /**
  * Public pages are ISR-cached: each page exports `revalidate = 300` (Next
  * needs that literal in the page file), is served from the Next cache, and
- * sends `s-maxage=300, stale-while-revalidate=60` so a CDN can cache it too.
+ * gets a short CDN cache header from next.config.mjs (add new pages to the list there).
  *
  * The container image is built WITHOUT database credentials, so pages that are
  * prerendered during `next build` cannot reach the database and render empty.

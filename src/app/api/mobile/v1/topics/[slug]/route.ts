@@ -7,7 +7,8 @@ import { toCard } from '@/lib/mobile/listings'
 export const OPTIONS = preflight
 
 /** GET one topic: guidance, live stats and its listings (variants collapsed, as on the website). */
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params
   const topic = getTopic(params.slug)
   if (!topic) return fail('Topic not found.', 404)
   const listings = await listingsForTopic(topic)

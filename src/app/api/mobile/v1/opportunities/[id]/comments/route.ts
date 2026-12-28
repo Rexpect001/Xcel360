@@ -5,7 +5,8 @@ import { createComment, listComments } from '@/lib/comments-service'
 export const OPTIONS = preflight
 
 /** GET ?before=ISO - the listing's discussion (signed out works too). */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const { user, retry } = await optionalUser(req)
   if (retry) return retry
   try {
@@ -18,7 +19,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 /** POST { body, parentId? } - post a comment or a reply. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const body = await readJson(req)
     if (!body) return fail('Bad request')

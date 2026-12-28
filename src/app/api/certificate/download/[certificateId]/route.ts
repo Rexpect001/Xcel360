@@ -10,10 +10,8 @@ const db = prisma as any
  * storage URL is never exposed to the client. Only ISSUED certificates are
  * served; revoked/missing ones 404.
  */
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: { certificateId: string } },
-) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ certificateId: string }> }) {
+  const params = await props.params
   const id = params.certificateId
   const cert = await db.certificate.findUnique({ where: { certificateId: id } })
 

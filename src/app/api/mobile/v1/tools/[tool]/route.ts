@@ -12,7 +12,8 @@ export const OPTIONS = preflight
  * (in order) a saved draft, or the student's profile + an opportunity to tailor to
  * + earlier Launchpad answers. Same prefill rules as the website form.
  */
-export async function GET(req: Request, { params }: { params: { tool: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ tool: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     if (!isToolId(params.tool)) return fail('Unknown tool.', 404)
     const tool = WRITING_TOOLS[params.tool]

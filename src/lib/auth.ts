@@ -184,7 +184,7 @@ export const authOptions: NextAuthOptions = {
       try {
         const { cookies } = await import('next/headers')
         const { REFERRAL_COOKIE, applyReferral } = await import('@/lib/referrals')
-        const ref = cookies().get(REFERRAL_COOKIE)?.value
+        const ref = (await cookies()).get(REFERRAL_COOKIE)?.value
         if (ref && user.id) await applyReferral(user.id, ref)
       } catch (e) {
         console.error('[createUser] referral failed', e)

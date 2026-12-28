@@ -24,7 +24,8 @@ const REASON_LABEL: Record<string, string> = {
   PAYMENT_REVERSED: 'Payment refunded',
 }
 
-export default async function BillingPage({ searchParams }: { searchParams: { reference?: string } }) {
+export default async function BillingPage(props: { searchParams: Promise<{ reference?: string }> }) {
+  const searchParams = await props.searchParams
   const session = await getAuth()
   const userId = session?.user?.id
   if (!userId) return null

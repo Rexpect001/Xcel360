@@ -89,7 +89,8 @@ function prettyDetails(details: string | null) {
   return details
 }
 
-export default async function ActivityLogPage({ searchParams }: { searchParams: Search }) {
+export default async function ActivityLogPage(props: { searchParams: Promise<Search> }) {
+  const searchParams = await props.searchParams
   const session = await getAuth()
   if (!session) redirect('/signin')
   if (session.user.role !== 'ADMIN') redirect('/admin')

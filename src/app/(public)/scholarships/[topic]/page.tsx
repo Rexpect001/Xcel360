@@ -23,7 +23,8 @@ import { isIndexable, listingsForTopic, topicCounts, topicStats, type TopicStats
 /** Cards shown on one page; larger topics point to search for the rest. */
 const SHOWN = 60
 
-export async function generateMetadata({ params }: { params: { topic: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ topic: string }> }): Promise<Metadata> {
+  const params = await props.params
   const topic = getTopic(params.topic)
   if (!topic) return { title: 'Scholarships' }
   const count = (await listingsForTopic(topic).catch(() => [])).length
@@ -67,7 +68,8 @@ function faq(s: TopicStats): { q: string; a: string }[] {
   ]
 }
 
-export default async function ScholarshipTopicPage({ params }: { params: { topic: string } }) {
+export default async function ScholarshipTopicPage(props: { params: Promise<{ topic: string }> }) {
+  const params = await props.params
   const topic = getTopic(params.topic)
   if (!topic) notFound()
 

@@ -32,7 +32,8 @@ import { breadcrumbLd, jobPostingLd, metaDescription } from '@/lib/seo/structure
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params
   const job = await getOpportunity(params.id).catch(() => null)
   if (!job) return { title: 'Job Not Found' }
   const imageUrl = job.imageUrl?.includes('/api/og') ? null : job.imageUrl
@@ -59,7 +60,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   }
 }
 
-export default async function JobDetailPage({ params }: { params: { id: string } }) {
+export default async function JobDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const job = await getOpportunity(params.id)
   if (!job || job.category === 'SCHOLARSHIP') notFound()
 

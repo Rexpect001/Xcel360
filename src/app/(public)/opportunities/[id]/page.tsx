@@ -17,7 +17,8 @@ const getOpportunity = cache((id: string) => prisma.opportunity.findUnique({ whe
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params
   const opp = await getOpportunity(params.id).catch(() => null)
   if (!opp) return { title: 'Scholarship Not Found' }
   const imageUrl = opp.imageUrl?.includes('/api/og') ? null : opp.imageUrl
@@ -92,7 +93,8 @@ function deadlineTone(days: number, closed: boolean) {
   return { chip: 'bg-emerald-50 text-emerald-700', label: `${days} days left` }
 }
 
-export default async function OpportunityDetailPage({ params }: { params: { id: string } }) {
+export default async function OpportunityDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const opp = await getOpportunity(params.id)
   if (!opp) notFound()
 

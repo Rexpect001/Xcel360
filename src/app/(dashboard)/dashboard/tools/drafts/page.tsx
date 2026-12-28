@@ -14,7 +14,8 @@ function daysLeft(due: Date) {
   return Math.max(0, differenceInCalendarDays(due, new Date()))
 }
 
-export default async function DraftsPage({ searchParams }: { searchParams: { view?: string } }) {
+export default async function DraftsPage(props: { searchParams: Promise<{ view?: string }> }) {
+  const searchParams = await props.searchParams
   const session = await getAuth()
   const userId = session?.user?.id
   const showTrash = searchParams.view === 'trash'

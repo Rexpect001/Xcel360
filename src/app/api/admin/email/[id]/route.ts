@@ -8,7 +8,8 @@ import { startMailboxWorker } from '@/lib/mailbox-worker'
 
 // PATCH  -  resume/cancel a SENDING, or retry a FAILED campaign.
 // All sending delegates to the centralized, resumable runCampaignSend.
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try { await requireRole('ADMIN') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const { action } = await req.json()
@@ -55,7 +56,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 // GET  -  one campaign with its message (?full=1), or its delivery logs
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try { await requireRole('ADMIN') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const db = prisma as any
@@ -77,7 +79,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 // DELETE  -  delete a campaign and its logs
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try { await requireRole('ADMIN') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
   const db = prisma as any

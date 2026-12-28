@@ -18,7 +18,8 @@ import { breadcrumbLd } from '@/lib/seo/structured-data'
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const event = await prisma.event.findUnique({ where: { id: params.id } })
   if (!event) return { title: 'Event Not Found' }
   const imageUrl = event.coverImage?.includes('/api/og') ? null : event.coverImage
@@ -52,7 +53,8 @@ const TYPE_GRAD: Record<string, string> = {
   Zoom: 'from-brand-950 via-brand-900 to-brand-600',
 }
 
-export default async function EventDetailPage({ params }: { params: { id: string } }) {
+export default async function EventDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = prisma as any
 

@@ -9,7 +9,8 @@ export const OPTIONS = preflight
  * rule as /api/resources/:id/download on the site (which only accepts a website session,
  * so the app got a sign-in redirect instead of the file). Counts the download.
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async () => {
     const db = prisma as any
     const resource = await db.resource.findFirst({ where: { id: params.id, published: true } })

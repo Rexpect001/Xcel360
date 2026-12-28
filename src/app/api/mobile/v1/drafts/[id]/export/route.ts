@@ -7,7 +7,8 @@ import { draftToDocx, draftToPdf, exportFileName } from '@/lib/draft-export'
 export const OPTIONS = preflight
 
 /** GET ?format=pdf|docx -> the draft as a real Word document or PDF (app). */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const format = new URL(req.url).searchParams.get('format') === 'docx' ? 'docx' : 'pdf'
     const draft = await prisma.writingDraft.findFirst({ where: { id: params.id, userId: user.id }, select: { title: true, output: true } })

@@ -6,7 +6,8 @@ import { forgetAccount } from '@/lib/security/account-check'
 import { revokeAllMobileSessions } from '@/lib/mobile/auth'
 import bcrypt from 'bcryptjs'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireRole("ADMIN")
 

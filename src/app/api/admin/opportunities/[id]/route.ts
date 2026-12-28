@@ -5,7 +5,8 @@ import prisma from '@/lib/prisma'
 import { parseDeadline } from '@/lib/utils'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireAdmin('/opportunities')
     const body = await req.json()
@@ -36,7 +37,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireAdmin('/opportunities')
     await prisma.opportunity.delete({ where: { id: params.id } })

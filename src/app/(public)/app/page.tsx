@@ -116,7 +116,8 @@ function Phone({ shot, alt, className, crop, eager }: { shot: string; alt: strin
   )
 }
 
-export default async function GetTheAppPage({ searchParams }: { searchParams: { ref?: string } }) {
+export default async function GetTheAppPage(props: { searchParams: Promise<{ ref?: string }> }) {
+  const searchParams = await props.searchParams
   const ref = typeof searchParams.ref === 'string' && /^[A-Z0-9]{4,16}$/i.test(searchParams.ref) ? searchParams.ref.toUpperCase() : null
   const shareUrl = `${SITE}/app${ref ? `?ref=${ref}` : ''}`
   const [qr, stats, credits] = await Promise.all([

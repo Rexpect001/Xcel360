@@ -4,7 +4,8 @@ import { getAuth } from '@/lib/auth'
 import { reactToComment } from '@/lib/comments-service'
 
 /** POST /api/comments/:id/react { type: "LIKE" | "LOVE" | null } - one reaction per person; null takes it back. */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getAuth()
   if (!session) return NextResponse.json({ error: 'Sign in to react.' }, { status: 401 })
   const body = await req.json().catch(() => null)

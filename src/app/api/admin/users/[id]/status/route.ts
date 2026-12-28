@@ -9,7 +9,8 @@ const db = prisma as any
 
 const VALID = ['ACTIVE', 'SUSPENDED', 'DISABLED']
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     await requireRole("ADMIN")
     const { status } = await req.json()

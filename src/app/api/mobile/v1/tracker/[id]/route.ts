@@ -8,7 +8,8 @@ import { trackActivity } from '@/lib/activity-logger'
 export const OPTIONS = preflight
 
 /** GET one tracked opportunity (by opportunity id). */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     if (!validId(params.id)) return fail('Not found.', 404)
     const item = await trackerItem(user.id, params.id)
@@ -17,7 +18,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 /** PATCH { status?, outcome?, notes? } -> moves the stage, records a result, or saves notes. */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     if (!validId(params.id)) return fail('Not found.', 404)
     const body = await readJson(req)
@@ -48,7 +50,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 /** DELETE ?unsave=1 -> stops tracking; with unsave it also leaves the saved list. */
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     if (!validId(params.id)) return fail('Not found.', 404)
     const unsave = new URL(req.url).searchParams.get('unsave') === '1'

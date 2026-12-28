@@ -12,7 +12,8 @@ export const OPTIONS = preflight
 const WEB_PATH = { SCHOLARSHIP: 'opportunities', JOB: 'jobs', INTERNSHIP: 'internships' } as const
 
 /** GET one listing in full. Public; with a token it also says whether the student saved it. */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   if (!/^[a-z0-9]{10,40}$/i.test(params.id)) return fail('Not found.', 404)
   const o = await prisma.opportunity.findUnique({
     where: { id: params.id },

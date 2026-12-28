@@ -11,7 +11,8 @@ async function myApplication(userId: string, opportunityId: string) {
 }
 
 /** PATCH { itemId, completed } -> ticks or unticks a document. */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const app = await myApplication(user.id, params.id)
     if (!app) return fail('Start tracking this first.', 404)
@@ -24,7 +25,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 /** POST { item } -> adds a document to the checklist. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const app = await myApplication(user.id, params.id)
     if (!app) return fail('Start tracking this first.', 404)
@@ -38,7 +40,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 }
 
 /** DELETE ?itemId= -> removes a document from the checklist. */
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   return withUser(req, async (user) => {
     const app = await myApplication(user.id, params.id)
     if (!app) return fail('Start tracking this first.', 404)

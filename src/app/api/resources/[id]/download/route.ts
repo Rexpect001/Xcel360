@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 
 /** The file of one published resource. Public: no account needed (see src/middleware.ts). */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     const db = prisma as any
     const resource = await db.resource.findFirst({ where: { id: params.id, published: true } })

@@ -5,7 +5,8 @@ import prisma from '@/lib/prisma'
 import { draftToDocx, draftToPdf, exportFileName } from '@/lib/draft-export'
 
 /** GET ?format=pdf|docx -> the draft as a real Word document or PDF (website). */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getAuth()
   const userId = session?.user?.id
   if (!userId) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 })

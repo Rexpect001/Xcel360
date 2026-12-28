@@ -5,7 +5,8 @@ import prisma from '@/lib/prisma'
 import { ApplicationStatus } from '@prisma/client'
 import { trackActivity } from '@/lib/activity-logger'
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     const session = await requireAuth()
     const { status, notes } = await req.json()
@@ -32,7 +33,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   try {
     const session = await requireAuth()
     const removed = await prisma.application.delete({ where: { id: params.id, userId: session.user.id }, include: { opportunity: { select: { title: true } } } })
