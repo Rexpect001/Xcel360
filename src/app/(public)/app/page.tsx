@@ -8,13 +8,12 @@ import { creditDisplay } from '@/lib/credit-settings'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { cn } from '@/lib/utils'
 import BrandPattern from '@/components/brand/BrandPattern'
+import PlayBadge, { PLAY_LISTING, playUrl } from '@/components/brand/PlayBadge'
 import JsonLd from '@/components/seo/JsonLd'
 import ShareAppButton from './ShareAppButton'
 
 const SITE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
-const PLAY_LISTING = 'https://play.google.com/store/apps/details?id=com.thexcel360.app'
-// The referrer shows up in Play Console, so installs from this page can be counted.
-const PLAY_URL = `${PLAY_LISTING}&referrer=${encodeURIComponent('utm_source=thexcel360.com&utm_medium=app_page')}`
+const PLAY_URL = playUrl('app_page')
 
 const DESCRIPTION =
   'Find scholarships that fit your profile, get reminders before they close, and write your CV and SOP with AI help. Free on Google Play.'
@@ -93,15 +92,6 @@ const EXTRAS = [
   { icon: Moon, title: 'Light and dark mode', text: 'Follows your phone, or choose one yourself.' },
   { icon: ShieldCheck, title: 'Your account, your choice', text: 'Delete your account and data from the app at any time.' },
 ]
-
-function PlayBadge({ className }: { className?: string }) {
-  return (
-    <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className={cn('inline-block rounded-lg transition-opacity hover:opacity-90', className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/google-play-badge.png" alt="Get it on Google Play" width={564} height={168} className="h-14 w-auto sm:h-16" />
-    </a>
-  )
-}
 
 /** A phone around a real app screen. `crop` shows only the top part of the screen. */
 function Phone({ shot, alt, className, crop, eager }: { shot: string; alt: string; className?: string; crop?: boolean; eager?: boolean }) {
@@ -183,7 +173,7 @@ export default async function GetTheAppPage({ searchParams }: { searchParams: { 
             )}
 
             <div className="mt-8 flex items-center justify-center gap-6 lg:justify-start">
-              <PlayBadge />
+              <PlayBadge placement="app_page" />
               <div className="hidden items-center gap-3 lg:flex">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={qr} alt="QR code to get the app on your phone" width={80} height={80} className="rounded-lg" />
@@ -266,7 +256,7 @@ export default async function GetTheAppPage({ searchParams }: { searchParams: { 
             <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-brand-100 lg:mx-0">
               Install the app, tell us what you want to study, and see which scholarships fit.
             </p>
-            <PlayBadge className="mt-8" />
+            <PlayBadge placement="app_page" className="mt-8" />
             <p className="mt-5 text-sm text-brand-100">
               No Android phone?{' '}
               <Link href={ref ? `/signup?ref=${ref}` : '/signup'} className="font-semibold text-white underline">Join free on the web</Link>

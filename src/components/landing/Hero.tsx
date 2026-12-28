@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, ArrowRight, ShieldCheck, CalendarCheck, PenLine } from 'lucide-react'
 import BrandPattern from '@/components/brand/BrandPattern'
+import PlayBadge from '@/components/brand/PlayBadge'
 
 const popularSearches = ['Fully funded masters', 'Chevening', 'DAAD Germany', 'PhD in public health', 'Erasmus Mundus']
 
@@ -72,6 +73,11 @@ export default function Hero({ liveCount }: { liveCount?: number }) {
             ))}
           </div>
         </form>
+
+        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+          <PlayBadge placement="home_hero" imgClassName="h-[52px] sm:h-14" />
+          <p className="text-sm text-brand-100">Deadline reminders on your phone. Free for Android.</p>
+        </div>
 
         <ul className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left max-w-3xl mx-auto">
           {[
