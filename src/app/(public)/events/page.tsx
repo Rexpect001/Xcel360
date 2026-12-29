@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma'
 import { shortenCacheAfterDbFailure } from '@/lib/isr'
 import { Calendar, Video, Users, BookOpen, MessageCircle, ArrowRight, MapPin } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
+import { feedbackPath } from '@/lib/event-feedback'
 import Link from 'next/link'
 import ScrollingBeneficiaries from '@/components/programs/ScrollingBeneficiaries'
 import { CountdownBadge } from '@/components/events/CountdownTimer'
@@ -186,9 +187,13 @@ export default async function EventsPage() {
                     <Calendar className="h-5 w-5 text-gray-400" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-semibold text-gray-700 text-sm line-clamp-2 mb-1">{event.title}</h3>
+                    <h3 className="font-semibold text-gray-700 text-sm line-clamp-2 mb-1">
+                      <Link href={`/events/${event.id}`} className="hover:text-brand-700 hover:underline">{event.title}</Link>
+                    </h3>
                     {event.host && <p className="text-xs text-gray-400">by {event.host}</p>}
                     <p className="text-xs text-gray-400 mt-1">{formatDate(event.date)}</p>
+                    <Link href={feedbackPath(event.id)} prefetch={false} aria-label={`Give feedback on ${event.title}`}
+                      className="-mb-2 inline-block py-2 text-sm font-semibold text-brand-700 hover:underline">Give feedback</Link>
                   </div>
                 </div>
               ))}
