@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { Resend } from 'resend'
 import prisma from '@/lib/prisma'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
+import { feedbackLinkFiller } from '@/lib/event-feedback-key'
 import { loadGraphAttachments, isPersonal, microsoftProblem, microsoftSender, sendFromMailbox, MICROSOFT_DAILY_LIMIT, MICROSOFT_GAP_MS } from '@/lib/graph-mail'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
@@ -250,6 +251,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
   const already = await db.emailLog.findMany({ where: { campaignId, status: 'SENT', to: { in: slice } }, select: { to: true } })
   const skip = new Set<string>([...unsubs.map((u: any) => u.email), ...already.map((l: any) => l.to)].map((e: string) => e.toLowerCase()))
   const firstNameMap = await buildFirstNameMap(slice)
+  const fillFeedback = await feedbackLinkFiller(campaign.htmlBody + (campaign.textBody ?? ''), slice)
   const cc = parseJsonArr(campaign.ccRecipients)
   const bcc = parseJsonArr(campaign.bccRecipients)
   const attachmentMetas = parseJsonArr(campaign.attachments) as unknown as AttachmentMeta[]
@@ -294,7 +296,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
       if (provider === 'microsoft') {
         const [to] = eligible // one at a time
         const began = Date.now()
-        const body = personalize(campaign.htmlBody, to, firstNameMap)
+        const body = fillFeedback(personalize(campaign.htmlBody, to, firstNameMap), to)
         const { ok, error, later } = await sendFromMailbox({ to, subject: campaign.subject, html: noFooter ? body : injectUnsubscribeFooter(body, to), cc, bcc, attachments: graphAttachments })
         if (later) { paused = error; await giveBack(start + i); break }
         if (ok) { sent++; refusals = 0 } else { failed++; refusals++ }
@@ -308,7 +310,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
       } else if (provider === 'resend') {
         const batch = eligible.map((to) => ({
           from: FROM, to, subject: campaign.subject,
-          html: injectUnsubscribeFooter(personalize(campaign.htmlBody, to, firstNameMap), to),
+          html: injectUnsubscribeFooter(fillFeedback(personalize(campaign.htmlBody, to, firstNameMap), to), to),
           // Gmail and Yahoo expect one-click unsubscribe on bulk email
           headers: { 'List-Unsubscribe': `<${unsubscribeApiUrl(to)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
           ...(cc.length ? { cc } : {}), ...(bcc.length ? { bcc } : {}),
@@ -341,7 +343,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
         else { failed += eligible.length; await logEmailBatch(campaignId, eligible, 'FAILED', error.message || error.name || 'Resend failed') }
       } else {
         const results = await Promise.allSettled(eligible.map(async (to) => {
-          const text = injectUnsubscribePlainFooter(personalize(campaign.textBody, to, firstNameMap, 'text'), to)
+          const text = injectUnsubscribePlainFooter(fillFeedback(personalize(campaign.textBody, to, firstNameMap, 'text'), to), to)
           const toName = firstNameMap.get(to.toLowerCase()) ?? 'Scholar'
           const { ok, error } = await sendchampOne({ to, toName, from: scFrom!, subject: campaign.subject, text })
           if (!ok) throw new Error(error)

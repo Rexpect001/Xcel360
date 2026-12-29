@@ -283,6 +283,7 @@ model Event {
   questions      EventQuestion[]
   certificates   Certificate[]
   certTemplate   CertificateTemplate?
+  feedback       EventFeedback[]
 }
 
 model EventRegistration {
@@ -296,6 +297,7 @@ model EventRegistration {
   createdAt     DateTime      @default(now())
   answers       EventAnswer[]
   certificates  Certificate[]
+  feedback      EventFeedback?
 
   @@index([eventId])
 }
@@ -324,6 +326,29 @@ model EventAnswer {
 
   @@index([registrationId])
   @@index([questionId])
+}
+
+/// What people thought of an event. registrationId is set when they came through their
+/// own link in the feedback email; the shared link leaves it empty.
+model EventFeedback {
+  id             String             @id @default(cuid())
+  eventId        String
+  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String?            @unique
+  registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  name           String?
+  rating         Int // 1 to 5
+  helped         String[]
+  comment        String?            @db.Text
+  improve        String?            @db.Text
+  again          String? // 'yes' | 'maybe' | 'no'
+  topic          String?
+  mayShare       Boolean            @default(false) // they agreed to have the comment shown with their first name
+  featured       Boolean            @default(false) // an admin put it on the event page
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([eventId, createdAt])
 }
 
 model MentorshipOffering {

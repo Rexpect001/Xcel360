@@ -1,7 +1,7 @@
 'use client'
 import { askConfirm } from '@/components/ui/AskDialog'
 import { useState, useEffect } from 'react'
-import { Plus, Pencil, Trash2, Calendar, Users, FileText, X, GripVertical, ChevronUp, ChevronDown, Clock, User, ChevronRight, Loader2, CheckSquare2, ImageIcon, Upload } from 'lucide-react'
+import { MessageSquare, Plus, Pencil, Trash2, Calendar, Users, FileText, X, GripVertical, ChevronUp, ChevronDown, Clock, User, ChevronRight, Loader2, CheckSquare2, ImageIcon, Upload } from 'lucide-react'
 import { Event } from '@prisma/client'
 import { formatDate } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
@@ -354,6 +354,14 @@ export default function AdminEventsPage() {
                         title="View registrations"
                       >
                         <Users className="h-4 w-4" />
+                      </Link>
+                      <Link
+                        href={`/admin/events/${event.id}/feedback`}
+                        className="p-1.5 rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-700 transition-colors"
+                        title="Feedback"
+                        aria-label={`Feedback for ${event.title}`}
+                      >
+                        <MessageSquare className="h-4 w-4" />
                       </Link>
                       <button
                         onClick={() => openQuestions(event)}

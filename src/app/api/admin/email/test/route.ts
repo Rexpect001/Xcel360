@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import { Resend } from 'resend'
+import { withoutFeedbackKeys } from '@/lib/event-feedback'
 import { microsoftSender, sendFromMailbox } from '@/lib/graph-mail'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
 
@@ -14,7 +15,9 @@ const TEST_BANNER = `<div style="background:#eef5fc;border:1px solid #2266b1;pad
 export async function POST(req: NextRequest) {
   try { await requireRole('ADMIN') } catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
-  const { to, subject, htmlBody, textBody = '', provider = 'resend' } = await req.json()
+  const { to, subject, provider = 'resend', ...message } = await req.json()
+  // A test goes to an admin, so its feedback links must not answer for a real registrant
+  const htmlBody = withoutFeedbackKeys(message.htmlBody ?? ''), textBody = withoutFeedbackKeys(message.textBody ?? '')
   if (!to?.trim())      return NextResponse.json({ error: 'Recipient email required' }, { status: 400 })
   if (!subject?.trim()) return NextResponse.json({ error: 'Subject required' }, { status: 400 })
   if (!htmlBody?.trim() && !textBody?.trim()) return NextResponse.json({ error: 'Body required' }, { status: 400 })

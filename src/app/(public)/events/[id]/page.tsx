@@ -15,6 +15,7 @@ import GoogleAd from '@/components/ads/GoogleAd'
 import CountdownTimer from '@/components/events/CountdownTimer'
 import JsonLd from '@/components/seo/JsonLd'
 import { breadcrumbLd } from '@/lib/seo/structured-data'
+import { feedbackPath, publicName } from '@/lib/event-feedback'
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -68,6 +69,12 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   })
 
   const isPast = new Date(event.date) < new Date()
+  const said: { id: string; name: string | null; comment: string }[] = isPast
+    ? await db.eventFeedback.findMany({
+        where: { eventId: params.id, featured: true, mayShare: true, comment: { not: null } },
+        orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, name: true, comment: true },
+      })
+    : []
   const heroGrad = TYPE_GRAD[event.type] ?? 'from-brand-950 via-brand-900 to-brand-700'
 
   const eventDate = new Date(event.date)
@@ -201,7 +208,9 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
                   <Calendar className="h-8 w-8 text-gray-300" />
                 </div>
                 <h3 className="text-xl font-bold text-gray-700 mb-2">This event has ended</h3>
-                <p className="text-sm text-gray-400 mb-8">Registration is now closed. Join our community to hear about future events.</p>
+                <p className="text-sm text-gray-400 mb-8">Registration is now closed. If you were there, tell us how it went. It takes about a minute.</p>
+                <Link href={feedbackPath(event.id)} className="btn-primary mb-3">Give feedback</Link>
+                <br />
                 <a
                   href="https://whatsapp.com/channel/0029Vb6QBzT2v1IyBT8SYn30"
                   target="_blank"
@@ -229,6 +238,20 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
                 <RegisterForm eventId={event.id} eventTitle={event.title} questions={questions} />
               </div>
             </div>
+          )}
+
+          {said.length > 0 && (
+            <section aria-labelledby="said" className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
+              <h2 id="said" className="text-xl font-bold text-gray-900">What people said</h2>
+              <ul className="mt-2 divide-y divide-gray-100">
+                {said.map((f) => (
+                  <li key={f.id} className="py-5 last:pb-0">
+                    <blockquote className="text-ink-700 whitespace-pre-line break-words">{f.comment}</blockquote>
+                    <p className="mt-2 text-sm font-semibold text-ink-900">{publicName(f.name)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
         </div>
