@@ -875,11 +875,12 @@ model SocialPost {
   day           String
   slot          Int
   opportunityId String
+  kind          String    @default("SCHOLARSHIP") // SCHOLARSHIP | JOB | INTERNSHIP
   title         String
   country       String
-  deadline      DateTime
+  deadline      DateTime? // empty when a job's page gives no deadline
   sourceUrl     String
-  confirmed     Boolean // the deadline was seen on the official page
+  confirmed     Boolean // the official page shows the deadline (scholarships) or the open vacancy (jobs)
   kicker        String
   headline      String
   line          String
@@ -889,6 +890,8 @@ model SocialPost {
   linkedin      String    @db.Text
   postedAt      DateTime?
   postedBy      String?
+  scheduledFor  DateTime? // when Buffer publishes it; set while the post is scheduled
+  buffer        Json      @default("[]") // [{ channelId, service, name, postId, status, error }] one per Buffer channel
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   dayRow        SocialDay @relation(fields: [day], references: [day], onDelete: Cascade)

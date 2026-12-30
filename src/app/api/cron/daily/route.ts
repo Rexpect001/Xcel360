@@ -11,7 +11,7 @@ import prisma from '@/lib/prisma'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 import { runDraftLifecycle } from '@/lib/writing-drafts'
 import { runRecommenderJobs } from '@/lib/recommender/jobs'
-import { writeToday } from '@/lib/social/day'
+import { runDay } from '@/lib/social/schedule'
 import { syncPlayVoidedPurchases } from '@/lib/payment-reversals'
 
 /**
@@ -29,8 +29,8 @@ export async function GET(req: Request) {
 
   const results: Record<string, unknown> = {}
 
-  // 0. Social Manager: write today's posts in the background; opening the page starts them if this didn't
-  void writeToday().catch((err) => console.error('[cron/daily] social posts failed', err))
+  // 0. Social Manager: write today's posts in the background and send them to Buffer when automatic posting is on; opening the page starts them if this didn't
+  void runDay().catch((err) => console.error('[cron/daily] social posts failed', err))
 
   // 1. Smart reminders: saved/tracked deadlines, 90%/50% match tiers, profile nudges, snoozes
   try {

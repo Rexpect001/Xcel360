@@ -47,8 +47,20 @@ Channels
 
 export interface ListingFacts {
   title: string; hostOrg: string; country: string; programLevel: string[]; fundingType: string
-  deadline: Date; eligibility: string; description: string | null; url: string
+  deadline: Date | null; eligibility: string; description: string | null; url: string
+  /** Set for jobs and internships. */
+  job?: { type: string; salary: string | null; experience: string | null; remote: boolean }
 }
+
+const JOB_RULES = `
+
+This listing is a job or internship, not a scholarship. These rules replace the ones above where they differ:
+- applications: "open" only when the official page itself shows this vacancy, or current vacancies that match our listing. A careers page that lists no vacancies is "not_stated".
+- deadline: when we have none, answer not_stated. Give a deadline in the posts only when the official page states it.
+- africans: "can_apply" when the job is in an African country, or the page says people in Africa can apply or that it sponsors visas. "cannot_apply" when applicants must already have the right to work in a country outside Africa.
+- Cover the role, the employer, the place, who it suits, the pay when it is stated, and one practical next step. Say how much experience is needed.
+- kicker: type and place, e.g. "Graduate job in Nigeria". headline: the role and employer.
+- Call it a job or an internship, never a scholarship.`
 
 const withLink = (text: string, url: string) => {
   const t = text.trim()
@@ -72,13 +84,13 @@ export async function writePost(o: ListingFacts, pageText: string | null, today:
   const res = await ai.messages.parse({
     model: MODEL,
     max_tokens: 8000,
-    system: SYSTEM,
+    system: o.job ? SYSTEM + JOB_RULES : SYSTEM,
     output_config: { format: FORMAT, ...(MODEL.includes('haiku') ? {} : { effort: 'medium' as const }) },
     messages: [{
       role: 'user',
       content: [
         `Today: ${today}`,
-        `<our_listing>\nTitle: ${o.title}\nOffered by: ${o.hostOrg}\nCountry: ${o.country}\nLevels: ${o.programLevel.join(', ') || 'not stated'}\nFunding: ${o.fundingType}\nDeadline: ${o.deadline.toISOString().slice(0, 10)}\nEligibility: ${o.eligibility}\nDescription: ${o.description ?? ''}\n</our_listing>`,
+        `<our_listing>\nTitle: ${o.title}\nOffered by: ${o.hostOrg}\nCountry: ${o.country}\nLevels: ${o.programLevel.join(', ') || 'not stated'}${o.job ? `\nType: ${o.job.type}${o.job.remote ? ', remote' : ''}\nPay: ${o.job.salary ?? 'not stated'}\nExperience: ${o.job.experience ?? 'not stated'}` : `\nFunding: ${o.fundingType}`}\nDeadline: ${o.deadline?.toISOString().slice(0, 10) ?? 'not known'}\nEligibility: ${o.eligibility}\nDescription: ${o.description ?? ''}\n</our_listing>`,
         pageText ? `<official_page>\n${pageText}\n</official_page>` : 'The official page could not be read. Use not_stated for both checks and write from our listing only.',
       ].join('\n\n'),
     }],

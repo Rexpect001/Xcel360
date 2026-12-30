@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { logActivity } from '@/lib/activity-logger'
-import { readToday, swapPost, writeToday } from '@/lib/social/day'
+import { readToday, swapPost } from '@/lib/social/day'
+import { followUp, runDay } from '@/lib/social/schedule'
 
 async function staff() {
   try { return await requireAdmin('/social') } catch { return null }
@@ -14,6 +15,7 @@ const denied = () => NextResponse.json({ error: 'You do not have access to the S
 
 export async function GET() {
   if (!(await staff())) return denied()
+  await followUp()
   return NextResponse.json(await readToday())
 }
 
@@ -25,12 +27,12 @@ export async function POST(req: NextRequest) {
   const body = Action.safeParse(await req.json().catch(() => null))
   if (!body.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   if (body.data.action === 'start') {
-    void writeToday()
+    void runDay().catch((e) => console.error('[social] start failed', e))
     return NextResponse.json({ ok: true })
   }
   const swapped = await swapPost(body.data.id)
   if (swapped === 'limit') return NextResponse.json({ error: 'You have reached today’s limit for swaps. New posts arrive tomorrow.' }, { status: 429 })
-  if (swapped !== 'ok') return NextResponse.json({ error: 'No other scholarship passed the checks. Try again later.' }, { status: 409 })
+  if (swapped !== 'ok') return NextResponse.json({ error: 'Nothing else passed the checks. Try again later.' }, { status: 409 })
   return NextResponse.json(await readToday())
 }
 
@@ -45,11 +47,13 @@ export async function PATCH(req: NextRequest) {
   if (!body.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   const { id, posted, ...copy } = body.data
   const name = session.user.name ?? session.user.email ?? 'Staff'
+  // Buffer already has its own copy of these texts, so a change here would never be published
+  const locked = copy.instagram !== undefined || copy.x !== undefined || copy.linkedin !== undefined
   const post = await prisma.socialPost.update({
-    where: { id },
+    where: { id, ...(locked ? { scheduledFor: null } : {}) },
     data: { ...copy, ...(posted === undefined ? {} : { postedAt: posted ? new Date() : null, postedBy: posted ? name : null }) },
   }).catch(() => null)
-  if (!post) return NextResponse.json({ error: 'Post not found' }, { status: 404 })
+  if (!post) return NextResponse.json({ error: locked ? 'This post is scheduled. Cancel it before you change the text.' : 'Post not found' }, { status: 404 })
   if (posted !== undefined) {
     logActivity({
       userId: session.user.id, userEmail: session.user.email ?? undefined, userRole: session.user.role,

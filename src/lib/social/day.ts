@@ -2,14 +2,21 @@ import prisma from '@/lib/prisma'
 import { levelKeys } from '@/lib/matching'
 import { fetchOfficialPage } from './fetch-page'
 import { writePost, type Draft } from './write-post'
+import type { Sent } from './buffer'
 
-/** The posts of the day: 4 open scholarships, checked and written once each morning. */
+/** The posts of the day: 6 open scholarships and up to 2 jobs or internships, checked and written once each morning. */
 
-export const POSTS_PER_DAY = 4
-const MAX_TRIES = 14 // listings checked per day at most, which also caps the AI cost
+export const POSTS_PER_DAY = 6 // scholarships
+export const JOBS_PER_DAY = 2 // at most; only jobs whose official page shows an open vacancy
+// Places in the day's timetable (HOURS in schedule.ts): jobs go out at 12 pm and 5 pm
+const SCHOLARSHIP_SLOTS = [0, 1, 3, 4, 6, 7]
+const JOB_SLOTS = [2, 5]
+const MAX_JOB_TRIES = 8
+const MAX_TRIES = 21 // listings checked per day at most, which also caps the AI cost
 const MAX_RUNS = 15 // paid runs a day: the first writing, retries and swaps together
 const NO_REPEAT_DAYS = 14
 const MIN_DAYS_LEFT = 7
+const MIN_JOB_DAYS_LEFT = 3
 const STALE_MS = 6 * 60_000 // a run older than this was cut off by a restart
 const DAY = 864e5
 
@@ -24,21 +31,29 @@ const awardKey = (title: string) => title.toLowerCase().replace(/\b(the|scholars
 const LEVELS = ['undergrad', 'masters', 'phd', 'postdoc']
 const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-async function candidates(exclude: string[]) {
+type Kind = 'scholarships' | 'jobs'
+/** Imported jobs were given a deadline 90 days ahead, to the millisecond. Real deadlines are typed as whole dates. */
+const realDeadline = (d: Date | null) => (d && d.getTime() % 1000 === 0 ? d : null)
+
+async function candidates(exclude: string[], kind: Kind) {
+  const jobs = kind === 'jobs'
   const since = lagosDay(-NO_REPEAT_DAYS)
   const [recent, days, open] = await Promise.all([
     prisma.socialPost.findMany({ where: { day: { gte: since } }, select: { opportunityId: true } }),
     prisma.socialDay.findMany({ where: { day: { gte: since } }, select: { day: true, skipped: true, swapped: true } }),
     prisma.opportunity.findMany({
       where: {
-        category: 'SCHOLARSHIP', status: 'OPEN', applicationLink: { startsWith: 'http' },
+        category: jobs ? { in: ['JOB', 'INTERNSHIP'] } : 'SCHOLARSHIP', status: 'OPEN', applicationLink: { startsWith: 'http' },
         // A deadline more than a year away is nearly always a typing mistake
-        deadline: { gte: new Date(Date.now() + MIN_DAYS_LEFT * DAY), lte: new Date(Date.now() + 400 * DAY) },
+        ...(jobs
+          ? { OR: [{ deadline: null }, { deadline: { gte: new Date(Date.now() + MIN_JOB_DAYS_LEFT * DAY) } }] }
+          : { deadline: { gte: new Date(Date.now() + MIN_DAYS_LEFT * DAY), lte: new Date(Date.now() + 400 * DAY) } }),
         hostOrg: { notIn: ['Unknown', 'unknown', ''] },
       },
       select: {
         id: true, title: true, hostOrg: true, country: true, programLevel: true, fundingType: true, deadline: true,
         eligibility: true, description: true, applicationLink: true, featured: true, views: true,
+        category: true, createdAt: true, jobType: true, salary: true, remote: true, experienceLevel: true,
       },
     }),
   ])
@@ -48,15 +63,22 @@ async function candidates(exclude: string[]) {
     ...days.flatMap((d) => [...d.swapped, ...(d.day >= failedSince ? (d.skipped as Skipped[]).map((s) => s.id) : [])]),
   ])
   return open.filter((o) => !used.has(o.id)).map((o) => {
-    const daysLeft = (o.deadline!.getTime() - Date.now()) / DAY
+    const deadline = jobs ? realDeadline(o.deadline) : o.deadline
+    const daysLeft = deadline ? (deadline.getTime() - Date.now()) / DAY : 90
     const levels = Array.from(new Set(o.programLevel.flatMap(levelKeys))).filter((l) => LEVELS.includes(l))
     return {
-      ...o, deadline: o.deadline!, levels, site: siteOf(o.applicationLink),
-      score: (daysLeft < 60 ? 2 : daysLeft < 120 ? 1 : 0) + (/full/i.test(o.fundingType) ? 1.5 : 0) + (o.featured ? 1 : 0) +
+      ...o, deadline, levels, site: siteOf(o.applicationLink),
+      score: (jobs ? jobScore(o) : 0) + (daysLeft < 60 ? 2 : daysLeft < 120 ? 1 : 0) + (/full/i.test(o.fundingType) ? 1.5 : 0) + (o.featured ? 1 : 0) +
         (levels.join() === 'postdoc' ? -4 : levels.some((l) => l === 'masters' || l === 'undergrad') ? 1 : 0) + // most followers are students
         Math.min(1, o.views / 200) + Math.random() * 2,
     }
   })
+}
+/** Students and graduates come first, and newer listings are more likely to be open still. */
+function jobScore(o: { title: string; category: string; experienceLevel: string | null; createdAt: Date }) {
+  const text = `${o.title} ${o.experienceLevel ?? ''}`
+  return (o.category === 'INTERNSHIP' || /entry|graduate|trainee|intern|junior/i.test(text) ? 2 : 0) - (/senior|lead|manager|director/i.test(text) ? 2 : 0) +
+    (Date.now() - o.createdAt.getTime() < 30 * DAY ? 1 : 0)
 }
 type Candidate = Awaited<ReturnType<typeof candidates>>[number]
 type Chosen = { title: string; site: string; country: string; levels: string[] }
@@ -73,22 +95,31 @@ function pickNext(pool: Candidate[], tried: Chosen[], chosen: Chosen[]): Candida
   return best
 }
 
+const PATHS = { SCHOLARSHIP: 'opportunities', JOB: 'jobs', INTERNSHIP: 'internships' } as const
 type Written = { o: Candidate; draft: Draft; confirmed: boolean }
 
 /** 'unread' = the page could not be opened, so nothing is written unless we run out of better choices. */
 async function check(o: Candidate, evenUnread = false): Promise<Written | { skip: string } | 'unread' | 'unsuitable' | null> {
+  const job = o.category !== 'SCHOLARSHIP'
   const page = await fetchOfficialPage(o.applicationLink)
   if (page.state === 'dead') return { skip: 'The official link no longer works' }
   if (page.state === 'unreadable' && !evenUnread) return 'unread'
   try {
     const draft = await writePost(
-      { ...o, url: `https://thexcel360.com/opportunities/${o.id}` },
+      {
+        ...o, url: `https://thexcel360.com/${PATHS[o.category]}/${o.id}`,
+        job: job ? { type: o.jobType ?? (o.category === 'INTERNSHIP' ? 'Internship' : 'Job'), salary: o.salary, experience: o.experienceLevel, remote: o.remote } : undefined,
+      },
       page.state === 'ok' ? page.text : null, lagosDay(),
     )
     if (draft.applications === 'closed') return { skip: 'The official page says applications are closed' }
     if (draft.applications === 'not_open_yet') return { skip: 'The official page says applications are not open yet' }
-    if (draft.deadline === 'different') return { skip: `Our deadline is ${fmt(o.deadline)}, but the official page says ${draft.deadlineOnPage?.slice(0, 80) ?? 'something else'}` }
+    if (draft.deadline === 'different' && o.deadline) return { skip: `Our deadline is ${fmt(o.deadline)}, but the official page says ${draft.deadlineOnPage?.slice(0, 80) ?? 'something else'}` }
     if (draft.africans === 'cannot_apply') return 'unsuitable'
+    if (job) { // nobody checks these before they go out, so the page itself must show the vacancy
+      if (draft.applications !== 'open' || draft.africans !== 'can_apply') return 'unsuitable'
+      return { o: { ...o, deadline: draft.deadline === 'matches' ? o.deadline : null }, draft, confirmed: true }
+    }
     return { o, draft, confirmed: page.state === 'ok' && draft.deadline === 'matches' }
   } catch (e) {
     console.error('[social] could not write', o.id, e instanceof Error ? e.message : e)
@@ -97,15 +128,16 @@ async function check(o: Candidate, evenUnread = false): Promise<Written | { skip
 }
 
 /** Find and write `need` posts. Ones whose deadline was seen on the official page come first. */
-async function findPosts(need: number, exclude: string[], already: Chosen[]) {
-  const pool = await candidates(exclude)
+async function findPosts(need: number, exclude: string[], already: Chosen[], kind: Kind) {
+  const pool = await candidates(exclude, kind)
+  const maxTries = kind === 'jobs' ? MAX_JOB_TRIES : MAX_TRIES
   const ready: Written[] = [], reserve: Written[] = [], skipped: Skipped[] = [], unsuitable: string[] = []
   const unread: Candidate[] = []
   const tried: Chosen[] = [] // one programme is often listed several times on one site, all with the same mistake
   let failures = 0
-  for (let tries = 0; ready.length < need && tries < MAX_TRIES;) {
+  for (let tries = 0; ready.length < need && tries < maxTries;) {
     const batch: Candidate[] = []
-    while (batch.length < need - ready.length && tries < MAX_TRIES) {
+    while (batch.length < need - ready.length && tries < maxTries) {
       const o = pickNext(pool, tried, [...already, ...ready.map((r) => r.o), ...batch])
       if (!o) break
       pool.splice(pool.indexOf(o), 1)
@@ -127,7 +159,7 @@ async function findPosts(need: number, exclude: string[], already: Chosen[]) {
   // Not enough confirmed ones: use posts whose deadline the page did not state, then pages we could not open
   const clashes = (o: Candidate) => !pickNext([o], [], [...already, ...ready.map((r) => r.o)])
   for (const r of reserve) if (ready.length < need && !clashes(r.o)) ready.push(r)
-  for (const o of unread) {
+  for (const o of kind === 'jobs' ? [] : unread) {
     if (ready.length >= need) break
     if (clashes(o)) continue
     const r = await check(o, true)
@@ -137,11 +169,11 @@ async function findPosts(need: number, exclude: string[], already: Chosen[]) {
 }
 
 const toRow = ({ o, draft, confirmed }: Written) => ({
-  opportunityId: o.id, title: o.title, country: o.country,
+  kind: o.category as string, opportunityId: o.id, title: o.title, country: o.country,
   deadline: o.deadline, sourceUrl: o.applicationLink, confirmed,
   kicker: draft.kicker, headline: draft.headline, line: draft.line,
   whatsapp: draft.whatsapp, instagram: draft.instagram, x: draft.x, linkedin: draft.linkedin,
-  postedAt: null, postedBy: null,
+  postedAt: null, postedBy: null, scheduledFor: null, buffer: [],
 })
 
 /** Take the job of writing today's posts. Only one caller wins, so opening the page twice never pays twice. */
@@ -160,12 +192,24 @@ export async function writeToday(): Promise<{ started: boolean; posts?: number }
   const day = lagosDay()
   if (!(await claim(day))) return { started: false }
   try {
-    const { ready, skipped, unsuitable } = await findPosts(POSTS_PER_DAY, [], [])
+    const [found, jobs] = await Promise.all([
+      findPosts(POSTS_PER_DAY, [], [], 'scholarships'),
+      findPosts(JOBS_PER_DAY, [], [], 'jobs').catch((e) => { // a problem with jobs must not cost us the scholarships
+        console.error('[social] jobs failed', e)
+        return { ready: [], skipped: [], unsuitable: [] }
+      }),
+    ])
     // Soonest deadline first, so the most urgent post goes out in the morning
-    ready.sort((a, b) => a.o.deadline.getTime() - b.o.deadline.getTime())
+    const due = (w: Written) => w.o.deadline?.getTime() ?? Infinity
+    const byDue = (a: Written, b: Written) => (due(a) === due(b) ? 0 : due(a) - due(b))
+    const ready = [
+      ...found.ready.sort(byDue).map((r, i) => ({ slot: SCHOLARSHIP_SLOTS[i], r })),
+      ...jobs.ready.sort(byDue).map((r, i) => ({ slot: JOB_SLOTS[i], r })),
+    ]
+    const skipped = [...found.skipped, ...jobs.skipped], unsuitable = [...found.unsuitable, ...jobs.unsuitable]
     await prisma.$transaction([
       prisma.socialPost.deleteMany({ where: { day } }),
-      prisma.socialPost.createMany({ data: ready.map((r, slot) => ({ day, slot, ...toRow(r) })) }),
+      prisma.socialPost.createMany({ data: ready.map(({ slot, r }) => ({ day, slot, ...toRow(r) })) }),
       prisma.socialDay.update({ where: { day }, data: { status: ready.length ? 'READY' : 'FAILED', skipped, swapped: { push: unsuitable } } }),
     ])
     return { started: true, posts: ready.length }
@@ -179,12 +223,12 @@ export async function writeToday(): Promise<{ started: boolean; posts?: number }
 /** Replace one of today's posts with a different scholarship. */
 export async function swapPost(id: string): Promise<'ok' | 'none' | 'limit'> {
   const post = await prisma.socialPost.findUnique({ where: { id } })
-  if (!post || post.postedAt || post.day !== lagosDay()) return 'none'
+  if (!post || post.postedAt || post.scheduledFor || post.day !== lagosDay()) return 'none'
   const paid = await prisma.socialDay.updateMany({ where: { day: post.day, runs: { lt: MAX_RUNS } }, data: { runs: { increment: 1 } } })
   if (!paid.count) return 'limit'
   const others = await prisma.socialPost.findMany({ where: { day: post.day, id: { not: id } } })
   const already = others.map((p) => ({ title: p.title, site: siteOf(p.sourceUrl), country: p.country, levels: [] }))
-  const { ready, skipped, unsuitable } = await findPosts(1, [post.opportunityId], already)
+  const { ready, skipped, unsuitable } = await findPosts(1, [post.opportunityId], already, post.kind === 'SCHOLARSHIP' ? 'scholarships' : 'jobs')
   const day = await prisma.socialDay.findUniqueOrThrow({ where: { day: post.day } })
   await prisma.socialDay.update({
     where: { day: post.day },
@@ -192,7 +236,7 @@ export async function swapPost(id: string): Promise<'ok' | 'none' | 'limit'> {
   })
   if (!ready.length) return 'none'
   // Someone may have posted or swapped it while the new one was being written
-  const done = await prisma.socialPost.updateMany({ where: { id, opportunityId: post.opportunityId, postedAt: null }, data: toRow(ready[0]) })
+  const done = await prisma.socialPost.updateMany({ where: { id, opportunityId: post.opportunityId, postedAt: null, scheduledFor: null }, data: toRow(ready[0]) })
   return done.count ? 'ok' : 'none'
 }
 
@@ -211,7 +255,7 @@ export async function readToday() {
   return {
     day,
     status: (!row ? 'NONE' : stale ? 'FAILED' : row.status) as 'NONE' | 'WRITING' | 'READY' | 'FAILED',
-    posts: (row?.posts ?? []).map((p) => ({ ...p, live: live.has(p.opportunityId) })),
+    posts: (row?.posts ?? []).map((p) => ({ ...p, buffer: p.buffer as Sent[], live: live.has(p.opportunityId) })),
     toCheck: Array.from(failed.values()).filter((s) => live.has(s.id)),
   }
 }
