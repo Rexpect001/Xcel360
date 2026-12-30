@@ -15,6 +15,7 @@ const MAX_JOB_TRIES = 8
 const MAX_TRIES = 21 // listings checked per day at most, which also caps the AI cost
 const MAX_RUNS = 15 // paid runs a day: the first writing, retries and swaps together
 const NO_REPEAT_DAYS = 14
+const LINK_REST_DAYS = 7 // one programme is often listed under many subjects, all with the same link
 const MIN_DAYS_LEFT = 7
 const MIN_JOB_DAYS_LEFT = 3
 const STALE_MS = 6 * 60_000 // a run older than this was cut off by a restart
@@ -26,6 +27,7 @@ export type Skipped = { id: string; title: string; reason: string }
 export const lagosDay = (offsetDays = 0) => new Date(Date.now() + 36e5 + offsetDays * DAY).toISOString().slice(0, 10)
 
 const siteOf = (link: string) => { try { return new URL(link).hostname.replace(/^www\./, '') } catch { return '' } }
+const linkKey = (link: string) => link.toLowerCase().replace(/[#?].*$/, '').replace(/\/+$/, '')
 /** "Gates Cambridge Scholarship 2027/28" and "The Gates Cambridge Scholarships" are the same award. */
 const awardKey = (title: string) => title.toLowerCase().replace(/\b(the|scholarships?|fellowships?|programmes?|programs?|for|in|of|at)\b|[^a-z]+/g, '')
 const LEVELS = ['undergrad', 'masters', 'phd', 'postdoc']
@@ -39,7 +41,7 @@ async function candidates(exclude: string[], kind: Kind) {
   const jobs = kind === 'jobs'
   const since = lagosDay(-NO_REPEAT_DAYS)
   const [recent, days, open] = await Promise.all([
-    prisma.socialPost.findMany({ where: { day: { gte: since } }, select: { opportunityId: true } }),
+    prisma.socialPost.findMany({ where: { day: { gte: since } }, select: { opportunityId: true, day: true, sourceUrl: true } }),
     prisma.socialDay.findMany({ where: { day: { gte: since } }, select: { day: true, skipped: true, swapped: true } }),
     prisma.opportunity.findMany({
       where: {
@@ -62,7 +64,9 @@ async function candidates(exclude: string[], kind: Kind) {
     ...exclude, ...recent.map((r) => r.opportunityId),
     ...days.flatMap((d) => [...d.swapped, ...(d.day >= failedSince ? (d.skipped as Skipped[]).map((s) => s.id) : [])]),
   ])
-  return open.filter((o) => !used.has(o.id)).map((o) => {
+  const restSince = lagosDay(-LINK_REST_DAYS)
+  const resting = new Set(recent.filter((r) => r.day > restSince).map((r) => linkKey(r.sourceUrl)))
+  return open.filter((o) => !used.has(o.id) && !resting.has(linkKey(o.applicationLink))).map((o) => {
     const deadline = jobs ? realDeadline(o.deadline) : o.deadline
     const daysLeft = deadline ? (deadline.getTime() - Date.now()) / DAY : 90
     const levels = Array.from(new Set(o.programLevel.flatMap(levelKeys))).filter((l) => LEVELS.includes(l))
