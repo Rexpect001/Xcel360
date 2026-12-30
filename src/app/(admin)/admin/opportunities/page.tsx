@@ -228,12 +228,12 @@ export default function AdminOpportunitiesPage() {
   }
 
   const handleSave = async () => {
-    if (!form.title || !form.hostOrg || !form.deadline || !form.applicationLink) {
+    if (!form.title || !form.hostOrg || !form.applicationLink) {
       toast.error('Please fill in all required fields')
       return
     }
     setSaving(true)
-    const body = { ...form, deadline: new Date(form.deadline).toISOString(), imageUrl: form.imageUrl || null, pdfUrl: form.pdfUrl || null }
+    const body = { ...form, deadline: form.deadline ? new Date(form.deadline).toISOString() : null, imageUrl: form.imageUrl || null, pdfUrl: form.pdfUrl || null }
     const url = editOpp ? `/api/admin/opportunities/${editOpp.id}` : '/api/admin/opportunities'
     const method = editOpp ? 'PATCH' : 'POST'
     const res = await fetch(url, {
@@ -369,8 +369,9 @@ export default function AdminOpportunitiesPage() {
       return titleKeywords.some(kw => kl.includes(kw) || kw.includes(kl))
     }) ?? columns[0] // fallback: first column
 
-    const parseDate = (val: any): string => {
-      if (!val) return new Date(Date.now() + 90 * 86400000).toISOString()
+    // No date, or one we can't read, stays empty: a made-up deadline misleads applicants
+    const parseDate = (val: any): string | null => {
+      if (!val) return null
       if (val instanceof Date && !isNaN(val.getTime())) return val.toISOString()
       const str = String(val).trim()
       // Excel serial number
@@ -385,7 +386,7 @@ export default function AdminOpportunitiesPage() {
       const mdy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/)
       if (mdy) return new Date(`${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`).toISOString()
       const d = new Date(str)
-      return isNaN(d.getTime()) ? new Date(Date.now() + 90 * 86400000).toISOString() : d.toISOString()
+      return isNaN(d.getTime()) ? null : d.toISOString()
     }
 
     const VALID_FUNDING = ['Fully funded', 'Partial', 'Tuition only', 'Living stipend only', 'Self-funded']
@@ -1332,7 +1333,7 @@ export default function AdminOpportunitiesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Deadline *</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Deadline (leave empty if not stated)</label>
               <input
                 type="date"
                 value={form.deadline}
