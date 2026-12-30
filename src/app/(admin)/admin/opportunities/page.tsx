@@ -100,6 +100,7 @@ const emptyForm = {
   status: 'OPEN',
   featured: false,
   category: 'SCHOLARSHIP' as 'SCHOLARSHIP' | 'JOB' | 'INTERNSHIP',
+  fellowship: false,
 }
 
 const SHOW_LABEL: Record<string, string> = {
@@ -223,6 +224,7 @@ export default function AdminOpportunitiesPage() {
       status: opp.status,
       featured: opp.featured,
       category: opp.category ?? 'SCHOLARSHIP',
+      fellowship: opp.fellowship ?? false,
     })
     setModalOpen(true)
   }
@@ -1274,6 +1276,12 @@ export default function AdminOpportunitiesPage() {
                 </button>
               ))}
             </div>
+            {form.category === 'SCHOLARSHIP' && (
+              <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={form.fellowship} onChange={(e) => setForm((f) => ({ ...f, fellowship: e.target.checked }))} />
+                This is a fellowship
+              </label>
+            )}
             {form.category !== 'SCHOLARSHIP' && (
               <p className="mt-2 rounded-lg bg-brand-50 border border-brand-100 px-3 py-2 text-xs text-brand-800">
                 This will be saved as {form.category === 'JOB' ? 'a job' : 'an internship'} and move to{' '}

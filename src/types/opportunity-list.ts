@@ -5,6 +5,7 @@ export type OpportunityListItem = Pick<
   | 'id'
   | 'title'
   | 'category'
+  | 'fellowship'
   | 'programLevel'
   | 'field'
   | 'fieldTags'
@@ -31,6 +32,7 @@ export const opportunityListSelect = {
   id: true,
   title: true,
   category: true,
+  fellowship: true,
   programLevel: true,
   field: true,
   fieldTags: true,

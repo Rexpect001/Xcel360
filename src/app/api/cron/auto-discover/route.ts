@@ -1,41 +1,16 @@
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { isCronAuthorized } from '@/lib/cron-auth'
-import { runDiscovery } from '@/lib/agent/discover'
-import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
+import { startFinder } from '@/lib/finder/run'
 
 /**
- * Auto-Discovery Cron - invoked on a schedule by Azure Logic Apps.
- * Searches the web for new scholarships/internships, validates them,
- * and saves them directly to the DB.
- *
- * Protected by CRON_SECRET. Requires SERPER_API_KEY + ANTHROPIC_API_KEY.
+ * Start the Opportunity Finder now. Not scheduled: the daily cron already runs it on
+ * the days chosen in its settings. It never publishes; everything waits for staff in /admin/discover.
  */
 export async function GET(req: Request) {
   if (!isCronAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-
-  const start = Date.now()
-
-  try {
-    const report = await runDiscovery()
-    const duration = ((Date.now() - start) / 1000).toFixed(1)
-    if (report.saved > 0) revalidateOpportunityPages()
-
-    console.log(`[AUTO-DISCOVER] ✓ ${report.saved} saved, ${report.skipped} skipped, ${report.errors} errors  -  ${duration}s`)
-    if (report.missingKeys.length) {
-      console.warn('[AUTO-DISCOVER] Missing env vars:', report.missingKeys.join(', '))
-    }
-
-    return NextResponse.json({
-      ok: true,
-      duration: `${duration}s`,
-      ...report,
-    })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[AUTO-DISCOVER] Fatal:', message)
-    return NextResponse.json({ ok: false, error: message }, { status: 500 })
-  }
+  const { started } = await startFinder()
+  return NextResponse.json({ ok: started === 'ok', started })
 }

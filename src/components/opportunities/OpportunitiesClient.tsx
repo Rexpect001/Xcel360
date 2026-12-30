@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, SlidersHorizontal, X, GraduationCap, Briefcase, Building2 } from 'lucide-react'
+import { Search, SlidersHorizontal, X, GraduationCap, Briefcase, Building2, Award } from 'lucide-react'
 import Pagination from '@/components/ui/Pagination'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import GoogleAd from '@/components/ads/GoogleAd'
@@ -24,7 +24,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
   const searchParams = useSearchParams()
   const soonDays = searchParams.get('soon')
   const [search, setSearch] = useState(searchParams.get('search') ?? '')
-  const [category, setCategory] = useState<'ALL' | 'SCHOLARSHIP' | 'JOB' | 'INTERNSHIP'>('ALL')
+  const [category, setCategory] = useState<'ALL' | 'SCHOLARSHIP' | 'FELLOWSHIP' | 'JOB' | 'INTERNSHIP'>('ALL')
   const [filters, setFilters] = useState({
     programLevel: searchParams.get('level') ?? '',
     field: searchParams.get('field') ?? '',
@@ -41,7 +41,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
     let result = initialOpportunities
 
     if (category !== 'ALL') {
-      result = result.filter((o) => (o as any).category === category)
+      result = result.filter((o) => (o.fellowship && o.category === 'SCHOLARSHIP' ? 'FELLOWSHIP' : o.category) === category)
     }
 
     // Google-style keyword search - no country/level/field required. The query is
@@ -133,6 +133,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
   const CATEGORY_TABS = [
     { key: 'ALL' as const, label: 'All', icon: null },
     { key: 'SCHOLARSHIP' as const, label: 'Scholarships', icon: <GraduationCap className="h-4 w-4" /> },
+    { key: 'FELLOWSHIP' as const, label: 'Fellowships', icon: <Award className="h-4 w-4" /> },
     { key: 'JOB' as const, label: 'Jobs', icon: <Briefcase className="h-4 w-4" /> },
     { key: 'INTERNSHIP' as const, label: 'Internships', icon: <Building2 className="h-4 w-4" /> },
   ]

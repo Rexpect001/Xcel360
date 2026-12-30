@@ -57,7 +57,9 @@ const CATEGORY = {
   INTERNSHIP:  { key: 'INTERNSHIP',  label: 'Internship',  chip: 'bg-brand-50 text-brand-800', href: (id: string) => `/internships/${id}` },
 } as const
 
-export function categoryMeta(category: string | null | undefined) {
+/** Fellowships are stored as scholarships, so matching, reminders and the mobile app treat them the same. Only the label differs. */
+export function categoryMeta(category: string | null | undefined, fellowship?: boolean) {
+  if (fellowship && category === 'SCHOLARSHIP') return { ...CATEGORY.SCHOLARSHIP, label: 'Fellowship' }
   return CATEGORY[(category as keyof typeof CATEGORY) ?? 'SCHOLARSHIP'] ?? CATEGORY.SCHOLARSHIP
 }
 

@@ -86,6 +86,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin',               section: '/',              group: 'Overview',  label: 'Overview',           icon: 'home', exact: true },
   { href: '/admin/opportunities', section: '/opportunities', group: 'Every day', label: 'Scholarships',       icon: 'bookMarked' },
   { href: '/admin/jobs',          section: '/jobs',          group: 'Every day', label: 'Jobs & Internships', icon: 'briefcase' },
+  { href: '/admin/discover',      section: '/discover',      group: 'Every day', label: 'Opportunity Finder', icon: 'search' },
   { href: '/admin/social',        section: '/social',        group: 'Every day', label: 'Social Manager',     icon: 'megaphone' },
   { href: '/admin/blog',          section: '/blog',          group: 'Content',   label: 'News & Guides',      icon: 'bookOpen' },
   { href: '/admin/resources',     section: '/resources',     group: 'Content',   label: 'Resources',          icon: 'folder' },

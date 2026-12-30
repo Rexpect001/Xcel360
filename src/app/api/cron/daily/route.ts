@@ -12,12 +12,12 @@ import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 import { runDraftLifecycle } from '@/lib/writing-drafts'
 import { runRecommenderJobs } from '@/lib/recommender/jobs'
 import { runDay } from '@/lib/social/schedule'
+import { runFinderDaily } from '@/lib/finder/run'
 import { syncPlayVoidedPurchases } from '@/lib/payment-reversals'
 
 /**
  * Consolidated daily cron. The fast jobs (deadline reminders, campaign batches, closing
- * expired opportunities, weekly digest) run together here. The long-running auto-discovery job stays on its
- * own route (/api/cron/auto-discover). Azure Logic Apps invokes both routes.
+ * expired opportunities, weekly digest) run together here.
  *
  * Each job is isolated: a failure in one never blocks the others, and every
  * job is resumable, so a partial run simply continues tomorrow.
@@ -31,6 +31,9 @@ export async function GET(req: Request) {
 
   // 0. Social Manager: write today's posts in the background and send them to Buffer when automatic posting is on; opening the page starts them if this didn't
   void runDay().catch((err) => console.error('[cron/daily] social posts failed', err))
+
+  // 0b. Opportunity Finder: read the official pages in the background and queue what is new for staff, on the days chosen in its settings (Mondays at first).
+  void runFinderDaily().catch((err) => console.error('[cron/daily] finder failed', err))
 
   // 1. Smart reminders: saved/tracked deadlines, 90%/50% match tiers, profile nudges, snoozes
   try {

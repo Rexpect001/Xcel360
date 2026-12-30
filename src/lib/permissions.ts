@@ -2,9 +2,9 @@ export type UserRole = 'USER' | 'EDITOR' | 'MODERATOR' | 'MENTOR' | 'MANAGER' | 
 
 // Which admin panel sections each role can access (path suffix after /admin)
 export const ROLE_ACCESS: Record<string, string[]> = {
-  ADMIN:     ['/', '/opportunities', '/jobs', '/social', '/programs', '/resources', '/blog', '/mentorship', '/events', '/certificates', '/comments', '/impact', '/users', '/analytics', '/credits', '/recommender', '/activity', '/contacts', '/notifications', '/email', '/settings'],
-  MANAGER:   ['/', '/opportunities', '/jobs', '/programs', '/resources', '/blog', '/events', '/certificates', '/comments'],
-  EDITOR:    ['/', '/opportunities', '/jobs', '/social', '/resources', '/blog', '/events'],
+  ADMIN:     ['/', '/discover', '/opportunities', '/jobs', '/social', '/programs', '/resources', '/blog', '/mentorship', '/events', '/certificates', '/comments', '/impact', '/users', '/analytics', '/credits', '/recommender', '/activity', '/contacts', '/notifications', '/email', '/settings'],
+  MANAGER:   ['/', '/discover', '/opportunities', '/jobs', '/programs', '/resources', '/blog', '/events', '/certificates', '/comments'],
+  EDITOR:    ['/', '/discover', '/opportunities', '/jobs', '/social', '/resources', '/blog', '/events'],
   MENTOR:    ['/', '/resources', '/blog', '/mentorship', '/events'],
   MODERATOR: ['/', '/events', '/comments'],
 }

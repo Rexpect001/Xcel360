@@ -75,6 +75,7 @@ export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>
 export const opportunitySchema = z.object({
   title: z.string().min(2).max(500),
   category: z.enum(['SCHOLARSHIP', 'JOB', 'INTERNSHIP']).optional(),
+  fellowship: z.boolean().optional(),
   programLevel: z.array(z.string()).min(0).default([]),
   field: z.string().max(100).default('General'),
   fieldTags: z.array(z.string()).max(20).default([]),

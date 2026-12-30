@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { levelKeys } from '@/lib/matching'
+import { awardKey, linkKey } from '@/lib/listing-keys'
 import { fetchOfficialPage } from './fetch-page'
 import { writePost, type Draft } from './write-post'
 import type { Sent } from './buffer'
@@ -27,9 +28,6 @@ export type Skipped = { id: string; title: string; reason: string }
 export const lagosDay = (offsetDays = 0) => new Date(Date.now() + 36e5 + offsetDays * DAY).toISOString().slice(0, 10)
 
 const siteOf = (link: string) => { try { return new URL(link).hostname.replace(/^www\./, '') } catch { return '' } }
-const linkKey = (link: string) => link.toLowerCase().replace(/[#?].*$/, '').replace(/\/+$/, '')
-/** "Gates Cambridge Scholarship 2027/28" and "The Gates Cambridge Scholarships" are the same award. */
-const awardKey = (title: string) => title.toLowerCase().replace(/\b(the|scholarships?|fellowships?|programmes?|programs?|for|in|of|at)\b|[^a-z]+/g, '')
 const LEVELS = ['undergrad', 'masters', 'phd', 'postdoc']
 const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 

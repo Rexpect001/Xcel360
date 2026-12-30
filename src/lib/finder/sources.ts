@@ -1,0 +1,38 @@
+/** Official pages the finder starts with. Staff add, pause and remove them on the page after that. */
+export const STARTER_SOURCES: { name: string; url: string; type: 'LIST' | 'PAGE' }[] = [
+  // Scholarships
+  { name: 'Chevening Scholarships (UK)', url: 'https://www.chevening.org/scholarships/', type: 'PAGE' },
+  { name: 'Commonwealth Scholarship Commission (UK)', url: 'https://cscuk.fcdo.gov.uk/scholarships/', type: 'LIST' },
+  { name: 'Mastercard Foundation Scholars', url: 'https://mastercardfdn.org/en/what-we-do/our-programs/mastercard-foundation-scholars-program/where-to-apply/', type: 'LIST' },
+  { name: 'Erasmus Mundus catalogue (EU)', url: 'https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en', type: 'LIST' },
+  { name: 'Swedish Institute scholarships', url: 'https://si.se/en/apply/scholarships/', type: 'LIST' },
+  { name: 'Gates Cambridge (UK)', url: 'https://www.gatescambridge.org/apply/', type: 'PAGE' },
+  { name: 'Rhodes Scholarships, Oxford (UK)', url: 'https://www.rhodeshouse.ox.ac.uk/scholarships/applications/', type: 'LIST' },
+  { name: 'VLIR-UOS study scholarships (Belgium)', url: 'https://www.vliruos.be/get-funded/study-scholarships', type: 'LIST' },
+  { name: 'France Excellence Eiffel', url: 'https://www.campusfrance.org/en/france-excellence-eiffel-scholarship-program', type: 'PAGE' },
+  { name: 'Swiss Government Excellence Scholarships', url: 'https://www.sbfi.admin.ch/en/swiss-government-excellence-scholarships', type: 'PAGE' },
+  { name: 'Study in Japan scholarships', url: 'https://www.studyinjapan.go.jp/en/planning/scholarships/', type: 'LIST' },
+  { name: 'Study in NL scholarships (Netherlands)', url: 'https://www.studyinnl.org/finances', type: 'LIST' },
+  { name: 'Australia Awards Africa', url: 'https://australiaawardsafrica.org/', type: 'PAGE' },
+  { name: 'Türkiye Scholarships', url: 'https://turkiyeburslari.gov.tr/', type: 'PAGE' },
+  { name: 'Schwarzman Scholars (China)', url: 'https://www.schwarzmanscholars.org/admissions/', type: 'PAGE' },
+  { name: 'Yenching Academy (China)', url: 'https://yenchingacademy.pku.edu.cn/', type: 'PAGE' },
+  { name: 'Knight-Hennessy Scholars, Stanford (USA)', url: 'https://knight-hennessy.stanford.edu/admission', type: 'PAGE' },
+  { name: 'Mandela Rhodes Scholarship (South Africa)', url: 'https://www.mandelarhodes.org/scholarship/apply/', type: 'PAGE' },
+  { name: 'World Bank scholarships', url: 'https://www.worldbank.org/en/programs/scholarships', type: 'LIST' },
+  { name: 'Aga Khan Foundation scholarships', url: 'https://the.akdn/en/what-we-do/developing-human-capacity/education/international-scholarships', type: 'PAGE' },
+  { name: 'University of Edinburgh, international postgraduates (UK)', url: 'https://registryservices.ed.ac.uk/student-funding/postgraduate/international', type: 'LIST' },
+  { name: 'British Council Women in STEM', url: 'https://www.britishcouncil.org/study-work-abroad/in-uk/scholarship-women-stem', type: 'PAGE' },
+  { name: 'EduCanada scholarships', url: 'https://www.educanada.ca/scholarships-bourses/non_can/index.aspx?lang=eng', type: 'LIST' },
+  // Fellowships
+  { name: 'Chevening Fellowships (UK)', url: 'https://www.chevening.org/fellowships/', type: 'LIST' },
+  { name: 'Humboldt Foundation (Germany)', url: 'https://www.humboldt-foundation.de/en/apply/sponsorship-programmes', type: 'LIST' },
+  { name: 'Obama Foundation Scholars', url: 'https://www.obama.org/programs/scholars/', type: 'PAGE' },
+  { name: 'Obama Foundation Leaders Africa', url: 'https://www.obama.org/programs/leaders/africa/', type: 'PAGE' },
+  { name: 'Echoing Green Fellowship', url: 'https://echoinggreen.org/fellowship/', type: 'PAGE' },
+  // Internships
+  { name: 'CERN Summer Student Programme', url: 'https://home.cern/summer-student-programme', type: 'PAGE' },
+  { name: 'WHO internships', url: 'https://www.who.int/careers/internship-programme', type: 'PAGE' },
+  { name: 'UNICEF internships', url: 'https://www.unicef.org/careers/internships', type: 'PAGE' },
+  { name: 'KAUST internships (Saudi Arabia)', url: 'https://admissions.kaust.edu.sa/study/internships', type: 'PAGE' },
+]

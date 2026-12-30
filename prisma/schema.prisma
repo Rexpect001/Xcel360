@@ -133,6 +133,7 @@ model Opportunity {
   id                      String              @id @default(cuid())
   title                   String
   category                OpportunityCategory @default(SCHOLARSHIP)
+  fellowship              Boolean             @default(false) // a scholarship shown to visitors as a fellowship
   programLevel            String[]
   field                   String
   fieldTags               String[]
@@ -898,4 +899,54 @@ model SocialPost {
 
   @@unique([day, slot])
   @@index([opportunityId])
+}
+
+// ─── Opportunity Finder: reads official pages every day and queues what it finds for staff to approve ───
+
+model FinderSource {
+  id         String       @id @default(cuid())
+  name       String
+  url        String       @unique
+  type       String       @default("LIST") // LIST: links to opportunities | PAGE: is itself one opportunity
+  active     Boolean      @default(true)
+  knownLinks String[] // links already looked at, so only new ones are paid for
+  checkedAt  DateTime?
+  result     String? // what happened last time, in words for staff
+  createdAt  DateTime     @default(now())
+  items      FinderItem[]
+}
+
+model FinderItem {
+  id            String        @id @default(cuid())
+  sourceId      String?
+  source        FinderSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  url           String        @unique
+  label         String // the link's words, until the page has been read
+  status        String        @default("FOUND") // FOUND | PENDING | APPROVED | REJECTED | SKIPPED
+  reason        String? // why it was skipped or rejected
+  data          Json? // the listing as it would be published
+  evidence      Json          @default("[]") // [{ label, quote, onPage }] what the page says
+  warnings      Json          @default("[]") // [{ text, href? }] what staff should check
+  contentHash   String? // unchanged page: no need to pay to read it again
+  recheckAt     DateTime? // look again then, e.g. when applications have not opened yet
+  opportunityId String?
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([recheckAt])
+}
+
+model FinderDay {
+  day       String   @id // Lagos date
+  status    String   @default("RUNNING") // RUNNING | DONE | FAILED
+  startedAt DateTime @default(now())
+  beatAt    DateTime @default(now()) // moves while a run is alive
+  runs      Int      @default(1)
+  costUsd   Float    @default(0)
+  pages     Int      @default(0) // pages read by AI
+  queued    Int      @default(0) // sent to staff
+  note      String? // why it stopped early
 }

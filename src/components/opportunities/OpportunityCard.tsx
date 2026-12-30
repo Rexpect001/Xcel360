@@ -16,6 +16,7 @@ export interface CardOpportunity {
   programLevel: string[]
   field?: string
   category?: string
+  fellowship?: boolean
   eligibility?: string | null
   featured?: boolean
   createdAt?: Date | string
@@ -45,7 +46,7 @@ export default function OpportunityCard({ opp, match, className, from, onDismiss
   // The elements showing it keep suppressHydrationWarning for the one case left:
   // a cached page rendered just before UTC midnight and opened just after it.
   const dl = deadlineInfo(opp.deadline)
-  const cat = categoryMeta(opp.category)
+  const cat = categoryMeta(opp.category, opp.fellowship)
   const snippet = eligibilitySnippet(opp.eligibility)
   const isNew = opp.createdAt ? Date.now() - new Date(opp.createdAt).getTime() < 7 * 864e5 : false
   const href = from ? `${cat.href(opp.id)}?from=${encodeURIComponent(from)}` : cat.href(opp.id)

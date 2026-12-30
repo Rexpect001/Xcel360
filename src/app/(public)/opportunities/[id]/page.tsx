@@ -254,7 +254,7 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
               {opp.description && (
                 <section className="paper-card p-6 sm:p-8">
                   <h2 className="font-display text-2xl text-ink-900 mb-4">
-                    About this {opp.category === 'JOB' ? 'role' : opp.category === 'INTERNSHIP' ? 'internship' : 'scholarship'}
+                    About this {opp.category === 'JOB' ? 'role' : opp.category === 'INTERNSHIP' ? 'internship' : opp.fellowship ? 'fellowship' : 'scholarship'}
                   </h2>
                   <RichDescription text={opp.description} />
                 </section>
