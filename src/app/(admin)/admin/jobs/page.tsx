@@ -145,7 +145,7 @@ export default function AdminJobsPage() {
     setSaving(true)
     const payload = {
       ...form,
-      deadline: new Date(form.deadline).toISOString(),
+      deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
       skills: form.skills ? form.skills.split(',').map((s) => s.trim()).filter(Boolean) : [],
       hostOrg: form.company || form.hostOrg || 'Unknown',
       programLevel: form.programLevel.length > 0 ? form.programLevel : [],
@@ -328,8 +328,9 @@ export default function AdminJobsPage() {
       }
       return ''
     }
-    const parseDate = (val: any): string => {
-      if (!val) return new Date(Date.now() + 90 * 86400000).toISOString()
+    // No date, or one we can't read, stays empty: a made-up deadline misleads applicants
+    const parseDate = (val: any): string | null => {
+      if (!val) return null
       if (val instanceof Date && !isNaN(val.getTime())) return val.toISOString()
       const str = String(val).trim()
       if (/^\d{4,5}$/.test(str)) {
@@ -339,7 +340,7 @@ export default function AdminJobsPage() {
       const dmy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/)
       if (dmy) return new Date(`${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`).toISOString()
       const d = new Date(str)
-      return isNaN(d.getTime()) ? new Date(Date.now() + 90 * 86400000).toISOString() : d.toISOString()
+      return isNaN(d.getTime()) ? null : d.toISOString()
     }
     const parsed: any[] = []
     let skipped = 0
@@ -730,8 +731,8 @@ export default function AdminJobsPage() {
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Application Deadline *</label>
-              <input required type="date" value={form.deadline} onChange={(e) => setForm((f) => ({ ...f, deadline: e.target.value }))}
+              <label className="block text-xs font-medium text-gray-600 mb-1">Application Deadline (leave empty if not stated)</label>
+              <input type="date" value={form.deadline} onChange={(e) => setForm((f) => ({ ...f, deadline: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
           </div>

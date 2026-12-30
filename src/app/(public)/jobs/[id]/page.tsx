@@ -99,10 +99,12 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
             <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand-600" />{job.country}{job.region ? `, ${job.region}` : ''}</span>
             <span className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-brand-600" />
-              Apply by: <strong>{formatDate(job.deadline)}</strong>
-              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-brand-100 text-brand-700' : 'bg-green-100 text-green-700'}`}>
-                {days > 0 ? `${days} days left` : 'Closed'}
-              </span>
+              {job.deadline ? <>Apply by: <strong>{formatDate(job.deadline)}</strong></> : <strong>Deadline not stated</strong>}
+              {job.deadline && (
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-brand-100 text-brand-700' : 'bg-green-100 text-green-700'}`}>
+                  {days > 0 ? `${days} days left` : 'Closed'}
+                </span>
+              )}
             </span>
           </div>
 
@@ -177,7 +179,7 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
                 <div><dt className="text-gray-500 text-xs">Country</dt><dd className="font-medium text-gray-900">{job.country}</dd></div>
                 <div><dt className="text-gray-500 text-xs">Job Type</dt><dd className="font-medium text-gray-900">{job.jobType ?? ' - '}</dd></div>
                 {job.salary && <div><dt className="text-gray-500 text-xs">Salary</dt><dd className="font-medium text-emerald-700">{job.salary}</dd></div>}
-                <div><dt className="text-gray-500 text-xs">Apply by</dt><dd className="font-medium text-gray-900">{formatDate(job.deadline)}</dd></div>
+                <div><dt className="text-gray-500 text-xs">Apply by</dt><dd className="font-medium text-gray-900">{job.deadline ? formatDate(job.deadline) : 'Not stated. Apply early.'}</dd></div>
                 <div><dt className="text-gray-500 text-xs">Experience</dt><dd className="font-medium text-gray-900">{job.experienceLevel ?? ' - '}</dd></div>
               </dl>
             </div>
