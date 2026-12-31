@@ -93,7 +93,7 @@ const nextConfig = {
         '/',
         '/:page(about|events|how-to-search|impact|internships|jobs|mentorship|news|opportunities|programs|resources|scholarships|success-stories)',
         // Fixed pages too: a copy kept for a year outlives the deploy whose files it needs
-        '/:page(certificate|contact|forgot-password|mentor-apply|post|privacy|registration-closed|reset-password|terms|unsubscribe)',
+        '/:page(certificate|contact|forgot-password|giveaway|mentor-apply|post|privacy|registration-closed|reset-password|terms|unsubscribe)',
         '/:section(events|internships|jobs|news|opportunities|resources|scholarships)/:id',
       ].map((source) => ({ source, headers: [isrPageCache] })),
       // Signed-in pages stay out of shared caches
