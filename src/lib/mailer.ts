@@ -29,7 +29,8 @@ export async function deliver(id: string, { to, subject, html }: Mail, bulk = fa
       from: FROM, to, subject, html,
       // Gmail and Yahoo require one-click unsubscribe from bulk senders
       ...(bulk && {
-        html: injectUnsubscribeFooter(html, to),
+        // An email with its own link to the email settings leaves the footer out. The header below stays.
+        html: html.includes('<!--no-footer-->') ? html : injectUnsubscribeFooter(html, to),
         headers: { 'List-Unsubscribe': `<${unsubscribeApiUrl(to)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       }),
     }, { idempotencyKey: id })

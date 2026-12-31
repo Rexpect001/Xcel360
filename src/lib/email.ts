@@ -171,7 +171,7 @@ export function newMatchesMail({ to, name, items, more }: { to: string; name: st
     subject: one ? `${items[0].score}% match: ${items[0].title}` : `${total} new opportunities match your profile`,
     html: `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:0;background:#eef5fc;">
+<body style="margin:0;padding:0;background:#eef5fc;"><!--no-footer-->
 <div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preview)}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef5fc;"><tr><td align="center" style="padding:24px 12px;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;">
@@ -184,7 +184,7 @@ export function newMatchesMail({ to, name, items, more }: { to: string; name: st
       <p style="${FONT}margin:4px 0 20px;text-align:center;font-size:15px;"><a href="${APP_URL}/dashboard" style="font-weight:700;color:#1d579a;">${more ? `See all ${total} on your dashboard` : 'Open my dashboard'}</a></p>`}
     </td></tr>
     <tr><td style="padding:18px 24px 24px;border-top:1px solid #edf1f6;">
-      <p style="${FONT}margin:0;font-size:14px;line-height:21px;color:#526279;">Not quite right? <a href="${APP_URL}/dashboard/profile" style="font-weight:600;color:#1d579a;">Update your profile</a> for better matches, or change what we email you.</p>
+      <p style="${FONT}margin:0;font-size:14px;line-height:21px;color:#526279;">Not quite right? <a href="${APP_URL}/dashboard/profile" style="font-weight:600;color:#1d579a;">Update your profile</a> for better matches, or <a href="${APP_URL}/dashboard/profile" style="font-weight:600;color:#1d579a;">change what we email you</a>.</p>
     </td></tr>
   </table>
 </td></tr></table>
