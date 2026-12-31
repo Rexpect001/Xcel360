@@ -194,7 +194,7 @@ export function Comments({ opportunityId, noun }: { opportunityId: string; noun:
 
       {q.isPending ? (
         <Text variant="small" muted>Loading comments...</Text>
-      ) : q.isError ? (
+      ) : q.isLoadingError ? (
         <Text variant="small" muted>
           Comments could not load.{' '}
           <Text variant="small" color={c.link} onPress={() => q.refetch()} accessibilityRole="button">Try again</Text>

@@ -29,7 +29,7 @@ export function BlockedPeopleSheet({ visible, onClose }: { visible: boolean; onC
 
   return (
     <BottomSheet visible={visible} title="Blocked people" hint="You don't see their comments, and they can't reply to yours." onClose={onClose}>
-      {q.isPending ? <Loading /> : q.isError ? (
+      {q.isPending ? <Loading /> : q.isLoadingError ? (
         <Message icon="cloud-offline-outline" title="Couldn't load the list" text={q.error.message} action={<Button label="Try again" onPress={() => { void q.refetch() }} />} />
       ) : q.data.length === 0 ? (
         <Message icon="people-outline" title="You haven't blocked anyone" text="To block someone, tap the three dots under their comment." />

@@ -115,7 +115,7 @@ function SignedInHome() {
 
   return (
     <TabScreen right={search}>
-      {home.isPending ? <Loading variant="page" label="Finding your scholarships" /> : home.isError ? (
+      {home.isPending ? <Loading variant="page" label="Finding your scholarships" /> : home.isLoadingError ? (
         <Message icon="cloud-offline-outline" title="Couldn't load your home" text={home.error.message} action={<Button label="Try again" onPress={() => { void home.refetch() }} />} />
       ) : (
         <FlatList

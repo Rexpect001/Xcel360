@@ -5,8 +5,10 @@ import { WRITING_TOOLS, isToolId } from '@/lib/writing-tools'
 import { finishAiRun, reserveAiRun } from '@/lib/ai-usage'
 import { PROMPT_VERSION, WRITING_MODEL, draftTitle, runWritingTool } from '@/lib/writing-engine'
 import { getOpportunityContext, getOwnDraft, pruneDrafts } from '@/lib/writing-drafts'
-import { getBalance, hasUnlimitedCredits, refundCredit, spendCredit } from '@/lib/credits'
+import { endRun, noteCharge, runKey, startRun, type Run, type SavedAnswer } from '@/lib/writing-runs'
+import { getBalance, hasUnlimitedCredits, refundCredit, spendCredit, waitingCredits } from '@/lib/credits'
 import { toolCost } from '@/lib/credit-settings'
+import { sendConfirmLink } from '@/lib/email-confirm'
 
 export interface WritingBody {
   tool?: unknown
@@ -16,6 +18,8 @@ export interface WritingBody {
   /** "generate" (default) or "fix" (repair the issues found in `draft`). */
   action?: unknown
   draft?: unknown
+  /** Made once for each tap. Sending it again returns the same draft without a second charge. */
+  requestId?: unknown
 }
 
 export interface WritingUser {
@@ -33,6 +37,26 @@ export interface WritingResult { status: number; body: Record<string, unknown> }
  * and saving the draft.
  */
 export async function handleWritingRequest(user: WritingUser, body: WritingBody): Promise<WritingResult> {
+  const { tool, inputs, opportunityId, draftId, draft } = body
+  const key = runKey(body.requestId, { action: body.action === 'fix' ? 'fix' : 'generate', draftId, tool, inputs, opportunityId, draft })
+  if (!key) return write(user, body, null)
+
+  const started = await startRun(user.id, key)
+  if (started === 'busy') {
+    return { status: 409, body: { error: 'Your draft is still being written. Try again in a minute. You will not be charged twice.', code: 'STILL_WRITING' } }
+  }
+  if ('answer' in started) {
+    return { status: 200, body: { ...started.answer, credits: hasUnlimitedCredits(user.role) ? null : await getBalance(user.id).catch(() => null) } }
+  }
+  let result: WritingResult | null = null
+  try {
+    return (result = await write(user, body, started.run))
+  } finally {
+    await endRun(started.run, result?.status === 200 ? (result.body as unknown as SavedAnswer) : null).catch((e) => console.error('[writing] run not closed', e))
+  }
+}
+
+async function write(user: WritingUser, body: WritingBody, run: Run | null): Promise<WritingResult> {
   const userId = user.id
   if (!isToolId(body.tool)) return { status: 400, body: { error: 'Unknown tool' } }
   const toolId = body.tool
@@ -69,6 +93,7 @@ export async function handleWritingRequest(user: WritingUser, body: WritingBody)
   }
   let paid = true
   try {
+    if (charged && run) await noteCharge(run, runId)
     paid = !charged || (await spendCredit(userId, runId, WRITING_TOOLS[toolId].name, await toolCost(toolId)))
   } catch (error) {
     console.error('[writing] credit check failed', error)
@@ -78,6 +103,17 @@ export async function handleWritingRequest(user: WritingUser, body: WritingBody)
   if (!paid) {
     await finishAiRun(runId, { model: WRITING_MODEL, outcome: 'no-credits' }, false).catch(console.error)
     const balance = await getBalance(userId).catch(() => 0)
+    const waiting = await waitingCredits(userId)
+    if (waiting > 0) {
+      const link = await sendConfirmLink(userId, 10).catch((e) => { console.error('[writing] confirm email', e); return 'failed' as const })
+      return {
+        status: 403,
+        body: {
+          error: `Confirm your email to get your ${waiting} free credits. ${link === 'failed' ? 'We could not send the link just now. Please try again later.' : `We sent a link to ${user.email}. Open it, then try again. Check your spam folder too.`}`,
+          code: 'CONFIRM_EMAIL', credits: balance,
+        },
+      }
+    }
     return {
       status: 402,
       body: { error: 'You do not have enough credits for a new draft. Top up or invite a friend to keep drafting.', code: 'NO_CREDITS', credits: balance },
@@ -87,7 +123,7 @@ export async function handleWritingRequest(user: WritingUser, body: WritingBody)
 
   try {
     const result = await runWritingTool({
-      client: new Anthropic({ apiKey }),
+      client: new Anthropic({ apiKey, timeout: 120_000, maxRetries: 1 }),
       toolId,
       inputs,
       opportunity,

@@ -76,6 +76,7 @@ model User {
   accounts         Account[]
   sessions         Session[]
   writingDrafts    WritingDraft[]
+  writingRuns      WritingRun[]
   creditEntries    CreditEntry[]
   payments         Payment[]
   comments         OpportunityComment[]
@@ -1047,4 +1048,26 @@ model GiveawayEntry {
   @@unique([giveawayId, emailKey])
   @@unique([giveawayId, phoneKey])
   @@index([giveawayId, prizeId])
+}
+
+/// One tap on "write my draft". A repeat of the same tap (lost connection, second tap) gets this
+/// answer instead of paying again. Cleared after a day. See src/lib/writing-runs.ts.
+model WritingRun {
+  id        String   @id @default(cuid())
+  userId    String
+  key       String
+  startedAt DateTime @db.Timestamptz(3)
+  aiRunId   String? // the charge, so it can be given back if the server stopped half way
+  result    Json? // null while it is still being written
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([startedAt])
+}
+
+/// Emails that already had welcome credits, as a one-way code. Kept after an account is deleted,
+/// so deleting and joining again doesn't give free credits again.
+model WelcomeClaim {
+  emailHash String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 }

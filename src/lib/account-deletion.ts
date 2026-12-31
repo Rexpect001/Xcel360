@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { logActivity, type LogSource } from '@/lib/activity-logger'
+import { rememberWelcome } from '@/lib/credits'
 import { emailKey } from '@/lib/giveaway/core'
 import { deleteBlobByUrl } from '@/lib/blob-storage'
 
@@ -47,6 +48,7 @@ export async function deleteOwnAccount(userId: string, source: LogSource, _req?:
   if (STAFF_ROLES.includes(user.role)) {
     return { ok: false, error: 'Staff accounts cannot be deleted from here. Ask another admin to remove it.', status: 403 }
   }
+  await rememberWelcome([user.id])
   await prisma.$transaction([
     ...accountDeletes([user.id], user.email),
     prisma.giveawayEntry.deleteMany({ where: { emailKey: emailKey(user.email) } }),

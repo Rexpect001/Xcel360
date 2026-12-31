@@ -45,7 +45,7 @@ export default function WritingSection() {
         refreshControl={<RefreshControl refreshing={drafts.isRefetching} onRefresh={() => { void drafts.refetch(); void tools.refetch() }} tintColor={c.brand} />}
       >
         {section !== 'drafts' && (
-          tools.isPending ? <Loading /> : tools.isError ? (
+          tools.isPending ? <Loading /> : tools.isLoadingError ? (
             <Message icon="cloud-offline-outline" title="Couldn't load the tools" text={tools.error.message} action={<Button label="Try again" onPress={() => { void tools.refetch() }} />} />
           ) : (
             <View style={{ gap: space.md }}>
@@ -59,7 +59,7 @@ export default function WritingSection() {
           {section !== 'drafts' && (
             <SectionHeader title="My drafts" action={all.length > shown.length ? 'See all' : undefined} onAction={() => router.push('/writing/drafts')} />
           )}
-          {drafts.isPending ? <Loading /> : drafts.isError ? (
+          {drafts.isPending ? <Loading /> : drafts.isLoadingError ? (
             <Message icon="cloud-offline-outline" title="Couldn't load your drafts" text={drafts.error.message} action={<Button label="Try again" onPress={() => { void drafts.refetch() }} />} />
           ) : !shown.length ? (
             section === 'drafts'

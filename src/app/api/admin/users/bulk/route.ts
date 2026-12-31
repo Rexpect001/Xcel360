@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { forgetAccount } from '@/lib/security/account-check'
 import { accountDeletes } from '@/lib/account-deletion'
+import { rememberWelcome } from '@/lib/credits'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
     if (safeIds.length === 0) return NextResponse.json({ error: 'Cannot perform this action on your own account' }, { status: 400 })
 
     if (action === 'delete') {
+      await rememberWelcome(safeIds)
       await prisma.$transaction([...accountDeletes(safeIds), prisma.user.deleteMany({ where: { id: { in: safeIds } } })])
     } else {
       const status = action === 'suspend' ? 'SUSPENDED' : action === 'disable' ? 'DISABLED' : 'ACTIVE'

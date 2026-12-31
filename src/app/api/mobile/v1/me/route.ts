@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
 import { deleteOwnAccount } from '@/lib/account-deletion'
-import { getBalance, hasUnlimitedCredits } from '@/lib/credits'
+import { getBalance, hasUnlimitedCredits, waitingCredits } from '@/lib/credits'
 import { profileCompleteness } from '@/lib/matching'
 
 export const OPTIONS = preflight
@@ -10,7 +10,7 @@ export const OPTIONS = preflight
 /** GET the signed-in student: account, profile, credits and unread notifications. */
 export async function GET(req: Request) {
   return withUser(req, async (user) => {
-    const [account, unread, credits] = await Promise.all([
+    const [account, unread, credits, waiting] = await Promise.all([
       prisma.user.findUnique({
         where: { id: user.id },
         select: {
@@ -20,6 +20,7 @@ export async function GET(req: Request) {
       }),
       prisma.notification.count({ where: { userId: user.id, read: false } }),
       hasUnlimitedCredits(user.role) ? Promise.resolve(null) : getBalance(user.id).catch(() => 0),
+      waitingCredits(user.id),
     ])
     if (!account) return ok(null)
     return ok({
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
       createdAt: account.createdAt.toISOString(),
       profileCompleteness: profileCompleteness(account.profile),
       credits,
+      // Free credits waiting for the email to be confirmed (0 when there is nothing to do)
+      waitingCredits: hasUnlimitedCredits(user.role) ? 0 : waiting,
       unreadNotifications: Math.min(unread, 12),
     })
   })

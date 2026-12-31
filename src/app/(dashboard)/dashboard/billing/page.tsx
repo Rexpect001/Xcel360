@@ -7,7 +7,7 @@ import { getAuth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { formatNaira, purchaseCredits } from '@/lib/billing'
 import { getCreditSettings, packOffers, promoIsLive } from '@/lib/credit-settings'
-import { creditHistory, getBalance, hasUnlimitedCredits } from '@/lib/credits'
+import { creditHistory, getBalance, hasUnlimitedCredits, waitingCredits } from '@/lib/credits'
 import { fulfilPayment, paystackConfigured, type FulfilResult } from '@/lib/paystack'
 import { cn } from '@/lib/utils'
 
@@ -38,7 +38,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ refer
   }
 
   const unlimited = hasUnlimitedCredits(session.user.role)
-  const [balance, history, payments, packs, settings] = await Promise.all([
+  const [balance, history, payments, packs, settings, waiting] = await Promise.all([
     getBalance(userId),
     creditHistory(userId),
     prisma.payment.findMany({
@@ -49,6 +49,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ refer
     }),
     packOffers(),
     getCreditSettings(),
+    waitingCredits(userId),
   ])
   const promo = promoIsLive(settings) ? settings.promo : null
   const payable = paystackConfigured()
@@ -101,7 +102,7 @@ export default async function BillingPage(props: { searchParams: Promise<{ refer
           <p className="font-display text-5xl leading-tight text-ink-900 mt-1">{settings.freeCredits} <span className="text-xl font-sans font-semibold text-ink-700">credits</span></p>
           <p className="mt-1 text-sm text-ink-700 flex-1">Once, on every account. Try every tool before you pay.</p>
           <p className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-surface-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-700">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" /> Already in your account
+            {waiting > 0 ? 'Confirm your email to get them' : <><CheckCircle2 className="h-4 w-4 text-emerald-700" /> Already in your account</>}
           </p>
         </div>
         {packs.map((p) => (

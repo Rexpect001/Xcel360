@@ -69,6 +69,8 @@ export interface Me {
   createdAt: string
   profileCompleteness: number
   credits: number | null
+  /** Free credits waiting for the email to be confirmed (older servers leave it out) */
+  waitingCredits?: number
   unreadNotifications: number
   profile: {
     level: string | null

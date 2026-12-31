@@ -174,23 +174,43 @@ export default function WritingToolForm({
   const words = useMemo(() => countWords(output), [output])
 
   // ── Generate / fix ──
+  // Kept until a draft arrives, so asking again after a lost connection brings the same draft, not a second charge
+  const requestId = useRef<string | null>(null)
+  const send = async (body: Record<string, unknown>) => {
+    requestId.current ??= crypto.randomUUID()
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch('/api/pro/writing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, requestId: requestId.current }),
+        })
+        // Signed out in the meantime: the request was sent on to the sign-in page
+        if (res.redirected) return { res: { ok: false, status: 401 }, data: { error: 'You have been signed out. Please sign in again in a new tab, then press the button again.' } }
+        const data = await res.json() // a reply that is not ours (a proxy's error page) counts as lost
+        if (data.code !== 'STILL_WRITING' || attempt === 4) {
+          if (res.ok) requestId.current = null
+          return { res, data }
+        }
+      } catch (e) {
+        if (attempt === 4) throw e
+      }
+      await new Promise((r) => setTimeout(r, attempt * 2000))
+    }
+  }
+
   const run = async (action: 'generate' | 'fix') => {
     setLoading(action)
     try {
       await saveNow(output) // make sure the latest edits are stored before they become "previous"
-      const res = await fetch('/api/pro/writing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tool: toolId,
-          inputs: values,
-          draftId,
-          opportunityId: opportunity?.id,
-          action,
-          ...(action === 'fix' && { draft: output }),
-        }),
+      const { res, data } = await send({
+        tool: toolId,
+        inputs: values,
+        draftId,
+        opportunityId: opportunity?.id,
+        action,
+        ...(action === 'fix' && { draft: output }),
       })
-      const data = await res.json().catch(() => ({}))
       if (res.status === 402 || data.code === 'NO_CREDITS') {
         if (typeof data.credits === 'number') setCredits(data.credits)
         setOutOfCredits(true)
@@ -226,7 +246,7 @@ export default function WritingToolForm({
       if (action === 'fix') toast.success('Issues fixed. Your earlier version is kept.')
       if (data.truncated) toast('The draft hit the length limit and may be cut off at the end.')
     } catch {
-      toast.error('Network error. Please try again.')
+      toast.error('We lost the connection before your draft arrived. Press the button again to get it. You will not be charged twice.', { duration: 8000 })
     } finally {
       setLoading(null)
     }
@@ -234,10 +254,6 @@ export default function WritingToolForm({
 
   const onSubmit = (e?: React.FormEvent) => {
     e?.preventDefault()
-    if (credits !== null && credits < cost) {
-      setOutOfCredits(true)
-      return
-    }
     // Warn before replacing text the user has edited or reopened
     if (output.trim() && output !== generatedRef.current) {
       setConfirmOpen(true)

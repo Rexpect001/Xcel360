@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { clearOldRuns } from '@/lib/writing-runs'
 import type { OpportunityContext } from '@/lib/writing-engine'
 import { LAUNCHPAD_SHARED_FIELDS, STARTUP_TOOL_ORDER, type OpportunitySummary } from '@/lib/writing-tools'
 
@@ -111,6 +112,7 @@ export async function runDraftLifecycle(userId?: string) {
   const purged = await prisma.writingDraft.deleteMany({
     where: { ...scope, trashedAt: { lt: new Date(now - DRAFT_TRASH_DAYS * DAY) } },
   })
+  if (!userId) await clearOldRuns()
   return { trashed: trashed.count, purged: purged.count }
 }
 

@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { ExternalLink, X, LogIn, UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { trackNow } from '@/lib/track'
+import { authHref } from '@/lib/auth-links'
 
 function sanitizeUrl(href: string | null): string | null {
   if (!href) return null
@@ -20,6 +22,7 @@ function sanitizeUrl(href: string | null): string | null {
 export default function ApplyButton({ href, title, opportunityId }: { href: string | null; title: string; opportunityId?: string }) {
   const { data: session } = useSession()
   const [showModal, setShowModal] = useState(false)
+  const pathname = usePathname()
 
   const safeHref = sanitizeUrl(href)
 
@@ -78,14 +81,14 @@ export default function ApplyButton({ href, title, opportunityId }: { href: stri
 
             <div className="space-y-3">
               <Link
-                href={`/signup?redirect=/opportunities`}
+                href={authHref('signup', pathname)}
                 className="flex items-center justify-center gap-2 w-full bg-brand-600 text-white py-3 rounded-xl font-semibold hover:bg-brand-700 transition-colors"
               >
                 <UserPlus className="h-4 w-4" />
                 Create Free Account
               </Link>
               <Link
-                href={`/signin?redirect=/opportunities`}
+                href={authHref('signin', pathname)}
                 className="flex items-center justify-center gap-2 w-full border-2 border-brand-600 text-brand-700 py-3 rounded-xl font-semibold hover:bg-brand-50 transition-colors"
               >
                 <LogIn className="h-4 w-4" />

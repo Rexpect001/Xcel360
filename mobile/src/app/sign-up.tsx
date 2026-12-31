@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
+import { Alert } from '@/components/app-alert'
 import { router } from '@/lib/router'
 import { AuthLayout } from '@/components/auth-layout'
 import { Button, Field, Text, type InputRef } from '@/components/ui'
@@ -30,6 +31,7 @@ export default function SignUp() {
       await signUp(name.trim(), email.trim(), password, invite)
       if (router.canGoBack()) router.back()
       else router.replace('/home')
+      Alert.alert('Welcome to Xcel360', `We sent a link to ${email.trim()}. Please open it to confirm your address. Check your spam folder too.`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create your account. Please try again.')
     } finally {
@@ -39,7 +41,7 @@ export default function SignUp() {
 
   return (
     <AuthLayout title="Create your account" subtitle="It's free, and you get AI credits to draft your CV and SOP.">
-      <GoogleButton onError={setError} />
+      <GoogleButton onError={setError} invite={invite} />
       <Field label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={100}
         returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} placeholder="Ada Obi" />
       <Field ref={emailRef} label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email"

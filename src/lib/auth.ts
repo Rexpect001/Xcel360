@@ -170,6 +170,8 @@ export const authOptions: NextAuthOptions = {
       }).catch(() => {})
     },
     async createUser({ user }) {
+      // Google has checked the address (its sign-in runs before the account exists, so it is saved here)
+      await prisma.user.updateMany({ where: { id: user.id, emailVerified: null }, data: { emailVerified: new Date() } }).catch(() => {})
       // Referral reward for Google sign-ups: the code rides in a cookie set on /signup
       try {
         const { cookies } = await import('next/headers')

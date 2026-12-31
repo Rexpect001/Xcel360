@@ -3,6 +3,7 @@ import { router } from '@/lib/router'
 import * as Haptics from 'expo-haptics'
 import { Platform } from 'react-native'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert } from '@/components/app-alert'
 import { api, apiBody, post } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
 import type {
@@ -195,16 +196,20 @@ export function useSaveToggle(id: string) {
       qc.setQueryData<ListingDetail>(['listing', id], (d) => (d ? { ...d, saved: next } : d))
       return { prev }
     },
-    onError: (_e, _next, ctx) => {
+    onError: (e, next, ctx) => {
+      Alert.alert(next ? 'Not saved' : 'Not removed', e instanceof Error ? e.message : 'Please try again.')
       if (ctx?.prev) qc.setQueryData(['saved'], ctx.prev)
       qc.invalidateQueries({ queryKey: ['listing', id] })
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ['saved'] })
+    onSettled: (_r, error) => {
       qc.invalidateQueries({ queryKey: ['tracker'] })
       qc.invalidateQueries({ queryKey: ['me', 'home'] })
+      const list = qc.invalidateQueries({ queryKey: ['saved'] })
+      // Stay "pending" until the list shows the change, so the bookmark doesn't flicker back
+      if (!error) return list
     },
   })
+  const shown = mutation.isPending ? mutation.variables : isSaved
 
   const toggle = useCallback(() => {
     if (status !== 'authenticated') {
@@ -212,11 +217,11 @@ export function useSaveToggle(id: string) {
       return
     }
     if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {})
-    const current = isSaved ?? qc.getQueryData<ListingDetail>(['listing', id])?.saved ?? false
+    const current = shown ?? qc.getQueryData<ListingDetail>(['listing', id])?.saved ?? false
     mutation.mutate(!current)
-  }, [status, isSaved, qc, id, mutation])
+  }, [status, shown, qc, id, mutation])
 
-  return { saved: isSaved, toggle, pending: mutation.isPending, error: mutation.error }
+  return { saved: shown, toggle, pending: mutation.isPending, error: mutation.error }
 }
 
 // ── Application tracker ─────────────────────────────────────────────────────

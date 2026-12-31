@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic'
 import type { NextRequest } from 'next/server'
 import { rateLimitMiddleware } from '@/lib/security/rate-limiter'
-import { AccountExistsError, createAccount, registerSchema } from '@/lib/accounts'
+import { clientIp } from '@/lib/security/client-ip'
+import { AccountExistsError, createAccount, mayRegister, registerSchema, TOO_MANY_SIGN_UPS } from '@/lib/accounts'
 import { createMobileSession } from '@/lib/mobile/auth'
 import { fail, ok, preflight, readJson } from '@/lib/mobile/http'
 
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest) {
   if (!body) return fail('Invalid request.')
   const parsed = registerSchema.safeParse(body)
   if (!parsed.success) return fail(parsed.error.errors[0]?.message ?? 'Please check the form.')
+
+  if (!(await mayRegister(clientIp(req.headers)))) return fail(TOO_MANY_SIGN_UPS, 429)
 
   try {
     const referral = typeof body.ref === 'string' && body.ref.trim() ? body.ref.trim().toUpperCase() : null

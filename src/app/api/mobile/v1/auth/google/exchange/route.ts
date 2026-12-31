@@ -5,11 +5,12 @@ import { rateLimitMiddleware } from '@/lib/security/rate-limiter'
 import { createMobileSession } from '@/lib/mobile/auth'
 import { verifyGoogleCode } from '@/lib/mobile/google'
 import { fail, ok, preflight, readJson } from '@/lib/mobile/http'
+import { applyReferral } from '@/lib/referrals'
 import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
 
-/** Step 4: POST { code, verifier } -> app session for the Google account. */
+/** Step 4: POST { code, verifier, ref? } -> app session for the Google account. */
 export async function POST(req: NextRequest) {
   const limited = await rateLimitMiddleware('auth')(req)
   if (limited) return fail('Too many sign-in attempts. Please wait a minute and try again.', 429)
@@ -32,6 +33,10 @@ export async function POST(req: NextRequest) {
   await prisma.profile.upsert({ where: { userId: user.id }, update: {}, create: { userId: user.id } })
 
   const isNew = Date.now() - user.createdAt.getTime() < 5 * 60 * 1000
+  // An invite code typed in the app counts for a new Google account too
+  if (isNew && typeof body?.ref === 'string') {
+    await applyReferral(user.id, body.ref.trim().toUpperCase()).catch((e) => console.error('[mobile/google] referral failed', e))
+  }
   trackActivity({
     userId: user.id, userEmail: user.email, userRole: user.role, action: isNew ? 'SIGNUP' : 'LOGIN', resource: 'user',
     resourceId: user.id, resourceName: user.email,

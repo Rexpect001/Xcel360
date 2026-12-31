@@ -6,6 +6,7 @@ import { verifyPasswordResetToken, clearPasswordResetToken } from '@/lib/securit
 import { revokeAllMobileSessions } from '@/lib/mobile/auth'
 import { forgetAccount } from '@/lib/security/account-check'
 import { passwordWasReset } from '@/lib/security/login-limit'
+import { emailIsConfirmed } from '@/lib/email-confirm'
 import { clientIp } from '@/lib/security/client-ip'
 
 export async function POST(req: NextRequest) {
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
     await revokeAllMobileSessions(userId)
     forgetAccount(userId)
     await passwordWasReset(email, clientIp(req.headers))
+    // The reset link reached this inbox, so the address is confirmed
+    await emailIsConfirmed(userId).catch((e) => console.error('[RESET PASSWORD] credits', e))
 
     return NextResponse.json(
       { message: 'Password reset successfully.' },

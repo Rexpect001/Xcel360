@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { KeyboardAvoidingView, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
 import { Alert } from '@/components/app-alert'
 import { Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/lib/router'
+import { ConfirmEmailCard } from '@/components/confirm-email-card'
 import { CreditsSheet } from '@/components/credits-sheet'
 import { OptionSheet } from '@/components/bottom-sheet'
 import { shareDraftFile } from '@/lib/draft-files'
@@ -12,7 +13,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Card, Chip, Field, Loading, Message, Text } from '@/components/ui'
 import { fonts, radius, space, useColors } from '@/constants/theme'
-import { ApiError, api, apiBody, post } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
+import { newRequestId, writeDraft } from '@/lib/write-draft'
 import { useToolForm } from '@/lib/queries'
 import { SignInPrompt } from '@/components/sign-in-prompt'
 import { useAuth } from '@/providers/auth-provider'
@@ -21,8 +23,6 @@ import type { DraftCheck, ToolField } from '@/lib/types'
 /** CV only: some questions belong to the academic or the job track. */
 const trackOf = (values: Record<string, string>) => (values.track === 'Job / Industry CV' ? 'job' : 'academic')
 const visible = (tool: string, f: ToolField, values: Record<string, string>) => !f.tracks || tool !== 'cv' || f.tracks.includes(trackOf(values))
-
-interface GenerateResult { text: string; checks?: DraftCheck[]; draftId: string | null; credits: number | null; truncated?: boolean }
 
 export default function ToolScreen() {
   const { tool, draft: draftParam, opportunity } = useLocalSearchParams<{ tool: string; draft?: string; opportunity?: string }>()
@@ -57,21 +57,27 @@ export default function ToolScreen() {
   // Checks run when a draft is generated; a reopened draft has none to show
   const [checked, setChecked] = useState(false)
 
-  // Load the form once: saved draft, or profile/listing prefill
+  // Load the form once, from the newest copy: saved draft, or profile/listing prefill.
+  // The data refreshes in the background, and that must never replace what is on the screen.
+  const [ready, setReady] = useState(false)
+  const settled = !form.isFetching
   useEffect(() => {
-    if (!f) return
+    if (!f || !settled || ready) return
+    setReady(true)
     setValues(f.values)
     if (f.draft) {
       setOutput(f.draft.output); setSavedOutput(f.draft.output); setDraftId(f.draft.id); setShowForm(false)
     }
-  }, [f])
+  }, [f, settled, ready])
+  // Kept until a draft arrives, so asking again after a lost connection is not a second charge
+  const requestId = useRef<string | null>(null)
 
   const fields = useMemo(() => (f ? f.fields.filter((fl) => visible(tool, fl, values)) : []), [f, tool, values])
   const missing = fields.filter((fl) => fl.required && !values[fl.id]?.trim())
   const dirty = !!draftId && output !== savedOutput
   const fixable = checks.some((ch) => ch.level === 'warn')
   // Answers typed but not generated yet (prefilled values don't count)
-  const formTouched = !!f && !output && Object.keys(values).some((k) => (values[k] ?? '').trim() !== (f.values[k] ?? '').trim())
+  const formTouched = !!f && ready && !output && Object.keys(values).some((k) => (values[k] ?? '').trim() !== (f.values[k] ?? '').trim())
 
   // Android back / swipe: ask before throwing away typed answers or unsaved edits.
   // Must stay above the early returns below (hooks run in the same order every render).
@@ -88,26 +94,29 @@ export default function ToolScreen() {
   })
 
   if (status !== 'authenticated') return <SignInPrompt title="Sign in to use the writing tools" text="Your drafts are saved to your account, so you can also open them on thexcel360.com." />
-  if (form.isPending) return <Loading variant="page" label="Opening the tool" />
-  if (form.isError || !f) return <Message icon="alert-circle-outline" title="Couldn't open this tool" text={form.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
+  if (form.isPending || (f && !ready)) return <Loading variant="page" label="Opening the tool" />
+  if (!f) return <Message icon="alert-circle-outline" title="Couldn't open this tool" text={form.error?.message} action={<Button label="Try again" onPress={() => { void form.refetch() }} />} />
 
   const run = async (action: 'generate' | 'fix') => {
     if (action === 'generate' && missing.length) { setError(`Please answer: ${missing.map((m) => m.label).join('; ')}`); return }
     setBusy(action); setError(''); setNoCredits(false); setConfirmRegenerate(false)
     try {
       const inputs = Object.fromEntries(fields.map((fl) => [fl.id, values[fl.id] ?? '']))
-      const res = await apiBody<GenerateResult>('/tools/generate', post({
+      requestId.current ??= newRequestId()
+      const res = await writeDraft({
         tool, inputs, draftId, opportunityId: f.opportunity?.id, action, ...(action === 'fix' && { draft: output }),
-      }))
+      }, requestId.current)
+      requestId.current = null
       setOutput(res.text); setSavedOutput(res.text); setChecks(res.checks ?? []); setChecked(true); setShowForm(false)
       if (res.draftId) setDraftId(res.draftId)
-      qc.invalidateQueries({ queryKey: ['me'] })
-      qc.invalidateQueries({ queryKey: ['drafts'] })
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) setNoCredits(true)
       else setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
     } finally {
       setBusy(null)
+      // Also after a failure: the draft may have been written and saved without reaching this phone
+      qc.invalidateQueries({ queryKey: ['me'] })
+      qc.invalidateQueries({ queryKey: ['drafts'] })
     }
   }
 
@@ -212,6 +221,7 @@ export default function ToolScreen() {
 
         {error ? <Text color={c.bad} accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold }}>{error}</Text> : null}
 
+        {!output && <ConfirmEmailCard />}
         {noCredits && (
           <Card style={{ backgroundColor: c.warnSoft, gap: space.sm }}>
             <Text variant="title" color={c.warn}>You need more credits</Text>

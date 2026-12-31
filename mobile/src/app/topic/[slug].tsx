@@ -19,7 +19,7 @@ export default function TopicScreen() {
   const t = q.data
 
   if (q.isPending) return <Loading variant="page" label="Finding scholarships" />
-  if (q.isError || !t) return <Message icon="alert-circle-outline" title="Couldn't open this topic" text={q.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
+  if (!t) return <Message icon="alert-circle-outline" title="Couldn't open this topic" text={q.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
 
   const tiles: [string, string | number][] = [
     ['Open now', t.stats.total],

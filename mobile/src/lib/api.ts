@@ -9,7 +9,8 @@ export const API_URL = (
 const BASE = `${API_URL}/api/mobile/v1`
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  /** `lost`: no usable answer arrived, so the server may or may not have done the work. */
+  constructor(message: string, public status: number, public code?: string, public lost = false) {
     super(message)
     this.name = 'ApiError'
   }
@@ -24,13 +25,18 @@ const DEFAULT_TIMEOUT_MS = 30_000
 const SLOW_TIMEOUT_MS = 90_000
 const SLOW_PATHS = ['/tools/generate', '/me/avatar']
 
-async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+/** The whole exchange, reading the answer included. `payload` is null when the answer was not JSON. */
+async function request(url: string, init: RequestInit, ms: number): Promise<{ res: Response; payload: any }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), ms)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetch(url, { ...init, signal: controller.signal })
+    const text = await res.text()
+    let payload = null
+    try { payload = JSON.parse(text) } catch { /* cut off, or a proxy's error page */ }
+    return { res, payload }
   } catch {
-    throw new ApiError(controller.signal.aborted ? TIMED_OUT : OFFLINE, 0)
+    throw new ApiError(controller.signal.aborted ? TIMED_OUT : OFFLINE, 0, undefined, true)
   } finally {
     clearTimeout(timer)
   }
@@ -42,9 +48,9 @@ function refreshSession(): Promise<Session | null> {
   refreshing ??= (async () => {
     const current = await getStoredSession()
     if (!current?.refreshToken) return null
-    let res: Response
+    let answer: Awaited<ReturnType<typeof request>>
     try {
-      res = await fetchWithTimeout(`${BASE}/auth/refresh`, {
+      answer = await request(`${BASE}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
@@ -52,13 +58,13 @@ function refreshSession(): Promise<Session | null> {
     } catch (e) {
       throw e instanceof ApiError ? e : new ApiError(OFFLINE, 0) // offline: keep the session, try again later
     }
+    const { res, payload } = answer
     if (res.status === 401) {
       // The server refused it (expired, revoked, account blocked): sign out,
       // unless another refresh already replaced the stored session.
       if ((await getStoredSession())?.refreshToken === current.refreshToken) await clearStoredSession()
       return null
     }
-    const payload = await res.json().catch(() => null)
     if (!res.ok || !payload?.data?.token) throw new ApiError('Could not reconnect. Please try again.', res.status)
     await storeSession(payload.data)
     return payload.data as Session
@@ -77,13 +83,13 @@ export async function apiBody<T>(path: string, init: RequestInit = {}, opts: Opt
   if (session?.token) headers.set('Authorization', `Bearer ${session.token}`)
 
   const timeout = SLOW_PATHS.some((p) => path.startsWith(p)) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
-  const res = await fetchWithTimeout(`${BASE}${path}`, { ...init, headers }, timeout)
+  const { res, payload } = await request(`${BASE}${path}`, { ...init, headers }, timeout)
   if (res.status === 401 && session?.refreshToken && !opts.retried) {
     const fresh = await refreshSession()
     if (fresh) return apiBody<T>(path, init, { ...opts, retried: true })
   }
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(payload?.error ?? 'Something went wrong. Please try again.', res.status)
+  if (!payload) throw new ApiError(res.ok ? OFFLINE : 'Something went wrong. Please try again.', res.ok ? 0 : res.status, undefined, true)
+  if (!res.ok) throw new ApiError(payload.error ?? 'Something went wrong. Please try again.', res.status, payload.code)
   return payload as T
 }
 

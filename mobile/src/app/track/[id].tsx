@@ -32,7 +32,7 @@ export default function TrackScreen() {
   useEffect(() => { if (item?.application && notes === null) setNotes(item.application.notes) }, [item, notes])
 
   // Error first: a failed load leaves item undefined, which would otherwise spin forever
-  if (t.isError) return <Message icon="cloud-offline-outline" title="Couldn't load this application" text={t.error.message} action={<Button label="Try again" onPress={() => t.refetch()} />} />
+  if (t.isLoadingError) return <Message icon="cloud-offline-outline" title="Couldn't load this application" text={t.error.message} action={<Button label="Try again" onPress={() => t.refetch()} />} />
   if (t.isPending || item === undefined) return <><Stack.Screen options={{ title: '' }} /><Loading variant="page" label="Opening your application" /></>
   if (!item) {
     return <Message icon="file-tray-outline" title="Not in your tracker" text="This listing is no longer in your tracker." action={<Button label="Open the listing" onPress={() => router.replace(`/opportunity/${id}`)} />} />

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
+import { ipGroup, spend } from '@/lib/security/shared-limiter'
 import { applyReferral } from '@/lib/referrals'
 
 /** Sign-up rules shared by the website and the mobile app. */
@@ -17,6 +18,10 @@ export const registerSchema = z.object({
     .max(200, 'Password must be 200 characters or fewer.'),
 })
 
+/** One address may be a whole campus or mobile network, so this only stops scripts. */
+export const mayRegister = (ip: string) => spend([{ name: 'register', key: ipGroup(ip), points: 60, seconds: 3600 }])
+export const TOO_MANY_SIGN_UPS = 'Too many new accounts from your network. Please try again in an hour, or continue with Google.'
+
 export type RegisterInput = z.infer<typeof registerSchema>
 
 export class AccountExistsError extends Error {
@@ -26,7 +31,8 @@ export class AccountExistsError extends Error {
 }
 
 /**
- * Creates a credentials account (auto-verified, with an empty profile), applies a
+ * Creates a credentials account with an empty profile and emails a link to confirm the address
+ * (the account works straight away; the free credits wait for the link), applies a
  * referral code if one is given, and records the sign-up in the Activity Log.
  * Throws AccountExistsError when the email is taken (case-insensitive).
  */
@@ -42,7 +48,6 @@ export async function createAccount(input: RegisterInput, opts: { referral?: str
       name: input.name,
       email: input.email,
       password: await bcrypt.hash(input.password, 10),
-      emailVerified: new Date(), // auto-verify - no email confirmation needed
       profile: { create: {} },
     },
     select: { id: true, email: true, name: true, role: true },
@@ -50,6 +55,10 @@ export async function createAccount(input: RegisterInput, opts: { referral?: str
 
   // Referral reward for both sides (never blocks sign-up)
   if (opts.referral) await applyReferral(user.id, opts.referral).catch((e) => console.error('[REGISTER] referral failed', e))
+
+  // After the reply, so a slow mail service doesn't hold up sign-up
+  const { sendConfirmLink } = await import('@/lib/email-confirm')
+  void sendConfirmLink(user.id, 10).catch((e) => console.error('[REGISTER] confirm email failed', e))
 
   prisma.activityLog.create({
     data: {

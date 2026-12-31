@@ -50,7 +50,7 @@ export default function Resources() {
   return (
     <>
       <Stack.Screen options={{ title: 'Resources' }} />
-      {res.isPending ? <Loading variant="page" label="Opening resources" /> : res.isError ? (
+      {res.isPending ? <Loading variant="page" label="Opening resources" /> : res.isLoadingError ? (
         <Message icon="cloud-offline-outline" title="Couldn't load resources" text={res.error.message} action={<Button label="Try again" onPress={() => { void res.refetch() }} />} />
       ) : !groups.length ? (
         <Message icon="library-outline" title="No resources yet" text="Templates and guides will appear here." />

@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { REFERRAL_COOKIE } from '@/lib/referrals'
-import { AccountExistsError, createAccount, registerSchema } from '@/lib/accounts'
+import { clientIp } from '@/lib/security/client-ip'
+import { AccountExistsError, createAccount, mayRegister, registerSchema, TOO_MANY_SIGN_UPS } from '@/lib/accounts'
 
 export async function POST(req: NextRequest) {
   let body: Record<string, unknown>
@@ -14,6 +15,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.errors[0]?.message ?? 'Please check the form.' }, { status: 400 })
   }
+
+  if (!(await mayRegister(clientIp(req.headers)))) return NextResponse.json({ error: TOO_MANY_SIGN_UPS }, { status: 429 })
 
   try {
     const referral = typeof body.ref === 'string' ? body.ref.trim().toUpperCase() : req.cookies.get(REFERRAL_COOKIE)?.value

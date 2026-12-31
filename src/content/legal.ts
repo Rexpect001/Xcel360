@@ -162,6 +162,7 @@ export const PRIVACY: LegalDoc = {
           '**Account data:** your name, email address, password (stored only as a secure hash), and profile photo if you sign in with Google.',
           '**Profile data:** your study level, course of study, degree or qualification, school/university, department, target countries, fields of interest, short bio, and optionally your WhatsApp number.',
           '**Activity data:** opportunities you save, applications you track, and notification preferences.',
+          '**Free credits:** a scrambled code made from your email address, kept after an account is deleted so the same inbox does not get free credits twice. It cannot be turned back into your address.',
           '**Giveaways:** your name, email and phone number when you join a giveaway. We use them only to run it and to reach winners. If you win, your name and prize are shown on the giveaway page.',
           '**Event registrations:** your name, email, phone number, and answers to event-specific questions when you register for our events.',
           '**Communications:** messages you send through our contact form and your email subscription preferences.',

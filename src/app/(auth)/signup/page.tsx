@@ -1,11 +1,12 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Eye, EyeOff, Mail, Lock, User, Gift } from 'lucide-react'
 import GoogleIcon from '@/components/ui/GoogleIcon'
 import { toast } from 'react-hot-toast'
+import { authHref, safeCallback } from '@/lib/auth-links'
 
 const REF_COOKIE = 'xcel_ref'
 const REF_PATTERN = /^[A-Z2-9]{6,12}$/
@@ -25,8 +26,9 @@ function rememberReferral(): string | null {
   }
 }
 
-export default function SignUpPage() {
+function SignUpContent() {
   const router = useRouter()
+  const callbackUrl = safeCallback(useSearchParams().get('callbackUrl'))
   const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -57,9 +59,14 @@ export default function SignUpPage() {
         return
       }
       // Auto sign in
-      await signIn('credentials', { email: form.email, password: form.password, redirect: false })
-      toast.success('Account created! Welcome to Xcel360.')
-      router.push('/dashboard')
+      const entered = await signIn('credentials', { email: form.email, password: form.password, redirect: false })
+      if (!entered?.ok) {
+        toast.success('Account created. Please sign in.')
+        router.push(authHref('signin', callbackUrl))
+        return
+      }
+      toast.success('Welcome to Xcel360! Please open the link we emailed you to confirm your address.', { duration: 8000 })
+      router.push(callbackUrl)
     } catch {
       toast.error('Something went wrong')
     } finally {
@@ -77,12 +84,12 @@ export default function SignUpPage() {
       {referral && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <Gift className="h-5 w-5 shrink-0 text-emerald-700" />
-          <p><span className="font-semibold">You were invited.</span> Sign up and you and your friend each get 50 extra AI credits.</p>
+          <p><span className="font-semibold">You were invited.</span> Sign up and you and your friend each get extra AI credits.</p>
         </div>
       )}
 
       <button
-        onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+        onClick={() => signIn('google', { callbackUrl })}
         className="w-full flex items-center justify-center gap-3 bg-white border border-gray-300 text-gray-700 py-3 rounded-xl font-medium text-sm hover:bg-gray-50 hover:shadow-sm transition-all mb-6"
       >
         <GoogleIcon className="h-5 w-5" />
@@ -147,8 +154,16 @@ export default function SignUpPage() {
 
       <p className="text-center text-sm text-gray-500 mt-6">
         Already have an account?{' '}
-        <Link href="/signin" className="text-brand-700 font-semibold hover:text-brand-800">Sign in</Link>
+        <Link href={authHref('signin', callbackUrl)} className="text-brand-700 font-semibold hover:text-brand-800">Sign in</Link>
       </p>
     </div>
+  )
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<div className="bg-white rounded-2xl shadow-2xl p-8 h-96 animate-pulse" />}>
+      <SignUpContent />
+    </Suspense>
   )
 }

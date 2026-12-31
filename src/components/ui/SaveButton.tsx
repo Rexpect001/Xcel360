@@ -2,18 +2,20 @@
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
+import { authHref } from '@/lib/auth-links'
 
 export default function SaveButton({ opportunityId }: { opportunityId: string }) {
   const { data: session } = useSession()
   const router = useRouter()
+  const pathname = usePathname()
   const [saved, setSaved] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleClick = async () => {
     if (!session) {
-      router.push('/signin')
+      router.push(authHref('signin', pathname))
       return
     }
 

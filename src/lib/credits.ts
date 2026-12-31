@@ -1,7 +1,9 @@
+import { createHmac } from 'crypto'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { CREDITS_PER_USE, legacyConversionDelta } from '@/lib/billing'
 import { getCreditSettings } from '@/lib/credit-settings'
+import { emailKey } from '@/lib/giveaway/core'
 
 /** Staff accounts use the tools without spending credits (testing, demos). */
 const UNLIMITED_ROLES = ['ADMIN', 'MANAGER']
@@ -17,8 +19,51 @@ function isUniqueClash(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
 }
 
+/** Google has checked the address, or the person opened the link we emailed. */
+export async function hasConfirmedEmail(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { emailVerified: true, _count: { select: { accounts: true } } } })
+  return !!user && (!!user.emailVerified || user._count.accounts > 0)
+}
+
+/** One-way code for an inbox (Gmail dots and plus signs ignored), so it can be recognised without keeping the address. */
+const emailHash = (email: string) => createHmac('sha256', process.env.NEXTAUTH_SECRET ?? '').update(`welcome:${emailKey(email)}`).digest('base64url')
+
+/** This inbox already had welcome credits, on another account that is still open or was deleted. */
+async function inboxHadWelcome(userId: string, email: string): Promise<boolean> {
+  if (await prisma.welcomeClaim.findUnique({ where: { emailHash: emailHash(email) } })) return true
+  // Accounts from before the codes were kept
+  const [name, domain] = emailKey(email).split('@')
+  const domains = domain === 'gmail.com' ? ['gmail.com', 'googlemail.com'] : [domain]
+  const near = await prisma.$queryRaw<{ id: string; email: string }[]>`
+    SELECT "id", "email" FROM "User" WHERE "id" <> ${userId} AND split_part(lower("email"), '@', 2) IN (${Prisma.join(domains)})
+      AND replace(split_part(split_part(lower("email"), '@', 1), '+', 1), '.', '') = ${name.replace(/\./g, '')}`
+  const same = near.filter((u) => emailKey(u.email) === emailKey(email)).map((u) => u.id)
+  return same.length > 0 && (await prisma.creditEntry.count({ where: { userId: { in: same }, reason: 'FREE_GRANT', delta: { gt: 0 } } })) > 0
+}
+
+/** Free credits waiting for this person to confirm their email (0 when there is nothing to wait for). */
+export async function waitingCredits(userId: string): Promise<number> {
+  if (await hasConfirmedEmail(userId)) return 0
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+  if (!user || (await prisma.creditEntry.count({ where: { reference: `free:${userId}` } })) || (await inboxHadWelcome(userId, user.email))) return 0
+  return (await getCreditSettings()).freeCredits
+}
+
+/** Call before deleting accounts: remembers who already had welcome credits. */
+export async function rememberWelcome(userIds: string[]): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds }, creditEntries: { some: { reason: 'FREE_GRANT', delta: { gt: 0 } } } }, select: { email: true },
+  })
+  if (users.length) await prisma.welcomeClaim.createMany({ data: users.map((u) => ({ emailHash: emailHash(u.email) })), skipDuplicates: true })
+}
+
+/** This inbox had its welcome credits on another account. */
+export async function hadWelcomeBefore(userId: string): Promise<boolean> {
+  return !!(await prisma.creditEntry.findUnique({ where: { reference: `returning:${userId}` }, select: { id: true } }))
+}
+
 /**
- * Give every account its welcome credits once, and move accounts from the old
+ * Give every account with a confirmed email its welcome credits once, and move accounts from the old
  * units (1 credit = 1 draft) to the new ones (CREDITS_PER_USE credits = 1 draft)
  * without losing value. Safe to call repeatedly and concurrently: every write
  * uses a unique reference, so a second caller hits a clash and stops.
@@ -27,8 +72,18 @@ export async function ensureWallet(userId: string) {
   try {
     const free = await prisma.creditEntry.findUnique({ where: { reference: `free:${userId}` }, select: { delta: true } })
     if (!free) {
-      await prisma.creditEntry.create({
-        data: { userId, delta: (await getCreditSettings()).freeCredits, reason: 'FREE_GRANT', reference: `free:${userId}`, note: 'Welcome credits' },
+      // Until the email is confirmed the welcome credits wait; bought and gifted credits work as normal
+      if (!(await hasConfirmedEmail(userId))) return
+      const { email } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })
+      const { freeCredits } = await getCreditSettings()
+      const before = await inboxHadWelcome(userId, email)
+      await prisma.$transaction(async (tx) => {
+        const first = (await tx.welcomeClaim.createMany({ data: [{ emailHash: emailHash(email) }], skipDuplicates: true })).count === 1 && !before
+        const delta = first ? freeCredits : 0
+        await tx.creditEntry.create({ data: { userId, delta, reason: 'FREE_GRANT', reference: `free:${userId}`, note: 'Welcome credits' } })
+        if (!first) await tx.creditEntry.create({ data: { userId, delta: 0, reason: 'FREE_GRANT', reference: `returning:${userId}`, note: 'This email had welcome credits before' } })
+        // A small or empty welcome must not be taken for one in the old units
+        if (delta <= LEGACY_FREE_CREDITS) await tx.creditEntry.create({ data: { userId, delta: 0, reason: 'ADMIN', reference: `units-v2:${userId}`, note: 'New pricing' } })
       })
       return
     }

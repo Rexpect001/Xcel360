@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { grantCredits } from '@/lib/credits'
+import { ensureWallet, grantCredits, hadWelcomeBefore, hasConfirmedEmail } from '@/lib/credits'
 import { getCreditSettings } from '@/lib/credit-settings'
 
 /** Cookie that carries a referral code from /signup?ref=CODE through sign-up (incl. Google). */
@@ -55,9 +55,8 @@ export async function referralStats(userId: string) {
 }
 
 /**
- * Reward a new sign-up that came from a referral link: both people get
- * the referral reward set in Admin > Site Settings. Runs once per new user; ignores unknown codes, self-referral,
- * and referrers who have reached the referral cap (the new user is still rewarded).
+ * Note who invited a new sign-up. Ignores unknown codes and self-referral. The credits are paid
+ * straight away when the email is already confirmed (Google), otherwise when it is.
  */
 export async function applyReferral(newUserId: string, code: unknown): Promise<'applied' | 'skipped'> {
   if (!isReferralCode(code)) return 'skipped'
@@ -67,13 +66,26 @@ export async function applyReferral(newUserId: string, code: unknown): Promise<'
   // Claim the link once: only a user with no referrer yet can be attributed
   const claimed = await prisma.user.updateMany({ where: { id: newUserId, referredById: null }, data: { referredById: referrer.id } })
   if (claimed.count !== 1) return 'skipped'
+  await payReferral(newUserId)
+  return 'applied'
+}
 
-  const newUser = await prisma.user.findUnique({ where: { id: newUserId }, select: { name: true } })
+/**
+ * Both people get the referral reward set in Admin > Site Settings, once. Nothing for an email that
+ * is not confirmed or that had an account before; a referrer at the cap gets no more (the new user does).
+ */
+export async function payReferral(newUserId: string): Promise<void> {
+  const newUser = await prisma.user.findUnique({ where: { id: newUserId }, select: { name: true, referredById: true } })
+  if (!newUser?.referredById || !(await hasConfirmedEmail(newUserId))) return
+  await ensureWallet(newUserId)
+  if (await hadWelcomeBefore(newUserId)) return
+  const referrer = await prisma.user.findUnique({ where: { id: newUser.referredById }, select: { id: true, name: true, status: true } })
+  if (!referrer || referrer.status !== 'ACTIVE') return
   const referrerFirst = referrer.name?.split(' ')[0] || 'A friend'
-  const newFirst = newUser?.name?.split(' ')[0] || 'A friend'
+  const newFirst = newUser.name?.split(' ')[0] || 'A friend'
 
   const { referralCredits } = await getCreditSettings()
-  if (referralCredits <= 0) return 'applied'
+  if (referralCredits <= 0) return
   await grantCredits({
     userId: newUserId,
     amount: referralCredits,
@@ -94,5 +106,4 @@ export async function applyReferral(newUserId: string, code: unknown): Promise<'
       message: `${newFirst} joined Xcel360 with your invite link. Thank you for sharing!`,
     })
   }
-  return 'applied'
 }

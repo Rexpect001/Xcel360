@@ -1,10 +1,11 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { redirect } from 'next/navigation'
 import SessionProvider from '@/components/providers/SessionProvider'
 import AppShell from '@/components/layout/AppShell'
+import ConfirmEmailNotice from '@/components/dashboard/ConfirmEmailNotice'
 import XcelLoader from '@/components/ui/XcelLoader'
 import { ROLE_ACCESS, ROLE_LABELS, type UserRole } from '@/lib/permissions'
 import { dashboardNavGroups, STUDENT_TABS } from '@/lib/nav'
@@ -17,15 +18,14 @@ const CREDITS_EVENT = 'xcel:credits'
 function useCreditBalance(enabled: boolean) {
   const pathname = usePathname()
   const [credits, setCredits] = useState<number | null | undefined>(undefined)
+  const [waiting, setWaiting] = useState(0)
+  const load = useCallback(() => fetch('/api/me/credits')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d && 'credits' in d) { setCredits(d.credits); setWaiting(d.waiting ?? 0) } })
+    .catch(() => {}), [])
   useEffect(() => {
-    if (!enabled) return
-    let live = true
-    fetch('/api/me/credits')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (live && d && 'credits' in d) setCredits(d.credits) })
-      .catch(() => {})
-    return () => { live = false }
-  }, [enabled, pathname])
+    if (enabled) void load()
+  }, [enabled, pathname, load])
   useEffect(() => {
     const onChange = (e: Event) => {
       const n = (e as CustomEvent<number>).detail
@@ -34,12 +34,12 @@ function useCreditBalance(enabled: boolean) {
     window.addEventListener(CREDITS_EVENT, onChange)
     return () => window.removeEventListener(CREDITS_EVENT, onChange)
   }, [])
-  return credits
+  return { credits, waiting, load }
 }
 
 function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession()
-  const credits = useCreditBalance(status === 'authenticated')
+  const { credits, waiting, load } = useCreditBalance(status === 'authenticated')
   const unread = useUnreadNotifications(status === 'authenticated')
 
   if (status === 'loading') {
@@ -72,6 +72,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       }}
       showSignOut
     >
+      {waiting > 0 && <ConfirmEmailNotice credits={waiting} email={session.user?.email ?? 'your email'} onCheck={load} />}
       {children}
     </AppShell>
   )

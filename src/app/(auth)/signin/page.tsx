@@ -6,24 +6,7 @@ import Link from 'next/link'
 import { Eye, EyeOff, Mail, Lock, AlertCircle, KeyRound } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import GoogleIcon from '@/components/ui/GoogleIcon'
-
-/**
- * Only our own pages after sign-in. callbackUrl comes from the address bar, so an
- * outside link could otherwise send someone to a lookalike site straight after login.
- * NextAuth passes full URLs on our domain, so same-origin absolute URLs are kept.
- */
-function safeCallback(raw: string | null): string {
-  if (!raw) return '/dashboard'
-  // Server render has no window; the value is only used after the form is submitted
-  const origin = typeof window === 'undefined' ? 'https://thexcel360.com' : window.location.origin
-  try {
-    const url = new URL(raw, origin)
-    if (url.origin !== origin) return '/dashboard'
-    return url.pathname + url.search + url.hash
-  } catch {
-    return '/dashboard'
-  }
-}
+import { authHref, safeCallback } from '@/lib/auth-links'
 
 function SignInContent() {
   const router = useRouter()
@@ -179,7 +162,7 @@ function SignInContent() {
 
       <p className="text-center text-sm text-gray-500 mt-6">
         Don&apos;t have an account?{' '}
-        <Link href="/signup" className="text-brand-700 font-semibold hover:text-brand-800">
+        <Link href={authHref('signup', callbackUrl)} className="text-brand-700 font-semibold hover:text-brand-800">
           Create free account
         </Link>
       </p>

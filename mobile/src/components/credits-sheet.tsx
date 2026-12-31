@@ -44,7 +44,7 @@ export function CreditsSheet({ visible, onClose }: { visible: boolean; onClose: 
     setBusy('ad')
     const r = await watch(ads.data)
     setBusy(null)
-    Alert.alert(r.ok ? `+${r.credits} credits` : 'No credits this time', r.ok ? 'Thanks for watching. They are in your balance now.' : r.message)
+    Alert.alert(r.ok ? `+${r.credits} credits` : 'No credits this time', r.ok ? (r.pending ? 'Thanks for watching. They will be in your balance in a minute.' : 'Thanks for watching. They are in your balance now.') : r.message)
   }
 
   return (

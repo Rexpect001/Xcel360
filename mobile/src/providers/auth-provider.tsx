@@ -19,7 +19,7 @@ interface AuthValue {
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string, ref?: string) => Promise<void>
   /** Resolves true when signed in, false when the student closed the Google window. */
-  signInWithGoogle: () => Promise<boolean>
+  signInWithGoogle: (ref?: string) => Promise<boolean>
   signOut: () => Promise<void>
 }
 
@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Google: website sign-in in a browser sheet, then a one-time code (PKCE) back to the app.
   // See src/lib/mobile/google.ts on the website.
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (ref?: string) => {
     const toUrl = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
     const verifier = toUrl(btoa(String.fromCharCode(...Crypto.getRandomBytes(32))))
     const challenge = toUrl(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 }))
@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(error)
     const code = params.get('code')
     if (!code) throw new Error('Google sign-in did not finish. Please try again.')
-    await start(await api<Session>('/auth/google/exchange', post({ code, verifier }), { auth: false }))
+    await start(await api<Session>('/auth/google/exchange', post({ code, verifier, ...(ref?.trim() ? { ref: ref.trim() } : {}) }), { auth: false }))
     return true
   }, [start])
 

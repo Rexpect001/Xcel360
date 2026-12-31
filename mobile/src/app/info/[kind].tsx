@@ -69,7 +69,7 @@ function LegalView({ doc }: { doc: LegalDoc }) {
 function Legal({ kind }: { kind: 'terms' | 'privacy' }) {
   const q = useLegal(kind)
   if (q.isPending) return <Loading variant="page" label="Opening the page" />
-  if (q.isError || !q.data) return <Message icon="cloud-offline-outline" title="Couldn't load this page" text={q.error?.message ?? 'Check your connection and try again.'} action={<Button label="Try again" onPress={() => q.refetch()} />} />
+  if (!q.data) return <Message icon="cloud-offline-outline" title="Couldn't load this page" text={q.error?.message ?? 'Check your connection and try again.'} action={<Button label="Try again" onPress={() => q.refetch()} />} />
   return <LegalView doc={q.data} />
 }
 

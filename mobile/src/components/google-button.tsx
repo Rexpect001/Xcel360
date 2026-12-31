@@ -9,7 +9,7 @@ import { useAuth } from '@/providers/auth-provider'
  * "Continue with Google" plus an "or" divider. Works for both sign-in and sign-up:
  * a new Google account is created on first use.
  */
-export function GoogleButton({ onError }: { onError: (message: string) => void }) {
+export function GoogleButton({ onError, invite }: { onError: (message: string) => void; invite?: string }) {
   const c = useColors()
   const { signInWithGoogle } = useAuth()
   const [busy, setBusy] = useState(false)
@@ -17,7 +17,7 @@ export function GoogleButton({ onError }: { onError: (message: string) => void }
   const go = async () => {
     setBusy(true); onError('')
     try {
-      if (await signInWithGoogle()) {
+      if (await signInWithGoogle(invite)) {
         if (router.canGoBack()) router.back()
         else router.replace('/home')
       }

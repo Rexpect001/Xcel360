@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons'
 import Constants from 'expo-constants'
 import { useQueryClient } from '@tanstack/react-query'
 import { TabScreen } from '@/components/screen'
+import { ConfirmEmailCard } from '@/components/confirm-email-card'
 import { BlockedPeopleSheet } from '@/components/blocked-people'
 import { SignInPrompt } from '@/components/sign-in-prompt'
 import { Avatar, Button, Card, Chip, Field, Loading, Message, ProgressRing, SectionHeader, Text, Toggle } from '@/components/ui'
@@ -180,17 +181,21 @@ function ProfileForm({ initialName, onDone }: { initialName: string; onDone: () 
   const [email, setEmail] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [ready, setReady] = useState(false)
 
+  // Fill the form once, from the newest copy. A later refresh must not undo what is being typed.
+  const settled = !profile.isFetching
   useEffect(() => {
-    if (!p) return
+    if (!p || !settled || ready) return
+    setReady(true)
     setLevel(p.level); setCourse(p.courseOfStudy ?? ''); setDegree(p.degree ?? ''); setSchool(p.school ?? '')
     setCountries(p.targetCountries.join(', ')); setFields(p.targetFields.join(', '))
     setInApp(p.notifyInApp); setEmail(p.notifyEmail)
-  }, [p])
+  }, [p, settled, ready])
 
-  if (profile.isPending) return <Loading variant="page" flush label="Opening your profile" />
+  if (profile.isPending || (p && !ready)) return <Loading variant="page" flush label="Opening your profile" />
   // Never show the form empty after a failed load: saving it would blank the real profile
-  if (profile.isError || !p) {
+  if (!p) {
     return (
       <Card>
         <Message icon="cloud-offline-outline" title="Couldn't load your profile" text="Check your connection and try again."
@@ -390,6 +395,7 @@ export default function Me() {
 
         {editing && <ProfileForm initialName={m?.name ?? ''} onDone={() => setEditing(false)} />}
 
+        <ConfirmEmailCard />
         <InviteCard />
         <WhatsAppCard />
 

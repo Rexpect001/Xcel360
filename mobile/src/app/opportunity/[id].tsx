@@ -73,7 +73,7 @@ export default function OpportunityScreen() {
   const o = q.data
 
   if (q.isPending) return <><Stack.Screen options={{ title: '' }} /><Loading variant="page" label="Opening the details" /></>
-  if (q.isError || !o) {
+  if (!o) {
     return <Message icon="alert-circle-outline" title="Couldn't open this opportunity" text={q.error?.message} action={<Button label="Go back" onPress={() => router.back()} />} />
   }
 

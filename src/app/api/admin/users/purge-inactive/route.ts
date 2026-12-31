@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { accountDeletes } from '@/lib/account-deletion'
+import { rememberWelcome } from '@/lib/credits'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -28,6 +29,7 @@ export async function POST() {
     const ids: string[] = (await db.user.findMany({ where, select: { id: true } })).map((u: { id: string }) => u.id)
     if (!ids.length) return NextResponse.json({ deleted: 0 })
     // Their suggestion history and log entries aren't linked by a foreign key, so they go first, explicitly
+    await rememberWelcome(ids)
     const ops = await prisma.$transaction([...accountDeletes(ids), prisma.user.deleteMany({ where: { id: { in: ids } } })])
     const result = ops[ops.length - 1]
 

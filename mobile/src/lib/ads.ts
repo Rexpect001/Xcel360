@@ -121,7 +121,7 @@ export async function maybeShowInterstitial(cfg: AdConfig | undefined) {
 export function useWatchForCredits() {
   const qc = useQueryClient()
   const { user } = useAuth()
-  return async (cfg: AdConfig | undefined): Promise<{ ok: true; credits: number } | { ok: false; message: string }> => {
+  return async (cfg: AdConfig | undefined): Promise<{ ok: true; credits: number; pending?: boolean } | { ok: false; message: string }> => {
     if (!user || !cfg?.rewarded.enabled) return { ok: false, message: 'Sign in to earn credits.' }
     if (cfg.rewarded.remainingToday <= 0) return { ok: false, message: `You've earned today's ${cfg.rewarded.perDay} ad rewards. Come back tomorrow.` }
     try {
@@ -129,9 +129,9 @@ export function useWatchForCredits() {
       const result = await showRewarded(cfg.units.rewarded, user.id, ticket)
       if (result === 'error') return { ok: false, message: 'No ad is available right now. Please try again in a minute.' }
       if (result === 'closed') return { ok: false, message: 'Watch the ad to the end to earn the credits.' }
-      const r = await api<{ credits: number }>('/ads/reward/claim', post({ ticket }))
+      const r = await api<{ credits: number; pending?: boolean }>('/ads/reward/claim', post({ ticket }))
       for (const k of ['me', 'ads', 'billing']) qc.invalidateQueries({ queryKey: [k] })
-      return { ok: true, credits: r.credits }
+      return { ok: true, credits: r.credits, pending: r.pending }
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : 'Could not add your credits. Please try again.' }
     }
