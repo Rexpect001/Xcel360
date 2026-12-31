@@ -643,6 +643,15 @@ model CertificateSequence {
   seq  Int    @default(0)
 }
 
+/// Attempt counters shared by every running copy of the site (security/shared-limiter.ts).
+model RateLimit {
+  key       String   @id // limit name + hash; never a plain email or IP address
+  count     Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
 // Saved outputs from the AI writing tools (CV, SOP, cover letter, cold email, startup).
 model WritingDraft {
   id             String    @id @default(cuid())

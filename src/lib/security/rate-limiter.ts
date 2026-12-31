@@ -76,41 +76,6 @@ export function rateLimitMiddleware(type: 'api' | 'auth' | 'auth_lockout' = 'api
   }
 }
 
-// Track failed login attempts
-export async function trackFailedLogin(req: NextRequest): Promise<boolean> {
-  const ip = clientIp(req.headers)
-  const key = `failed_login_${ip}`
-
-  try {
-    await authLockoutLimiter.consume(key)
-    return false // Not locked out yet
-  } catch {
-    return true // Locked out
-  }
-}
-
-/** True when this client has used up its failed sign-ins (5 per 15 minutes). Doesn't count an attempt. */
-export async function isLoginLockedOut(req: NextRequest): Promise<boolean> {
-  try {
-    const res = await authLockoutLimiter.get(`failed_login_${clientIp(req.headers)}`)
-    return !!res && res.consumedPoints >= 5
-  } catch {
-    return false
-  }
-}
-
-// Reset failed login attempts on successful login
-export async function resetLoginAttempts(req: NextRequest): Promise<void> {
-  const ip = clientIp(req.headers)
-  const key = `failed_login_${ip}`
-  
-  try {
-    await authLockoutLimiter.delete(key)
-  } catch {
-    // Key might not exist, that's fine
-  }
-}
-
 // Named limiters for single routes, e.g. limitKey('event-reg-ip', ip, 5, 600).
 // In memory per replica, like the ones above: a brake on scripts, not an exact quota.
 const keyedLimiters = new Map<string, RateLimiterMemory>()

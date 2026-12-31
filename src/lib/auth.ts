@@ -4,7 +4,7 @@ import GoogleProvider from 'next-auth/providers/google'
 import { PrismaAdapter } from '@next-auth/prisma-adapter'
 import bcrypt from 'bcryptjs'
 import prisma from './prisma'
-import { trackFailedLogin, resetLoginAttempts, isLoginLockedOut } from './security/rate-limiter'
+import { mayTryPassword, passwordWasRight, TOO_MANY_SIGN_INS } from './security/login-limit'
 import { clientIp } from './security/client-ip'
 import { canAccess } from './permissions'
 import { liveAccount } from './security/account-check'
@@ -44,14 +44,8 @@ export const authOptions: NextAuthOptions = {
         // Get IP from request
         const headers = req?.headers as Record<string, string> | undefined
         const ip = clientIp(headers)
-        const userAgent = headers?.['user-agent'] ?? 'unknown'
 
-        // Too many failed sign-ins from this address: refuse before checking the password
-        // (trackFailedLogin below counts them; before Dec 2026 nothing acted on the count)
-        const limiterReq = { headers: { get: (h: string) => headers?.[h.toLowerCase()] } } as any // eslint-disable-line @typescript-eslint/no-explicit-any
-        if (await isLoginLockedOut(limiterReq)) {
-          throw new Error('Too many failed sign-in attempts. Please wait 15 minutes and try again.')
-        }
+        if (!(await mayTryPassword(credentials.email, ip))) throw new Error(TOO_MANY_SIGN_INS)
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const db = prisma as any
@@ -65,12 +59,7 @@ export const authOptions: NextAuthOptions = {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const user = candidates.find((u: any) => u.password) ?? candidates[0] ?? null
 
-        if (!user || !user.password) {
-          // Track failed attempt
-          const mockReq = { ip, headers: { get: (h: string) => headers?.[h.toLowerCase()] } } as any
-          await trackFailedLogin(mockReq)
-          return null
-        }
+        if (!user || !user.password) return null
 
         // Block suspended or disabled accounts (status may be null for legacy rows  -  treat as ACTIVE)
         if (user.status === 'SUSPENDED') {
@@ -83,16 +72,8 @@ export const authOptions: NextAuthOptions = {
 
         const isValid = await bcrypt.compare(credentials.password, user.password)
 
-        if (!isValid) {
-          // Track failed attempt
-          const mockReq = { ip, headers: { get: (h: string) => headers?.[h.toLowerCase()] } } as any
-          await trackFailedLogin(mockReq)
-          return null
-        }
-
-        // Reset failed login attempts on successful login
-        const mockReq = { ip, headers: { get: (h: string) => headers?.[h.toLowerCase()] } } as any
-        await resetLoginAttempts(mockReq)
+        if (!isValid) return null
+        await passwordWasRight(credentials.email, ip)
 
         // Track last login time (non-blocking  -  may fail if Prisma client not yet regenerated)
         db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {})
@@ -118,7 +99,16 @@ export const authOptions: NextAuthOptions = {
       } else if (token.id) {
         // Re-check the account (cached 5 min). Throwing here makes NextAuth clear the
         // cookie and treat the request as signed out.
-        const live = await liveAccount(token.id)
+        let live: Awaited<ReturnType<typeof liveAccount>>
+        try {
+          live = await liveAccount(token.id)
+        } catch (e) {
+          // The database didn't answer. That says nothing about the account, so don't sign the
+          // person out; just give no staff access until the account can be checked again.
+          console.error('[auth] account check failed', e instanceof Error ? e.message : e)
+          token.role = 'USER'
+          return token
+        }
         if (!live || !live.active) throw new Error('Account removed or blocked')
         // Tokens issued before this check existed have no fingerprint; they keep working
         if (token.pw !== undefined && token.pw !== live.pw) throw new Error('Password was reset')

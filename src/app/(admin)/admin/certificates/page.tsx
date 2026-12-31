@@ -5,6 +5,7 @@ import {
   BadgeCheck, Loader2, Download, FileSpreadsheet, RefreshCw, Ban,
   ExternalLink, Search, Settings2, Sparkles, CheckCircle2, ChevronDown,
 } from 'lucide-react'
+import LoadFailed from '@/components/ui/LoadFailed'
 import XcelLoader from '@/components/ui/XcelLoader'
 
 interface EventItem {
@@ -161,6 +162,7 @@ export default function AdminCertificatesPage() {
       })
       const d = await res.json()
       if (!res.ok) throw new Error(d.error || 'Failed')
+      if (!d.generated) throw new Error(d.errors?.[0] || 'Nothing was regenerated')
       toast.success('Certificate regenerated', { id: t })
       loadParticipants(eventId)
     } catch (e: any) {
@@ -432,16 +434,17 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
 function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boolean; onToggle: () => void }) {
   const [tpl, setTpl] = useState<Template>({})
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || loaded) return
+    if (!open || loaded || failed) return
     fetch(`/api/admin/certificates/template?eventId=${eventId}`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => { setTpl(d.template ?? {}); setLoaded(true) })
-      .catch(() => setLoaded(true))
-  }, [open, loaded, eventId])
+      .catch(() => setFailed(true))
+  }, [open, loaded, failed, eventId])
 
   const design = tpl.design ?? 'classic'
   const panels = design === 'panels'
@@ -493,7 +496,8 @@ function TemplatePanel({ eventId, open, onToggle }: { eventId: string; open: boo
         <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {open && (
+      {open && !loaded && (failed ? <LoadFailed what="the certificate design" onRetry={() => setFailed(false)} /> : <XcelLoader />)}
+      {open && loaded && (
         <div className="border-t border-gray-50 p-5 space-y-5">
           <div role="group" aria-label="Design" className="grid sm:grid-cols-2 gap-3">
             {DESIGNS.map((d) => (

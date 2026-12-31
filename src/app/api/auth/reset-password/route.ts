@@ -5,6 +5,8 @@ import prisma from '@/lib/prisma'
 import { verifyPasswordResetToken, clearPasswordResetToken } from '@/lib/security/email-verification'
 import { revokeAllMobileSessions } from '@/lib/mobile/auth'
 import { forgetAccount } from '@/lib/security/account-check'
+import { passwordWasReset } from '@/lib/security/login-limit'
+import { clientIp } from '@/lib/security/client-ip'
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,9 +37,10 @@ export async function POST(req: NextRequest) {
 
     const hashed = await bcrypt.hash(password, 10)
 
-    await prisma.user.update({
+    const { email } = await prisma.user.update({
       where: { id: userId },
       data: { password: hashed },
+      select: { email: true },
     })
 
     await clearPasswordResetToken(userId)
@@ -45,6 +48,7 @@ export async function POST(req: NextRequest) {
     // sessions on their next request (the cookie carries a password fingerprint)
     await revokeAllMobileSessions(userId)
     forgetAccount(userId)
+    await passwordWasReset(email, clientIp(req.headers))
 
     return NextResponse.json(
       { message: 'Password reset successfully.' },

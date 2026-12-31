@@ -62,7 +62,7 @@ function SignInContent() {
         setErrorMsg('Your account has been suspended. Please contact support.')
       } else if (msg.toLowerCase().includes('disabled')) {
         setErrorMsg('Your account has been disabled. Please contact support.')
-      } else if (msg.toLowerCase().includes('locked')) {
+      } else if (msg.toLowerCase().includes('too many')) {
         setErrorMsg('Too many attempts. Please wait 15 minutes before trying again.')
       } else {
         setErrorMsg('Incorrect email or password.')

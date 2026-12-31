@@ -6,6 +6,7 @@
  *   npx tsx scripts/gen-certs.mts            # dry run (counts only)
  *   npx tsx scripts/gen-certs.mts --yes      # generate
  */
+import { randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { PrismaClient } from '@prisma/client'
 import { putBlob } from './azure-blob.mjs'
@@ -42,7 +43,9 @@ async function nextCertificateId(): Promise<string> {
     create: { year: yearStr, seq: 1 },
     update: { seq: { increment: 1 } },
   })
-  return `XCL360-${yearStr}-${String(row.seq).padStart(6, '0')}`
+  // Same shape as src/lib/certificates/id.ts: the random ending stops anyone counting through them
+  const ending = Array.from({ length: 4 }, () => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[randomInt(31)]).join('')
+  return `XCL360-${yearStr}-${String(row.seq).padStart(6, '0')}-${ending}`
 }
 
 async function main() {

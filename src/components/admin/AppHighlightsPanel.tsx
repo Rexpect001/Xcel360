@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { GalleryHorizontal, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import LoadFailed from '@/components/ui/LoadFailed'
 
 type Promo = { title: string; text: string; link: string; active: boolean }
 
@@ -14,9 +15,12 @@ export default function AppHighlightsPanel() {
   const [items, setItems] = useState<Promo[] | null>(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    fetch('/api/admin/app-highlights').then((r) => r.ok ? r.json() : []).then(setItems).catch(() => setItems([]))
-  }, [])
+  const [failed, setFailed] = useState(false)
+  const load = () => {
+    setFailed(false)
+    fetch('/api/admin/app-highlights').then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(setItems).catch(() => setFailed(true))
+  }
+  useEffect(load, [])
 
   const update = (i: number, patch: Partial<Promo>) => setItems((list) => list!.map((p, j) => (j === i ? { ...p, ...patch } : p)))
 
@@ -50,7 +54,7 @@ export default function AppHighlightsPanel() {
         </button>
       </div>
 
-      {!items ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : (
+      {failed ? <LoadFailed what="the app highlights" onRetry={load} /> : !items ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : (
         <div className="space-y-3">
           {items.map((p, i) => (
             <div key={i} className="grid md:grid-cols-[1fr_1.4fr_1fr_auto] gap-2 items-start rounded-xl border border-slate-100 p-3">

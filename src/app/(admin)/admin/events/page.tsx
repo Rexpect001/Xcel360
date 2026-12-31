@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useRef } from 'react'
 import { DEFAULT_EVENT_TZ, EVENT_TIMEZONES, zonedInputToDate, dateToZonedInput, formatInWAT } from '@/lib/timezones'
 import { QUESTION_TYPES, CHOICE_TYPES, parseScale, scaleToOptions, type ScaleConfig } from '@/lib/event-questions'
+import LoadFailed from '@/components/ui/LoadFailed'
 import XcelLoader from '@/components/ui/XcelLoader'
 
 const emptyForm = {
@@ -60,6 +61,8 @@ export default function AdminEventsPage() {
 
   // Questions modal
   const [qModalOpen, setQModalOpen] = useState(false)
+  const [qLoad, setQLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const qRequest = useRef(0) // only the newest opened event may fill the window
   const [qEventId, setQEventId] = useState<string | null>(null)
   const [qEventTitle, setQEventTitle] = useState('')
   const [questions, setQuestions] = useState<Question[]>([])
@@ -195,14 +198,18 @@ export default function AdminEventsPage() {
 
   // ── Questions modal ──
 
-  const openQuestions = async (event: Event) => {
+  const openQuestions = async (event: Pick<Event, 'id' | 'title'>) => {
+    const request = ++qRequest.current
     setQEventId(event.id)
     setQEventTitle(event.title)
     setQModalOpen(true)
     setQuestions([])
-    const res = await fetch(`/api/admin/events/${event.id}/questions`)
-    if (res.ok) {
+    setQLoad('loading')
+    try {
+      const res = await fetch(`/api/admin/events/${event.id}/questions`)
+      if (!res.ok) throw new Error(String(res.status))
       const data = await res.json()
+      if (request !== qRequest.current) return
       setQuestions(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         data.map((q: any) => ({
@@ -212,6 +219,9 @@ export default function AdminEventsPage() {
           _key: newQuestionKey(),
         }))
       )
+      setQLoad('ready')
+    } catch {
+      if (request === qRequest.current) setQLoad('failed')
     }
   }
 
@@ -236,7 +246,8 @@ export default function AdminEventsPage() {
     setQuestions((p) => p.map((q, idx) => (idx === i ? { ...q, ...patch } : q)))
 
   const saveQuestions = async () => {
-    if (!qEventId) return
+    // Saving a list that never loaded would delete every question and its answers
+    if (!qEventId || qLoad !== 'ready') return
     setQSaving(true)
     const payload = questions
       .filter((q) => q.label.trim())
@@ -677,7 +688,10 @@ export default function AdminEventsPage() {
             <strong className="text-gray-700">{qEventTitle}</strong>  -  These questions appear on the registration form in addition to Name, Email, and Phone.
           </p>
 
-          {questions.length === 0 && (
+          {qLoad === 'loading' && <XcelLoader />}
+          {qLoad === 'failed' && qEventId && <LoadFailed what="the questions" onRetry={() => openQuestions({ id: qEventId, title: qEventTitle })} />}
+
+          {qLoad === 'ready' && questions.length === 0 && (
             <p className="text-sm text-gray-400 text-center py-4">No custom questions yet. Add one below.</p>
           )}
 
@@ -815,18 +829,18 @@ export default function AdminEventsPage() {
             ))}
           </div>
 
-          <button
+          {qLoad === 'ready' && <button
             onClick={addQuestion}
             className="w-full py-2.5 border-2 border-dashed border-gray-200 text-gray-500 rounded-xl text-sm font-medium hover:border-brand-400 hover:text-brand-600 transition-colors flex items-center justify-center gap-2"
           >
             <Plus className="h-4 w-4" /> Add Question
-          </button>
+          </button>}
 
           <div className="flex gap-3">
             <button onClick={() => setQModalOpen(false)} className="flex-1 py-3 border-2 border-gray-200 text-gray-700 rounded-xl font-medium text-sm hover:bg-gray-50 transition-colors">
               Cancel
             </button>
-            <button onClick={saveQuestions} disabled={qSaving} className="flex-1 py-3 bg-brand-600 text-white rounded-xl font-semibold text-sm hover:bg-brand-700 disabled:opacity-60 transition-colors">
+            <button onClick={saveQuestions} disabled={qSaving || qLoad !== 'ready'} className="flex-1 py-3 bg-brand-600 text-white rounded-xl font-semibold text-sm hover:bg-brand-700 disabled:opacity-60 transition-colors">
               {qSaving ? 'Saving...' : 'Save Questions'}
             </button>
           </div>

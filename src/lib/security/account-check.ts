@@ -27,10 +27,16 @@ const fingerprint = (hash: string | null) =>
 export async function liveAccount(userId: string, fresh = false): Promise<LiveAccount | null> {
   const hit = cache.get(userId)
   if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit
-  const u = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true, status: true, password: true },
-  })
+  let u
+  try {
+    u = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, status: true, password: true },
+    })
+  } catch (e) {
+    if (hit) return hit // the last known answer, while the database is not answering
+    throw e
+  }
   if (!u) {
     cache.delete(userId)
     return null

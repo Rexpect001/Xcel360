@@ -13,6 +13,7 @@ import { toast } from 'react-hot-toast'
 import { ROLE_LABELS, type UserRole } from '@/lib/permissions'
 import Modal from '@/components/ui/Modal'
 import GiftCreditsModal from '@/components/admin/GiftCreditsModal'
+import LoadFailed from '@/components/ui/LoadFailed'
 import XcelLoader from '@/components/ui/XcelLoader'
 
 // recharts is heavy - split into a separate chunk loaded on demand
@@ -206,15 +207,19 @@ export default function AdminUsersPage() {
     } else toast.error('Failed to update status')
   }
 
+  const detailFor = useRef('')
   const openDetail = async (user: any) => {
+    detailFor.current = user.id
     setDetailUser(user); setDetailData(null); setDetailLoading(true); setActiveTab('profile')
-    const res = await fetch(`/api/admin/users/${user.id}/detail`)
-    if (res.ok) setDetailData(await res.json())
+    const data = await fetch(`/api/admin/users/${user.id}/detail`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    if (detailFor.current !== user.id) return // another user was opened meanwhile
+    setDetailData(data)
     setDetailLoading(false)
   }
 
+  // Only with the user's loaded details: a form filled without them would blank their profile
   const openEditUser = (user: any) => {
-    const p = detailData?.user?.profile ?? {}
+    const p = user.profile ?? {}
     setEditForm({ name: user.name ?? '', email: user.email ?? '', school: p.school ?? '', department: p.department ?? '', level: p.level ?? '', whatsappNumber: p.whatsappNumber ?? '', bio: p.bio ?? '', targetCountries: (p.targetCountries ?? []).join(', ') })
     setEditModal(user)
   }
@@ -232,6 +237,7 @@ export default function AdminUsersPage() {
     if (res.ok) {
       setUsers(p => p.map(u => u.id === editModal.id ? { ...u, name: editForm.name, email: editForm.email } : u))
       toast.success('User updated'); setEditModal(null)
+      openDetail({ ...editModal, name: editForm.name, email: editForm.email }) // so editing again starts from what was saved
     } else { const d = await res.json(); toast.error(d.error ?? 'Failed to save') }
   }
 
@@ -489,7 +495,7 @@ export default function AdminUsersPage() {
                 </div>
               </div>
               <div className="flex gap-2 flex-shrink-0 flex-wrap">
-                <button onClick={() => openEditUser(detailData?.user ?? detailUser)} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+                <button onClick={() => detailData && openEditUser(detailData.user)} disabled={!detailData} className="disabled:opacity-50 flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><Pencil className="h-3.5 w-3.5" /> Edit</button>
                 <button onClick={() => { setDetailUser(null); setGiftUser({ id: detailUser.id, label: detailUser.name || detailUser.email }) }} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><Coins className="h-3.5 w-3.5" /> Gift credits</button>
                 <button onClick={() => { setDetailUser(null); setPwModal({ userId: detailUser.id, userName: detailUser.name || detailUser.email }) }} className="flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-600 rounded-xl text-xs font-semibold hover:bg-brand-100 transition-colors"><KeyRound className="h-3.5 w-3.5" /> Reset PW</button>
                 <button onClick={() => { setDetailUser(null); deleteUser(detailUser) }} className="flex items-center gap-1.5 px-3 py-2 bg-red-50 text-red-600 rounded-xl text-xs font-semibold hover:bg-red-100 transition-colors"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
@@ -529,7 +535,7 @@ export default function AdminUsersPage() {
               ))}
             </div>
 
-            {detailLoading ? <XcelLoader /> : (
+            {detailLoading ? <XcelLoader /> : !detailData ? <LoadFailed what="this user's details" onRetry={() => openDetail(detailUser)} /> : (
               <>
                 {activeTab === 'profile' && detailData && (
                   <div className="space-y-3">

@@ -1,6 +1,7 @@
-import { ShieldCheck, ShieldX, BadgeCheck, Calendar, User, GraduationCap, Building2 } from 'lucide-react'
+import { ShieldCheck, ShieldX, BadgeCheck, Calendar, User, GraduationCap } from 'lucide-react'
 import Link from 'next/link'
 import prisma from '@/lib/prisma'
+import { mayCheckCertificate } from '@/lib/certificates/check-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,12 +20,21 @@ function fmt(d: Date | string | null) {
 
 export default async function VerifyCertificatePage(props: { params: Promise<{ certificateId: string }> }) {
   const params = await props.params
-  const cert = await db.certificate
-    .findUnique({
-      where: { certificateId: params.certificateId },
-      include: { event: { select: { title: true, date: true } } },
-    })
-    .catch(() => null)
+  // "Could not check" must never look like "not a genuine certificate"
+  let problem = ''
+  let cert = null
+  if (!(await mayCheckCertificate())) {
+    problem = 'Too many certificates were checked from your network. Please try again later.'
+  } else {
+    try {
+      cert = await db.certificate.findUnique({
+        where: { certificateId: params.certificateId },
+        include: { event: { select: { title: true, date: true } } },
+      })
+    } catch {
+      problem = 'Something went wrong on our side. Please refresh the page in a moment.'
+    }
+  }
 
   const valid = cert && cert.status === 'ISSUED'
 
@@ -39,7 +49,12 @@ export default async function VerifyCertificatePage(props: { params: Promise<{ c
           <p className="text-gray-500 mt-1 font-mono text-sm">{params.certificateId}</p>
         </div>
 
-        {!cert ? (
+        {problem ? (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center" role="alert">
+            <h2 className="text-lg font-bold text-gray-900">We could not check this certificate</h2>
+            <p className="text-gray-500 mt-2 text-sm">{problem}</p>
+          </div>
+        ) : !cert ? (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
             <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
               <ShieldX className="h-7 w-7 text-red-600" />
@@ -71,9 +86,6 @@ export default async function VerifyCertificatePage(props: { params: Promise<{ c
               <Row icon={<BadgeCheck className="h-4 w-4" />} label="Certificate Type" value={cert.certificateType} />
               <Row icon={<GraduationCap className="h-4 w-4" />} label="Event" value={cert.event?.title ?? ' - '} />
               <Row icon={<Calendar className="h-4 w-4" />} label="Issue Date" value={fmt(cert.issuedAt)} />
-              {cert.institution && (
-                <Row icon={<Building2 className="h-4 w-4" />} label="Institution" value={cert.institution} />
-              )}
             </div>
           </div>
         )}

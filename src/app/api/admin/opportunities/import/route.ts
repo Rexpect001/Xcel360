@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { parseDeadline } from '@/lib/utils'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
+import { FieldError, listingFields } from '@/lib/security/admin-fields'
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,7 +16,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Normalise deadlines up front so year-less dates never land as 2001
-    const rows = rawRows.map((r: any) => ({ ...r, deadline: parseDeadline(r?.deadline) }))
+    let failed = 0
+    const errors: string[] = []
+    const rows: ReturnType<typeof listingFields>[] = []
+    for (const r of rawRows) {
+      try {
+        rows.push(listingFields({ ...r, deadline: parseDeadline(r?.deadline) }))
+      } catch (e) {
+        failed++
+        errors.push(e instanceof FieldError ? e.message : 'Invalid row')
+      }
+    }
 
     // ── Dedup within incoming batch by title+deadline ──
     const seenInBatch = new Set<string>()
@@ -44,12 +55,10 @@ export async function POST(req: NextRequest) {
     const duplicates = rows.length - deduped.length
 
     if (deduped.length === 0) {
-      return NextResponse.json({ created: 0, failed: 0, duplicates, errors: [] })
+      return NextResponse.json({ created: 0, failed, duplicates, errors: errors.slice(0, 10) })
     }
 
     let created = 0
-    let failed = 0
-    const errors: string[] = []
 
     const BATCH = 50
     for (let i = 0; i < deduped.length; i += BATCH) {

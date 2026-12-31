@@ -84,6 +84,11 @@ export async function issueCertificate(opts: {
       return { ok: true, skipped: true, certificateId: existing.certificateId }
     }
 
+    // A new PDF must not quietly make a revoked certificate valid again
+    if (existing?.status === 'REVOKED') {
+      return { ok: false, certificateId: existing.certificateId, error: 'This certificate was revoked. Reinstate it first.' }
+    }
+
     const certificateId = existing?.certificateId ?? (await nextCertificateId())
     const { institution, course } = extractInstitutionCourse(registration)
     const issueDate = new Date()

@@ -358,7 +358,8 @@ export async function generateCertificatePdf(
   {
     const idText = data.certificateId
     const w = sans.widthOfTextAtSize(idText, 7)
-    page.drawText(idText, { x: qrX + qrSize / 2 - w / 2, y: qrY - 9, size: 7, font: sans, color: MUTED })
+    // Centred under the QR code, but never past its right edge: longer numbers would touch the frame
+    page.drawText(idText, { x: Math.min(qrX + qrSize / 2, qrX + qrSize - w / 2) - w / 2, y: qrY - 9, size: 7, font: sans, color: MUTED })
   }
 
   return await pdf.save()

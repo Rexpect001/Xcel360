@@ -9,9 +9,11 @@ import toast from 'react-hot-toast'
 import AdSettingsPanel from '@/components/admin/AdSettingsPanel'
 import AppHighlightsPanel from '@/components/admin/AppHighlightsPanel'
 import CreditSettingsPanel from '@/components/admin/CreditSettingsPanel'
+import LoadFailed from '@/components/ui/LoadFailed'
 
 export default function SiteSettingsPage() {
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   // Feature toggles
   const [edifierEnabled, setEdifierEnabled] = useState(false)
@@ -38,13 +40,14 @@ export default function SiteSettingsPage() {
   const [adImage, setAdImage] = useState('')
   const [savingAd, setSavingAd] = useState(false)
 
-  useEffect(() => {
-    Promise.all([
-      fetch('/api/settings/edifier-ad').then((r) => r.json()).catch(() => ({})),
-      fetch('/api/settings/public').then((r) => r.json()).catch(() => ({})),
-    ])
-      .then(([edifier, pub]) => {
-        setEdifierEnabled(!!edifier.enabled)
+  const load = () => {
+    setLoading(true)
+    setFailed(false)
+    // The saved values themselves: the public settings address may be minutes old
+    fetch('/api/admin/settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((pub) => {
+        setEdifierEnabled(!!pub.edifierAdEnabled)
         const a = pub.announcement
         if (a) {
           setAnnouncementEnabled(!!a.enabled)
@@ -63,9 +66,10 @@ export default function SiteSettingsPage() {
           setAdImage(ad.image ?? '')
         }
       })
-      .catch(() => toast.error('Failed to load settings'))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false))
-  }, [])
+  }
+  useEffect(load, [])
 
   async function saveSetting(key: string, value: string): Promise<boolean> {
     const res = await fetch('/api/admin/settings', {
@@ -174,6 +178,8 @@ export default function SiteSettingsPage() {
       </div>
     )
   }
+
+  if (failed) return <LoadFailed what="the site settings" onRetry={load} />
 
   return (
     <div className="max-w-2xl">

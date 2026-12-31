@@ -4,18 +4,15 @@ import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { parseDeadline } from '@/lib/utils'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
+import { FieldError, listingFields } from '@/lib/security/admin-fields'
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params
   try {
     await requireAdmin('/opportunities')
-    const body = await req.json()
-    const db = prisma as any
+    const fields: ReturnType<typeof listingFields> & { eligibilityParsedAt?: null } = listingFields(await req.json())
 
-    // Sanitize: strip read-only/auto fields, coerce types
-    const { id: _id, createdAt: _c, updatedAt: _u, views: _v, savedBy: _s, applications: _a, _count: _cnt, ...fields } = body
-
-    // Convert deadline string to Date if present
+    // A year-less date ("15 March") reads as 2001; give it the right year
     if (fields.deadline) {
       fields.deadline = parseDeadline(fields.deadline)
     }
@@ -28,12 +25,13 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       }
     }
 
-    const opp = await db.opportunity.update({ where: { id: params.id }, data: fields })
+    const opp = await prisma.opportunity.update({ where: { id: params.id }, data: fields })
     revalidateOpportunityPages()
     return NextResponse.json(opp)
   } catch (e: any) {
     console.error('[OPPORTUNITY PATCH ERROR]', e?.message)
-    return NextResponse.json({ error: e?.message ?? 'Failed to update' }, { status: 400 })
+    if (e?.message === 'Forbidden' || e?.message === 'Unauthorized') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return NextResponse.json({ error: e instanceof FieldError ? e.message : 'Failed to update' }, { status: 400 })
   }
 }
 

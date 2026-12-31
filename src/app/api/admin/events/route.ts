@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { generateAndStoreOpImage } from '@/lib/generateOpImage'
+import { FieldError, eventFields } from '@/lib/security/admin-fields'
 
 const APP_URL = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -26,10 +27,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     await requireAdmin('/events')
-    const body = await req.json()
+    const data = eventFields(await req.json())
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = prisma as any
-    const event = await db.event.create({ data: body })
+    const event = await db.event.create({ data })
 
     // No cover image supplied  -  render once now and store a permanent Blob
     // URL, so social shares don't hit the dynamic /api/og renderer forever.
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(event, { status: 201 })
-  } catch {
-    return NextResponse.json({ error: 'Error' }, { status: 400 })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof FieldError ? e.message : 'Error' }, { status: 400 })
   }
 }

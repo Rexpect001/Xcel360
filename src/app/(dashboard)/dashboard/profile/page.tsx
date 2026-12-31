@@ -14,6 +14,7 @@ import { profileCompleteness } from '@/lib/matching'
 import { PICKER_COUNTRIES } from '@/lib/recommender/countries'
 import { cn } from '@/lib/utils'
 import XcelLoader from '@/components/ui/XcelLoader'
+import LoadFailed from '@/components/ui/LoadFailed'
 
 const DEGREE_CLASSES = [
   ['FIRST', 'First Class'], ['SECOND_UPPER', 'Second Class Upper (2:1)'], ['SECOND_LOWER', 'Second Class Lower (2:2)'],
@@ -189,16 +190,19 @@ function Optional() {
 export default function ProfilePage() {
   const { data: session } = useSession()
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState<ProfileData>(EMPTY)
   const [form, setForm] = useState<ProfileData>(EMPTY)
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true)
+    setFailed(false)
     fetch('/api/profile')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
-        if (data && !data.error) {
+        if (data) {
           const loaded: ProfileData = {
             level: data.level ?? null,
             targetCountries: data.targetCountries ?? [],
@@ -233,12 +237,13 @@ export default function ProfilePage() {
           // A brand-new profile goes straight to the form
           if (profileCompleteness(loaded) === 0 && !loaded.school && !loaded.bio) setEditing(true)
         } else {
-          setEditing(true)
+          setEditing(true) // signed in, but no profile yet
         }
       })
-      .catch(() => setEditing(true))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false))
-  }, [])
+  }
+  useEffect(load, [])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -265,6 +270,7 @@ export default function ProfilePage() {
   if (loading) {
     return <XcelLoader variant="page" label="Opening your profile" />
   }
+  if (failed) return <LoadFailed what="your profile" onRetry={load} />
 
   const completion = profileCompleteness(saved)
   const name = session?.user?.name ?? 'Your profile'

@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { mayCheckCertificate } from '@/lib/certificates/check-limit'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -11,6 +12,7 @@ const db = prisma as any
  * served; revoked/missing ones 404.
  */
 export async function GET(_req: NextRequest, props: { params: Promise<{ certificateId: string }> }) {
+  if (!(await mayCheckCertificate())) return NextResponse.json({ error: 'Too many certificates opened. Please try again later.' }, { status: 429 })
   const params = await props.params
   const id = params.certificateId
   const cert = await db.certificate.findUnique({ where: { certificateId: id } })
