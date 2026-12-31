@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Bookmark, CalendarDays, ExternalLink, Send, Trophy, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
+import { applyHref } from '@/lib/apply-link'
 import { categoryMeta, deadlineInfo } from '@/lib/opportunity-display'
 import Modal, { ModalSummary } from '@/components/ui/Modal'
 import PipelineGuide from '@/components/dashboard/PipelineGuide'
@@ -18,6 +19,7 @@ interface Opportunity {
   title: string
   category: string
   hostOrg: string
+  status: string
   deadline: string | null
   applicationLink: string | null
 }
@@ -217,7 +219,7 @@ export default function SavedPipeline() {
                       const checklist = item.application?.checklist ?? []
                       const completed = checklist.filter((check) => check.completed).length
                       const next = NEXT[item.stage]
-                      const safeApplicationLink = opportunity.applicationLink?.startsWith('https://') ? opportunity.applicationLink : null
+                      const safeApplicationLink = deadline.closed || opportunity.status === 'CLOSED' ? null : applyHref(opportunity.applicationLink)
                       return (
                         <article key={opportunity.id} className="rounded-2xl bg-white ring-1 ring-surface-200 p-4 shadow-soft hover:shadow-premium transition-shadow">
                           <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${category.chip}`}>{category.label}</span>

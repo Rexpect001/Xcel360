@@ -81,12 +81,13 @@ export default function OpportunityScreen() {
   const tone = urgencyColors(dl.urgency, c)
   const isSaved = save.saved ?? o.saved
   // The one place the app sends people out: the official application page
+  const byEmail = o.applicationLink.startsWith('mailto:')
   const apply = () => {
     track({ type: 'APPLY_CLICK', opportunityId: o.id })
     // In-app browser for web pages; anything else (mailto:, a bad link) goes to the phone
-    return WebBrowser.openBrowserAsync(o.applicationLink)
+    return (byEmail ? Promise.reject() : WebBrowser.openBrowserAsync(o.applicationLink))
       .catch(() => Linking.openURL(o.applicationLink))
-      .catch(() => Alert.alert("Couldn't open the application page", 'Please try again, or open this listing on thexcel360.com.'))
+      .catch(() => Alert.alert(byEmail ? "Couldn't open your email app" : "Couldn't open the application page", byEmail ? `Send your application to ${o.applicationLink.slice(7)}.` : 'Please try again, or open this listing on thexcel360.com.'))
   }
   const share = () => Share.share({ message: `${o.title} (${o.org})\nDeadline: ${dl.date}\n${o.webUrl}` })
     .then((r) => { if (r.action === Share.sharedAction) track({ type: 'SHARE', opportunityId: o.id }) })
@@ -114,7 +115,7 @@ export default function OpportunityScreen() {
             <Text variant="caption" color={c.onHero} style={{ fontFamily: fonts.display }}>{o.org}</Text>
           </View>
           <Text variant="display" color={c.onHero} accessibilityRole="header">{o.title}</Text>
-          <Text variant="small" color={c.onHeroMuted}>{[isScholarship ? levels(o.programLevel) : null, o.country, isScholarship ? o.fundingType : null].filter(Boolean).join(' · ')}</Text>
+          <Text variant="small" color={c.onHeroMuted}>{[isScholarship ? levels(o.programLevel) : null, o.country, isScholarship && o.fundingType !== 'Not stated' ? o.fundingType : null].filter(Boolean).join(' · ')}</Text>
         </View>
 
         <View style={{ padding: space.lg, gap: space.xl }}>
@@ -248,7 +249,7 @@ export default function OpportunityScreen() {
         >
           <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={20} color={isSaved ? c.onBrand : c.text} />
         </Pressable>
-        <Button label={o.closed ? 'Closed' : 'Apply on official site'} icon="open-outline" onPress={apply} disabled={o.closed} style={{ flex: 1 }} />
+        <Button label={o.closed ? 'Closed' : byEmail ? 'Apply by email' : 'Apply on official site'} icon={byEmail ? 'mail-outline' : 'open-outline'} onPress={apply} disabled={o.closed || !o.applicationLink} style={{ flex: 1 }} />
       </View>}
     </KeyboardAvoidingView>
   )

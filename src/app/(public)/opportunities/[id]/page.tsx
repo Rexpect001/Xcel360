@@ -7,7 +7,7 @@ export function generateStaticParams() {
 }
 import type { Metadata } from 'next'
 import { DEFAULT_OG_IMAGE } from '@/lib/og'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { cache } from 'react'
 import prisma from '@/lib/prisma'
 
@@ -25,7 +25,7 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
 
   const description = opp.description
     ? metaDescription(opp.description)
-    : `${opp.fundingType} scholarship by ${opp.hostOrg} for ${opp.programLevel.join(', ')} students in ${opp.country}. Deadline: ${opp.deadline?.toLocaleDateString('en-GB') ?? 'TBC'}.`
+    : `${[known(opp.fundingType), 'scholarship by', opp.hostOrg, 'for', opp.programLevel.join(', '), 'students', known(opp.country) && `in ${opp.country}`].filter(Boolean).join(' ')}. Deadline: ${opp.deadline ? deadlineInfo(opp.deadline).date : 'not stated'}.`
 
   return {
     title: opp.title,
@@ -33,8 +33,8 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
     keywords: [
       opp.title,
       opp.hostOrg,
-      opp.fundingType,
-      opp.country,
+      known(opp.fundingType),
+      known(opp.country),
       opp.field,
       ...opp.programLevel,
       'scholarship',
@@ -60,7 +60,7 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
   }
 }
 
-import { formatDate, daysUntilDeadline } from '@/lib/utils'
+import { categoryMeta, deadlineInfo, fundingLabel, isClosed, known } from '@/lib/opportunity-display'
 import ShareButtons from '@/components/ui/ShareButtons'
 import {
   Calendar, MapPin, FileText, CheckCircle, Download,
@@ -74,6 +74,7 @@ import { liveOpportunityWhere } from '@/lib/opportunity-filters'
 import { shortenCacheAfterDbFailure } from '@/lib/isr'
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
+import ApplyByEmail from '@/components/opportunities/ApplyByEmail'
 import TrackView from '@/components/opportunities/TrackView'
 import CommentsSection from '@/components/opportunities/CommentsSection'
 import SaveButton from '@/components/ui/SaveButton'
@@ -85,22 +86,19 @@ import JsonLd from '@/components/seo/JsonLd'
 import { breadcrumbLd, metaDescription } from '@/lib/seo/structured-data'
 import { topicsForListing } from '@/lib/scholarship-topics'
 
-function deadlineTone(days: number, closed: boolean) {
-  if (closed) return { chip: 'bg-red-50 text-red-700', label: 'Closed' }
-  if (days >= 999) return { chip: 'bg-surface-100 text-ink-700', label: 'Rolling' }
-  if (days <= 7) return { chip: 'bg-red-50 text-red-700', label: `${days} day${days === 1 ? '' : 's'} left` }
-  if (days <= 30) return { chip: 'bg-brand-50 text-brand-800', label: `${days} days left` }
-  return { chip: 'bg-emerald-50 text-emerald-700', label: `${days} days left` }
-}
-
 export default async function OpportunityDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params
   const opp = await getOpportunity(params.id)
   if (!opp) notFound()
+  // Jobs and internships have their own pages; older notifications and emails link here
+  if (opp.category !== 'SCHOLARSHIP') redirect(categoryMeta(opp.category).href(opp.id))
 
-  const isClosed = opp.status === 'CLOSED' || (opp.deadline !== null && opp.deadline.getTime() < Date.now())
-  const days = daysUntilDeadline(opp.deadline)
-  const tone = deadlineTone(days, isClosed)
+  const closed = isClosed(opp)
+  const deadline = deadlineInfo(opp.deadline)
+  const timeLeft = closed ? 'Closed' : deadline.label
+  const chip = closed || (deadline.days !== null && deadline.days <= 7) ? 'bg-red-50 text-red-700'
+    : deadline.days === null ? 'bg-surface-100 text-ink-700'
+    : deadline.days <= 30 ? 'bg-brand-50 text-brand-800' : 'bg-emerald-50 text-emerald-700'
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
   const pageUrl = `${appUrl}/opportunities/${opp.id}`
 
@@ -132,24 +130,24 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
     : []
   const related = [...close, ...filler]
   // Up to 4 topic pages this scholarship belongs to (most specific first), for browsing and internal links
-  const topics = opp.category === 'SCHOLARSHIP' ? topicsForListing(opp).slice(0, 4) : []
+  const topics = topicsForListing(opp).slice(0, 4)
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOccupationalProgram',
     name: opp.title,
-    description: opp.description ?? `${opp.fundingType} scholarship by ${opp.hostOrg}`,
+    description: opp.description ?? `${known(opp.fundingType) || 'A'} scholarship by ${opp.hostOrg}`,
     provider: {
       '@type': 'Organization',
       name: opp.hostOrg,
     },
     url: pageUrl,
-    applicationDeadline: opp.deadline?.toISOString(),
+    applicationDeadline: opp.deadline?.toISOString().slice(0, 10),
     educationalProgramMode: 'full-time',
     occupationalCategory: opp.field,
     offers: {
       '@type': 'Offer',
-      category: opp.fundingType,
+      ...(known(opp.fundingType) && { category: opp.fundingType }),
       eligibleRegion: {
         '@type': 'Place',
         name: opp.country,
@@ -175,13 +173,13 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
 
             <div className="flex flex-wrap items-center gap-2 mb-4">
               <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-1 rounded bg-accent-300 text-ink-900">
-                {opp.fundingType}
+                {fundingLabel(opp.fundingType)}
               </span>
               {opp.programLevel.map((l) => (
                 <span key={l} className="text-[11px] font-semibold px-2 py-1 rounded bg-white/10 text-brand-50">{l}</span>
               ))}
               {opp.field && <span className="text-[11px] font-semibold px-2 py-1 rounded bg-white/10 text-brand-50">{opp.field}</span>}
-              {isClosed && (
+              {closed && (
                 <span className="text-[11px] font-bold px-2 py-1 rounded bg-red-500 text-white">Applications closed</span>
               )}
             </div>
@@ -201,8 +199,8 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
             {[
               { icon: MapPin, label: 'Destination', value: `${opp.country}${opp.region ? `, ${opp.region}` : ''}` },
               { icon: GraduationCap, label: 'Level', value: opp.programLevel.join(', ') || 'All levels' },
-              { icon: Calendar, label: 'Deadline', value: formatDate(opp.deadline) },
-              { icon: Clock, label: 'Time left', value: isClosed ? 'Closed' : tone.label, chip: tone.chip },
+              { icon: Calendar, label: 'Deadline', value: opp.deadline ? deadline.date : 'No deadline' },
+              { icon: Clock, label: 'Time left', value: timeLeft, chip },
             ].map(({ icon: FactIcon, label, value, chip }) => (
               <div key={label} className="flex items-start gap-3 p-4 sm:p-5 border-surface-100 [&:not(:last-child)]:md:border-r [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0">
                 <FactIcon className="h-4 w-4 mt-0.5 text-accent-600 shrink-0" />
@@ -223,19 +221,7 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
             {/* ── Main column ── */}
             <div className="space-y-6 min-w-0">
-              {opp.applicationLink && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(opp.applicationLink.trim()) && (
-                <section className="bg-accent-50 border border-accent-200 rounded-2xl p-6">
-                  <h2 className="font-display text-xl text-ink-900 mb-2 flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-accent-600" /> How to apply
-                  </h2>
-                  <p className="text-sm text-ink-700 leading-relaxed">
-                    Send your application by email to{' '}
-                    <a href={`mailto:${opp.applicationLink.trim()}`} className="font-semibold underline text-ink-900 break-all">
-                      {opp.applicationLink.trim()}
-                    </a>
-                  </p>
-                </section>
-              )}
+              {!closed && <ApplyByEmail link={opp.applicationLink} />}
 
               {/* Real uploaded posters only - auto-generated /api/og title cards just repeat the heading */}
               {opp.imageUrl && !opp.imageUrl.includes('/api/og') && (
@@ -254,7 +240,7 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
               {opp.description && (
                 <section className="paper-card p-6 sm:p-8">
                   <h2 className="font-display text-2xl text-ink-900 mb-4">
-                    About this {opp.category === 'JOB' ? 'role' : opp.category === 'INTERNSHIP' ? 'internship' : opp.fellowship ? 'fellowship' : 'scholarship'}
+                    About this {opp.fellowship ? 'fellowship' : 'scholarship'}
                   </h2>
                   <RichDescription text={opp.description} />
                 </section>
@@ -292,7 +278,7 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
                 <ShareButtons title={opp.title} url={pageUrl} applicationLink={opp.applicationLink || undefined} />
               </div>
 
-              <CommentsSection opportunityId={opp.id} kind={opp.category === 'JOB' ? 'job' : opp.category === 'INTERNSHIP' ? 'internship' : 'scholarship'} />
+              <CommentsSection opportunityId={opp.id} kind="scholarship" />
             </div>
 
             {/* ── Sticky action sidebar ── */}
@@ -300,11 +286,11 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
               <div className="paper-card p-5">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-bold text-ink-900">Ready to apply?</h3>
-                  <span className={`text-xs font-bold px-2 py-1 rounded ${tone.chip}`}>{isClosed ? 'Closed' : tone.label}</span>
+                  <span className={`text-xs font-bold px-2 py-1 rounded ${chip}`}>{timeLeft}</span>
                 </div>
                 <div className="grid gap-2.5 [&>*]:w-full [&>*]:justify-center">
                   <TrackView opportunityId={opp.id} />
-                  <ApplyButton href={opp.applicationLink} title={opp.title} opportunityId={opp.id} />
+                  <ApplyButton href={opp.applicationLink} title={opp.title} opportunityId={opp.id} closed={closed} />
                   <SaveButton opportunityId={opp.id} />
                   {opp.pdfUrl && (
                     <a
@@ -318,12 +304,12 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
                   )}
                 </div>
                 <p className="text-[11px] text-ink-400 mt-4 leading-relaxed">
-                  You apply on the provider&apos;s official website. Xcel360 never charges application fees.
+                  You apply directly to the provider. Xcel360 never charges application fees.
                 </p>
                 <GuestPrompt />
               </div>
 
-              {!isClosed && <TailorApplication opportunityId={opp.id} category={opp.category} />}
+              {!closed && <TailorApplication opportunityId={opp.id} category={opp.category} />}
 
               <div className="rounded-2xl bg-brand-600 text-white p-5">
                 <h3 className="font-bold text-white mb-3">Quick summary</h3>
@@ -332,7 +318,7 @@ export default async function OpportunityDetailPage(props: { params: Promise<{ i
                     ['Host', opp.hostOrg],
                     ['Country', opp.country],
                     ['Funding', opp.fundingType],
-                    ['Deadline', formatDate(opp.deadline)],
+                    ['Deadline', opp.deadline ? deadline.date : 'No deadline'],
                     ['Levels', opp.programLevel.join(', ') || 'All levels'],
                   ].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-4 border-b border-white/10 pb-2 last:border-0 last:pb-0">

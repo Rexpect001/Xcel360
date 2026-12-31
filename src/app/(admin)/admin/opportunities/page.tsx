@@ -77,16 +77,22 @@ import { toast } from 'react-hot-toast'
 import Modal from '@/components/ui/Modal'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import { PROGRAM_LEVELS, FIELDS, FUNDING_TYPES, COUNTRIES } from '@/types'
+import ImportNotes from '@/components/admin/ImportNotes'
+import { readSheet, scholarshipRows, type ImportResult } from '@/lib/import-rows'
+import { NOT_STATED } from '@/lib/opportunity-display'
 import XcelLoader from '@/components/ui/XcelLoader'
 // xlsx is lazy-loaded only when export/import is triggered  -  avoids 500KB upfront parse
 
 const PAGE_SIZE = 100
 
+/** Keeps a value that is not on the list, so opening a listing never shows the first choice as if it were saved. */
+const withCurrent = (list: string[], v: string) => (v && !list.includes(v) ? [v, ...list] : list)
+
 const emptyForm = {
   title: '',
   hostOrg: '',
   country: '',
-  fundingType: 'Fully funded',
+  fundingType: NOT_STATED,
   field: 'STEM',
   deadline: '',
   eligibility: '',
@@ -106,6 +112,7 @@ const emptyForm = {
 const SHOW_LABEL: Record<string, string> = {
   closing: 'scholarships closing this week',
   nohost: 'scholarships with no host name',
+  nofunding: 'scholarships that do not say what is paid for',
   baddate: 'scholarships with a deadline before 2025',
 }
 
@@ -128,12 +135,7 @@ export default function AdminOpportunitiesPage() {
   const [detailOpp, setDetailOpp] = useState<any | null>(null)
   const [importing, setImporting] = useState(false)
   const [importProgress, setImportProgress] = useState('')
-  const [importPreview, setImportPreview] = useState<{
-    parsed: any[]
-    skipped: number
-    columns: string[]
-    samples: string[]
-  } | null>(null)
+  const [importPreview, setImportPreview] = useState<ImportResult | null>(null)
 
   // Bulk selection
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -335,161 +337,6 @@ export default function AdminOpportunitiesPage() {
     toast.success('Template downloaded!')
   }
 
-  // ── Parse Excel rows into opportunity objects ──
-  const parseExcelRows = (rows: any[]): { parsed: any[]; skipped: number; columns: string[] } => {
-    const columns = rows.length > 0 ? Object.keys(rows[0]) : []
-
-    // Smart column finder: exact → contains → positional
-    const findCol = (row: any, ...keywords: string[]): string => {
-      const rowKeys = Object.keys(row)
-
-      // 1. Exact match (case-insensitive)
-      for (const kw of keywords) {
-        const found = rowKeys.find(k => k.toLowerCase().trim() === kw.toLowerCase().trim())
-        if (found && String(row[found]).trim()) return String(row[found]).trim()
-      }
-
-      // 2. Contains match  -  column name contains keyword OR keyword contains column name
-      for (const kw of keywords) {
-        const kwl = kw.toLowerCase()
-        const found = rowKeys.find(k => {
-          const kl = k.toLowerCase().trim()
-          return kl.includes(kwl) || kwl.includes(kl)
-        })
-        if (found && String(row[found]).trim()) return String(row[found]).trim()
-      }
-
-      return ''
-    }
-
-    // Determine the title column  -  fallback to first column
-    const titleKeywords = ['title', 'name', 'scholarship', 'program', 'opportunity', 'award', 'grant']
-    const allKeys = columns.map(k => k.toLowerCase().trim())
-
-    let titleCol = columns.find(k => {
-      const kl = k.toLowerCase().trim()
-      return titleKeywords.some(kw => kl.includes(kw) || kw.includes(kl))
-    }) ?? columns[0] // fallback: first column
-
-    // No date, or one we can't read, stays empty: a made-up deadline misleads applicants
-    const parseDate = (val: any): string | null => {
-      if (!val) return null
-      if (val instanceof Date && !isNaN(val.getTime())) return val.toISOString()
-      const str = String(val).trim()
-      // Excel serial number
-      if (/^\d{4,5}$/.test(str)) {
-        const d = new Date(new Date(1899, 11, 30).getTime() + parseInt(str) * 86400000)
-        if (!isNaN(d.getTime())) return d.toISOString()
-      }
-      // DD/MM/YYYY
-      const dmy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/)
-      if (dmy) return new Date(`${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`).toISOString()
-      // MM/DD/YYYY
-      const mdy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/)
-      if (mdy) return new Date(`${mdy[3]}-${mdy[1].padStart(2,'0')}-${mdy[2].padStart(2,'0')}`).toISOString()
-      const d = new Date(str)
-      return isNaN(d.getTime()) ? null : d.toISOString()
-    }
-
-    const VALID_FUNDING = ['Fully funded', 'Partial', 'Tuition only', 'Living stipend only', 'Self-funded']
-    const VALID_FIELDS = ['STEM', 'Arts & Humanities', 'Social Sciences', 'Business', 'Law', 'Medicine', 'Education', 'Engineering', 'Agriculture', 'Other']
-
-    const parsed: any[] = []
-    let skipped = 0
-
-    for (const row of rows) {
-      const title = titleCol ? String(row[titleCol] ?? '').trim() : ''
-      if (!title) { skipped++; continue }
-
-      // Find deadline  -  search for any date-like column
-      const deadlineKey = Object.keys(row).find(k =>
-        /deadline|due.?date|clos|end.?date|expir|apply.?by/i.test(k)
-      )
-      const deadline = parseDate(deadlineKey ? row[deadlineKey] : null)
-
-      const hostOrg = findCol(row,
-        'host organization', 'host org', 'organization', 'org', 'host',
-        'funder', 'sponsor', 'institution', 'university', 'awarding body', 'body', 'provider'
-      ) || 'Unknown'
-
-      const appLink = findCol(row,
-        'application link', 'apply link', 'link', 'url', 'apply url',
-        'apply', 'application url', 'application', 'website', 'web', 'portal'
-      )
-
-      const country = findCol(row,
-        'country', 'location', 'destination', 'study country', 'host country', 'nation'
-      )
-
-      const fundingRaw = findCol(row,
-        'funding type', 'funding', 'scholarship type', 'award type', 'grant type', 'type'
-      )
-
-      const fieldRaw = findCol(row,
-        'field', 'subject', 'discipline', 'area', 'study field', 'field of study', 'course'
-      )
-
-      const eligibility = findCol(row,
-        'eligibility', 'requirements', 'criteria', 'who can apply', 'eligible', 'requirement'
-      )
-
-      const description = findCol(row,
-        'description', 'about', 'details', 'summary', 'overview', 'info', 'information'
-      )
-
-      const statusRaw = findCol(row, 'status', 'availability', 'open', 'active')
-      const featuredRaw = findCol(row, 'featured', 'highlight', 'featured?', 'feature')
-      const levelRaw = findCol(row,
-        'program level', 'level', 'study level', 'academic level', 'degree', 'degree level'
-      )
-      const docsRaw = findCol(row,
-        'required docs', 'required documents', 'documents', 'docs', 'materials'
-      )
-
-      // Normalise funding
-      let fundingType = 'Fully funded'
-      if (fundingRaw) {
-        const fl = fundingRaw.toLowerCase()
-        if (fl.includes('partial')) fundingType = 'Partial'
-        else if (fl.includes('tuition')) fundingType = 'Tuition only'
-        else if (fl.includes('stipend') || fl.includes('living')) fundingType = 'Living stipend only'
-        else if (fl.includes('self')) fundingType = 'Self-funded'
-        else fundingType = VALID_FUNDING.find(f => f.toLowerCase().includes(fl.slice(0,4))) ?? 'Fully funded'
-      }
-
-      // Normalise field
-      let field = 'STEM'
-      if (fieldRaw) {
-        const fl = fieldRaw.toLowerCase()
-        field = VALID_FIELDS.find(f =>
-          f.toLowerCase().includes(fl.slice(0,4)) || fl.includes(f.toLowerCase().slice(0,4))
-        ) ?? 'STEM'
-      }
-
-      parsed.push({
-        title,
-        hostOrg,
-        country: country || 'International',
-        fundingType,
-        field,
-        deadline,
-        eligibility: eligibility || '',
-        applicationLink: appLink || '',
-        description: description || '',
-        programLevel: levelRaw ? levelRaw.split(/[,;|]/).map((s: string) => s.trim()).filter(Boolean) : [],
-        fieldTags: [],
-        requiredDocs: docsRaw
-          ? docsRaw.split(/[,;|]/).map((s: string) => s.trim()).filter(Boolean)
-          : ['CV', 'SOP', 'Transcripts'],
-        status: statusRaw.toUpperCase().includes('CLOSE') ? 'CLOSED' : 'OPEN',
-        featured: ['yes', 'true', '1'].includes(featuredRaw.toLowerCase()),
-        views: 0,
-      })
-    }
-
-    return { parsed, skipped, columns }
-  }
-
   // ── Step 1: Read file → show preview ──
   const handleExcelImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -498,11 +345,7 @@ export default function AdminOpportunitiesPage() {
     setImportProgress('Reading file...')
 
     try {
-      const XLSX = await import('xlsx')
-      const buf = await file.arrayBuffer()
-      const wb = XLSX.read(buf, { type: 'array', cellDates: true, dateNF: 'yyyy-mm-dd' })
-      const ws = wb.Sheets[wb.SheetNames[0]]
-      const rows: any[] = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false })
+      const { rows, raw } = await readSheet(await file.arrayBuffer())
 
       if (rows.length === 0) {
         toast.error('No rows found in the sheet')
@@ -512,15 +355,8 @@ export default function AdminOpportunitiesPage() {
       }
 
       setImportProgress(`Parsing ${rows.length} rows...`)
-      const { parsed, skipped, columns } = parseExcelRows(rows)
-
-      // Show preview modal instead of uploading directly
-      setImportPreview({
-        parsed,
-        skipped,
-        columns,
-        samples: parsed.slice(0, 5).map(p => p.title),
-      })
+      // Show what will be saved, and what the sheet leaves out, before anything is
+      setImportPreview(scholarshipRows(rows, raw))
     } catch (err) {
       console.error(err)
       toast.error('Failed to read Excel file  -  check the format and try again')
@@ -1074,15 +910,17 @@ export default function AdminOpportunitiesPage() {
                   Sample titles (first 5)
                 </p>
                 <ul className="space-y-1">
-                  {importPreview.samples.map((t, i) => (
+                  {importPreview.parsed.slice(0, 5).map((p, i) => (
                     <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
                       <span className="text-gray-300 shrink-0">#{i + 1}</span>
-                      <span className="line-clamp-1">{t}</span>
+                      <span className="line-clamp-1">{String(p.title)}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+
+            <ImportNotes notes={importPreview.notes} />
 
             {importPreview.skipped > 50 && importPreview.parsed.length < 50 && (
               <div className="bg-brand-50 border border-brand-100 rounded-xl p-3 text-xs text-brand-700">
@@ -1317,7 +1155,7 @@ export default function AdminOpportunitiesPage() {
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">Select country</option>
-                {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {withCurrent(COUNTRIES, form.country).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
@@ -1327,7 +1165,7 @@ export default function AdminOpportunitiesPage() {
                 onChange={(e) => setForm((f) => ({ ...f, fundingType: e.target.value }))}
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                {FUNDING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {withCurrent([NOT_STATED, ...FUNDING_TYPES], form.fundingType).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
@@ -1337,7 +1175,7 @@ export default function AdminOpportunitiesPage() {
                 onChange={(e) => setForm((f) => ({ ...f, field: e.target.value }))}
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                {FIELDS.map((f) => <option key={f} value={f}>{f}</option>)}
+                {withCurrent(FIELDS, form.field).map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
             </div>
             <div>

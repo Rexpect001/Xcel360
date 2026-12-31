@@ -11,6 +11,7 @@ import GoogleAd from '@/components/ads/GoogleAd'
 import PageHero from '@/components/layout/PageHero'
 import { opportunityListSelect } from '@/types/opportunity-list'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
+import { uniqueListings } from '@/lib/listing-keys'
 
 export const metadata: Metadata = {
   title: 'Jobs & Careers',
@@ -29,17 +30,10 @@ async function getJobs() {
   try {
     const all = await prisma.opportunity.findMany({
       where: liveOpportunityWhere({ category: 'JOB' }),
-      orderBy: [{ featured: 'desc' }, { deadline: 'asc' }],
-      take: 250,
+      orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],
       select: opportunityListSelect,
     })
-    const seen = new Set<string>()
-    return all.filter((o) => {
-      const key = o.title.toLowerCase().trim()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
+    return uniqueListings(all)
   } catch (error) {
     await shortenCacheAfterDbFailure('jobs', error)
     return []

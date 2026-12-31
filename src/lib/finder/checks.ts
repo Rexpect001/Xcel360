@@ -70,6 +70,19 @@ export function factPages(page: { url: string; links: PageLink[] }): string[] {
   return out
 }
 
+export interface Round { title: string; deadline: string | null }
+const yearIn = (s: string) => s.match(/20\d\d/)?.[0] ?? null
+/**
+ * Whether an opportunity we find now is the round staff already decided on, or a later one. Rounds of
+ * one programme are at least half a year apart. With no dates to go by, a decision holds for half a year.
+ */
+export function sameRound(before: Round, now: Round, decidedDaysAgo: number): boolean {
+  if (before.deadline && now.deadline) return Math.abs(Date.parse(now.deadline) - Date.parse(before.deadline)) < 150 * DAY
+  const a = yearIn(before.title), b = yearIn(now.title)
+  if (a && b) return a === b
+  return decidedDaysAgo < 180
+}
+
 /** The same award: same name, or same link and one name inside the other. */
 export function sameListing(title: string, links: string[], open: Listed[]): Listed[] {
   const key = awardKey(title), keys = new Set(links.map(linkKey))

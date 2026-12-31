@@ -42,8 +42,11 @@ const numbered = (links: PageLink[]) => links.map((l, i) => `[${i}] ${l.text || 
 // ─── Which links are opportunities? ──────────────────────────────────────────
 
 const Picks = z.object({
-  links: z.array(z.number()).describe('Numbers of the links that lead to one specific opportunity, best first. At most 40. Empty when there are none.'),
+  links: z.array(z.number()).describe('Numbers of the links that lead to one specific opportunity, best first. At most 40: when there are more, give the best 40 and you are asked again about the rest. Empty when there are none.'),
 })
+
+/** A full answer may have left some out, so the links that were not chosen are asked about again. */
+export const MAX_PICKS = 40
 
 export async function pickLinks(source: string, pageText: string, links: PageLink[], today: string) {
   const { out, cost } = await ask(Picks, `You help Xcel360, a site that lists scholarships, fellowships and internships for African students and graduates. You get the links on an official page and choose the ones to open.
@@ -52,7 +55,7 @@ Leave out: menus, news, success stories, reports, general advice, lists of cours
 When two links lead to the same opportunity, choose the one with the most detail.
 ${UNTRUSTED}`,
   `Today: ${today}\nOfficial page: ${source}\n\n<page>\n${pageText.slice(0, 12_000)}\n</page>\n\n<links>\n${numbered(links)}\n</links>`, 'low')
-  return { picked: Array.from(new Set(out.links)).filter((i) => Number.isInteger(i) && links[i]).slice(0, 40).map((i) => links[i]), cost }
+  return { picked: Array.from(new Set(out.links)).filter((i) => Number.isInteger(i) && links[i]).slice(0, MAX_PICKS).map((i) => links[i]), cost }
 }
 
 // ─── What does one opportunity say? ──────────────────────────────────────────

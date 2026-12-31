@@ -29,7 +29,7 @@ Return ONLY a valid JSON object with exactly these fields:
   "title": "full official scholarship/programme name (add the year/intake if stated, e.g. '2027/2028')",
   "hostOrg": "hosting organisation, foundation or university",
   "country": "country of study (use 'Global' if several countries or online)",
-  "fundingType": "one of: Fully funded, Partial, Tuition only, Stipend only, Other",
+  "fundingType": "one of: Fully funded, Partial, Tuition only, Stipend only, Other, Not stated. 'Fully funded' only when the source says so, or says it pays both tuition and living costs. 'Not stated' when the source does not say what is paid for",
   "field": "one of: STEM, Non-STEM, Arts, Business, Law, Medicine, Social Sciences, Humanities, General",
   "programLevel": ["array from: Undergraduate, Masters, PhD, Postdoctoral, Professional, Any"],
   "deadline": "YYYY-MM-DD, or null if not stated",

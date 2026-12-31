@@ -24,6 +24,9 @@ export const Listing = z.object({
   salary: z.string().trim().max(100).nullable(),
 })
 
+/** When to look at a decided page again: a month after its round is over, so next year's round is found too. */
+export const afterRound = (deadline: string | null | undefined) => new Date((deadline ? Date.parse(`${deadline}T00:00:00Z`) : Date.now() + 150 * 864e5) + 30 * 864e5)
+
 export async function readFinder() {
   await ensureSources()
   const [items, skipped, sources, day, settings, waiting] = await Promise.all([
@@ -55,8 +58,7 @@ export async function approve(id: string, d: z.infer<typeof Listing>, by: string
   const opp = await prisma.$transaction(async (tx) => {
     const mine = await tx.finderItem.updateMany({
       where: { id, status: 'PENDING' },
-      // Look again when the round is over, so next year's round is found too
-      data: { status: 'APPROVED', reviewedBy: by, reviewedAt: new Date(), data: { ...d }, label: d.title, recheckAt: new Date((deadline?.getTime() ?? Date.now() + 150 * 864e5) + 30 * 864e5) },
+      data: { status: 'APPROVED', reviewedBy: by, reviewedAt: new Date(), data: { ...d }, label: d.title, recheckAt: afterRound(d.deadline) },
     })
     if (!mine.count) return null
     const made = await tx.opportunity.create({

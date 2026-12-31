@@ -9,7 +9,7 @@ Extract all relevant details and return ONLY a valid JSON object with exactly th
   "title": "full scholarship/program name",
   "hostOrg": "hosting organization or university name",
   "country": "country name (use 'Global' if international/multiple countries)",
-  "fundingType": "one of: Fully funded, Partial, Tuition only, Stipend only, Other",
+  "fundingType": "one of: Fully funded, Partial, Tuition only, Stipend only, Other, Not stated. 'Fully funded' only when the source says so, or says it pays both tuition and living costs. 'Not stated' when the source does not say what is paid for",
   "field": "one of: STEM, Non-STEM, Arts, Business, Law, Medicine, Social Sciences, Humanities, General",
   "programLevel": ["array from: Undergraduate, Masters, PhD, Postdoctoral, Professional, Any"],
   "deadline": "YYYY-MM-DD format string, or null if not found",

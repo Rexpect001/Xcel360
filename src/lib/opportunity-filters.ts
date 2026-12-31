@@ -1,9 +1,9 @@
 import type { Prisma } from '@prisma/client'
 
-/** Midnight today (server time) - an opportunity closing today is still live. */
+/** Midnight today, UTC like the deadlines themselves - an opportunity closing today is still live. */
 export function startOfToday(): Date {
   const d = new Date()
-  d.setHours(0, 0, 0, 0)
+  d.setUTCHours(0, 0, 0, 0)
   return d
 }
 

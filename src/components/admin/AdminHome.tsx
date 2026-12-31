@@ -6,7 +6,7 @@ import { formatNaira } from '@/lib/billing'
 export interface AdminHomeProps {
   /** Admin sections this role may open; anything else is left out. */
   sections: string[]
-  todo: { closing: number; noHost: number; badDates: number; emailDrafts: number; emailsWaiting: number; mailFailed: number; mailExpired: number }
+  todo: { closing: number; noHost: number; noFunding: number; badDates: number; emailDrafts: number; emailsWaiting: number; mailFailed: number; mailExpired: number }
   /** Why today's automatic social posts are stuck, if they are. */
   social: string | null
   listings: { scholarships: number; jobs: number; internships: number }
@@ -29,6 +29,7 @@ export default function AdminHome({ sections, todo, social, listings, totals, la
     { n: todo.mailExpired, section: '/email', query: '', title: plural(todo.mailExpired, 'Email was not sent in time', 'Emails were not sent in time'), text: 'Your daily email limit was used up. A bigger Resend plan fixes this.', cta: 'Open' },
     { n: todo.closing, section: '/opportunities', query: '?show=closing', title: plural(todo.closing, 'Scholarship closes this week', 'Scholarships close this week'), text: 'Check they are still correct', cta: 'Review' },
     { n: todo.noHost, section: '/opportunities', query: '?show=nohost', title: plural(todo.noHost, 'Scholarship has no host name', 'Scholarships have no host name'), text: 'Add who is offering them', cta: 'Fix' },
+    { n: todo.noFunding, section: '/opportunities', query: '?show=nofunding', title: plural(todo.noFunding, 'Scholarship does not say what is paid for', 'Scholarships do not say what is paid for'), text: 'Check the official page and choose the funding', cta: 'Fix' },
     { n: todo.badDates, section: '/opportunities', query: '?show=baddate', title: plural(todo.badDates, 'Scholarship has a wrong date', 'Scholarships have a wrong date'), text: 'The deadline is before 2025', cta: 'Fix' },
     { n: todo.emailsWaiting, section: '/email', query: '?tab=outbox', title: plural(todo.emailsWaiting, 'Email still sending', 'Emails still sending'), text: 'See how many are left', cta: 'Open' },
     { n: todo.emailDrafts, section: '/email', query: '?tab=drafts', title: plural(todo.emailDrafts, 'Email draft not sent', 'Email drafts not sent'), text: 'Finish or delete them', cta: 'Open' },

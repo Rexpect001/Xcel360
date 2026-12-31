@@ -21,10 +21,11 @@ export default async function AdminPage() {
   const ago = (days: number) => new Date(now - days * DAY)
   const live = { status: 'OPEN' as const, OR: [{ deadline: null }, { deadline: { gte: today } }] }
 
-  const [byType, closing, noHost, badDates, emailDrafts, emailsWaiting, users, newUsers, drafts, sales, actions, mailLost, social] = await Promise.all([
+  const [byType, closing, noHost, noFunding, badDates, emailDrafts, emailsWaiting, users, newUsers, drafts, sales, actions, mailLost, social] = await Promise.all([
     prisma.opportunity.groupBy({ by: ['category'], where: live, _count: { _all: true } }),
     prisma.opportunity.count({ where: listingCheckWhere('closing')! }),
     prisma.opportunity.count({ where: listingCheckWhere('nohost')! }),
+    prisma.opportunity.count({ where: listingCheckWhere('nofunding')! }),
     prisma.opportunity.count({ where: listingCheckWhere('baddate')! }),
     prisma.emailCampaign.count({ where: { status: 'DRAFT' } }),
     prisma.emailCampaign.count({ where: { status: 'SENDING' } }),
@@ -49,7 +50,7 @@ export default async function AdminPage() {
   return (
     <AdminHome
       sections={sections}
-      todo={{ closing, noHost, badDates, emailDrafts, emailsWaiting, mailFailed: lost('FAILED'), mailExpired: lost('EXPIRED') }}
+      todo={{ closing, noHost, noFunding, badDates, emailDrafts, emailsWaiting, mailFailed: lost('FAILED'), mailExpired: lost('EXPIRED') }}
       social={social}
       listings={{ scholarships: type('SCHOLARSHIP'), jobs: type('JOB'), internships: type('INTERNSHIP') }}
       totals={{ users, newUsers, drafts, salesNaira: (sales._sum.amount ?? 0) / 100 }}

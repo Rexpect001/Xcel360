@@ -1,6 +1,6 @@
 import prisma from './prisma'
 import { NotificationType } from '@prisma/client'
-import { daysUntilDeadline } from './utils'
+import { categoryMeta, deadlineInfo } from './opportunity-display'
 import { scoreOpportunity } from './matching'
 import { hasJobPreferences, scoreJob, wantedJobCategories } from './job-matching'
 import { newMatchesMail } from './email'
@@ -38,7 +38,7 @@ export async function scheduleDeadlineReminders(userId: string, opportunityId: s
   if (!user) return
 
   const reminderDays = user.profile?.reminderDays ?? [30, 14, 7, 2]
-  const daysLeft = daysUntilDeadline(opportunity.deadline)
+  const daysLeft = deadlineInfo(opportunity.deadline).days ?? 999
 
   for (const day of reminderDays) {
     if (daysLeft > day) {
@@ -104,7 +104,7 @@ export async function notifyMatchingUsers(opportunityId: string) {
       type: 'NEW_OPPORTUNITY' as NotificationType,
       title: `New ${m.score}% match for you`,
       message: `"${opportunity.title}" just posted - ${m.reasons.join(', ')}.`,
-      link: `/opportunities/${opportunityId}`,
+      link: categoryMeta(opportunity.category).href(opportunityId),
       opportunityId,
     }] : []
   })

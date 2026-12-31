@@ -124,7 +124,7 @@ export default function Finder({ isAdmin }: { isAdmin: boolean }) {
                     if (await act({ action: 'approve', id: i.id, data: d })) { toast.success('Published on Xcel360'); setOpen(after) }
                   }}
                   onReject={async () => {
-                    const reason = await askText('Reject this opportunity?', { details: 'It will not come back. You can say why, for the rest of the team.', placeholder: 'Reason (you can leave this empty)', yes: 'Reject' })
+                    const reason = await askText('Reject this opportunity?', { details: 'This round will not come back. If the programme opens a new round later, you will see that one. You can say why, for the rest of the team.', placeholder: 'Reason (you can leave this empty)', yes: 'Reject' })
                     if (reason === null) return
                     const after = next(i.id)
                     if (await act({ action: 'reject', id: i.id, reason })) setOpen(after)

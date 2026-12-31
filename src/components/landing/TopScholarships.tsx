@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import { deadlineInfo, fundingTone } from '@/lib/opportunity-display'
+import { deadlineInfo, fundingLabel, fundingTone } from '@/lib/opportunity-display'
 import { cn } from '@/lib/utils'
 
 type Scholarship = {
@@ -52,7 +52,7 @@ export default function TopScholarships({ scholarships }: { scholarships: Schola
                     </span>
                     <span className="hidden md:block text-xs font-medium text-ink-600 truncate">{s.programLevel.slice(0, 2).join(', ') || 'All levels'}</span>
                     <span className="hidden md:block">
-                      <span className={cn('inline-block text-[11px] font-bold px-2 py-1 rounded', fundingTone(s.fundingType))}>{s.fundingType}</span>
+                      <span className={cn('inline-block text-[11px] font-bold px-2 py-1 rounded', fundingTone(s.fundingType))}>{fundingLabel(s.fundingType)}</span>
                     </span>
                     <ArrowUpRight className="h-4 w-4 text-ink-200 group-hover:text-ink-700 transition-colors" />
                   </Link>

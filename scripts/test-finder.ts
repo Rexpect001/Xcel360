@@ -1,6 +1,6 @@
 /** Opportunity Finder rules. No network, database or AI: npx tsx scripts/test-finder.ts */
-import { factPages, isOnPage, judge, realDate, sameListing, type Listed } from '../src/lib/finder/checks'
-import { isDue, takeTurns } from '../src/lib/finder/run'
+import { factPages, isOnPage, judge, realDate, sameListing, sameRound, type Listed } from '../src/lib/finder/checks'
+import { isDue, lastDue, takeTurns } from '../src/lib/finder/run'
 import { pageLinks, robotsAllow, isBlockedAddress, toText } from '../src/lib/social/fetch-page'
 import type { PageFacts } from '../src/lib/finder/read'
 
@@ -60,6 +60,12 @@ ok('fact pages', fp.map((u) => u.split('/').pop()).join() === 'timeline,eligibil
 ok('too few facts skipped', /too few/.test(skipped({ deadline: null, applications: 'not_stated', africans: 'not_stated' })?.reason ?? ''))
 ok('Monday only', isDue('monday', '2027-01-04') && ['2027-01-03', '2027-01-05', '2027-01-09'].every((d) => !isDue('monday', d)))
 ok('daily and off', isDue('daily', '2027-01-05') && !isDue('off', '2027-01-04'))
+ok('last due day', lastDue('monday', '2027-01-04') === '2027-01-04' && lastDue('monday', '2027-01-07') === '2027-01-04' && lastDue('daily', '2027-01-07') === '2027-01-07' && lastDue('off', '2027-01-04') === null)
+const round = (title: string, deadline: string | null) => ({ title, deadline })
+ok('rejected round stays out, even with new dates', sameRound(round('A 2027', '2027-01-15'), round('A 2027', '2027-02-28'), 20))
+ok('next year is a new round', !sameRound(round('A', '2026-01-15'), round('A', '2027-01-20'), 300))
+ok('years in the title', !sameRound(round('A 2026/27', null), round('A 2027/28', '2027-05-01'), 20) && sameRound(round('A 2027/28', null), round('A 2027', null), 300))
+ok('nothing to go by: half a year', sameRound(round('A', null), round('A', '2027-05-01'), 20) && !sameRound(round('A', null), round('A', '2027-05-01'), 200))
 ok('page text', toText('a<!-- <script>x</script> <b> -->b<script>c</script> T&#xFC;r&#252;\u0000 \ud800z') === 'a b Tür\u00fc \ufffdz')
 ok('internal addresses blocked', isBlockedAddress('169.254.169.254') && isBlockedAddress('10.1.2.3') && !isBlockedAddress('8.8.8.8'))
 ok('sources take turns', takeTurns([{ sourceId: 'a', i: 1 }, { sourceId: 'a', i: 2 }, { sourceId: 'b', i: 3 }]).map((x) => x.i).join() === '1,3,2')

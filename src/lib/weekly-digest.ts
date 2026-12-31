@@ -3,6 +3,7 @@ import { PRIORITY, queueMail } from '@/lib/mailer'
 import { mailRoom } from '@/lib/mail-room'
 import { rankOpportunities, profileCompleteness } from '@/lib/matching'
 import { formatDate } from '@/lib/utils'
+import { known } from '@/lib/opportunity-display'
 import { escapeHtml } from '@/lib/security/escape-html'
 
 // People per daily run at most. The day's email limit is usually lower, and then decides.
@@ -73,7 +74,7 @@ function digestHtml(name: string, matches: DigestMatch[], completeness: number):
       <tr>
         <td style="padding:18px 0;border-bottom:1px solid #e5e7eb;">
           <a href="${url}" style="font-size:16px;font-weight:700;color:#002b5c;text-decoration:none;">${escapeHtml(opp.title)}</a>
-          <p style="margin:6px 0;color:#4b5563;font-size:14px;line-height:1.5;">${escapeHtml(opp.hostOrg)} • ${escapeHtml(opp.country)} • ${escapeHtml(opp.fundingType)}</p>
+          <p style="margin:6px 0;color:#4b5563;font-size:14px;line-height:1.5;">${[opp.hostOrg, opp.country, opp.fundingType].map(known).filter(Boolean).map(escapeHtml).join(' • ')}</p>
           <p style="margin:0;color:#64748b;font-size:13px;">Deadline: ${escapeHtml(formatDate(opp.deadline))} | Match: ${opp.score}% | ${escapeHtml(opp.reasons.join(', '))}</p>
         </td>
       </tr>`

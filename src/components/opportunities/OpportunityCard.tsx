@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Bookmark, BookmarkCheck, ArrowUpRight, GraduationCap, MapPin, Wallet, CalendarClock, Sparkles, ThumbsDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSaveOpportunity } from './useSaveOpportunity'
-import { deadlineInfo, eligibilitySnippet, monogram, fundingTone, categoryMeta } from '@/lib/opportunity-display'
+import { deadlineInfo, eligibilitySnippet, monogram, fundingTone, categoryMeta, known } from '@/lib/opportunity-display'
 
 export interface CardOpportunity {
   id: string
@@ -51,7 +51,7 @@ export default function OpportunityCard({ opp, match, className, from, onDismiss
   const isNew = opp.createdAt ? Date.now() - new Date(opp.createdAt).getTime() < 7 * 864e5 : false
   const href = from ? `${cat.href(opp.id)}?from=${encodeURIComponent(from)}` : cat.href(opp.id)
   const rawOrg = (opp.company || opp.hostOrg || '').trim()
-  const org = /^(unknown|not specified|n\/a|-)?$/i.test(rawOrg) ? '' : rawOrg
+  const org = known(rawOrg)
 
   const facts = [
     { icon: GraduationCap, label: 'Level', value: opp.programLevel.slice(0, 2).join(', ') || 'All levels' },
@@ -80,7 +80,7 @@ export default function OpportunityCard({ opp, match, className, from, onDismiss
             <p className="text-xs font-semibold text-ink-400 truncate">{org || opp.country || 'Xcel360 listing'}</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-1">
               <span className={cn('text-[10.5px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded', cat.chip)}>{cat.label}</span>
-              <span className={cn('text-[10.5px] font-bold px-1.5 py-0.5 rounded', fundingTone(opp.fundingType))}>{opp.fundingType}</span>
+              {known(opp.fundingType) && <span className={cn('text-[10.5px] font-bold px-1.5 py-0.5 rounded', fundingTone(opp.fundingType))}>{opp.fundingType}</span>}
               {isNew && <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-accent-100 text-accent-700">New</span>}
               {typeof match === 'number' && match >= 50 && (
                 <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">

@@ -1,4 +1,5 @@
 import type { Opportunity } from '@prisma/client'
+import { isClosed } from '@/lib/opportunity-display'
 
 export const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -26,7 +27,7 @@ const EMPLOYMENT_TYPES: [RegExp, string][] = [
 ]
 
 /** Values in the country field that are not a real place. */
-const NOT_A_PLACE = /^(worldwide|global|international|multiple|various|any|anywhere|remote|online|virtual|tbc|tba|n\/?a)\b/i
+const NOT_A_PLACE = /^(worldwide|global|international|multiple|various|any|anywhere|remote|online|virtual|tbc|tba|n\/?a|not stated)\b/i
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -36,8 +37,7 @@ const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
  * expired postings to drop the markup rather than keep advertising them.
  */
 export function jobPostingLd(job: Opportunity, path: string) {
-  const expired = job.status !== 'OPEN' || (job.deadline !== null && job.deadline.getTime() < Date.now())
-  if (expired) return null
+  if (isClosed(job)) return null
 
   const org = job.company || job.hostOrg
   const employmentType = EMPLOYMENT_TYPES.find(([re]) => re.test(job.jobType ?? ''))?.[1]
@@ -56,7 +56,7 @@ export function jobPostingLd(job: Opportunity, path: string) {
     title: job.title,
     description: description || escapeHtml(`${job.title} at ${org}`),
     datePosted: job.createdAt.toISOString(),
-    ...(job.deadline && { validThrough: job.deadline.toISOString() }),
+    ...(job.deadline && { validThrough: `${job.deadline.toISOString().slice(0, 10)}T23:59:59Z` }),
     ...(employmentType && { employmentType }),
     hiringOrganization: { '@type': 'Organization', name: org },
     identifier: { '@type': 'PropertyValue', name: org, value: job.id },

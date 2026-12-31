@@ -1,32 +1,23 @@
 'use client'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { ExternalLink, X, LogIn, UserPlus } from 'lucide-react'
+import { ExternalLink, Mail, X, LogIn, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { trackNow } from '@/lib/track'
 import { authHref } from '@/lib/auth-links'
+import { applyHref } from '@/lib/apply-link'
 
-function sanitizeUrl(href: string | null): string | null {
-  if (!href) return null
-  const url = href.trim()
-  if (!url) return null
-  // Reject dangerous schemes
-  if (/^(javascript|data|vbscript):/i.test(url)) return null
-  // Ensure https://  -  upgrade http:// to https://
-  if (url.startsWith('https://')) return url
-  if (url.startsWith('http://')) return url.replace('http://', 'https://')
-  return `https://${url}`
-}
-
-export default function ApplyButton({ href, title, opportunityId }: { href: string | null; title: string; opportunityId?: string }) {
+export default function ApplyButton({ href, title, opportunityId, closed }: { href: string | null; title: string; opportunityId?: string; closed: boolean }) {
   const { data: session } = useSession()
   const [showModal, setShowModal] = useState(false)
   const pathname = usePathname()
 
-  const safeHref = sanitizeUrl(href)
+  if (closed) return <p className="inline-flex items-center rounded-xl bg-surface-100 px-6 py-3 font-semibold text-ink-600">Applications are closed</p>
 
+  const safeHref = applyHref(href)
   if (!safeHref) return null
+  const byEmail = safeHref.startsWith('mailto:')
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!session) {
@@ -43,12 +34,11 @@ export default function ApplyButton({ href, title, opportunityId }: { href: stri
     <>
       <a
         href={safeHref}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...(byEmail ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
         onClick={handleClick}
         className="inline-flex items-center gap-2 bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-brand-700 transition-colors"
       >
-        Apply Now <ExternalLink className="h-4 w-4" />
+        {byEmail ? <>Apply by email <Mail className="h-4 w-4" /></> : <>Apply Now <ExternalLink className="h-4 w-4" /></>}
       </a>
 
       {showModal && (

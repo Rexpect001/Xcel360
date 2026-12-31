@@ -36,7 +36,7 @@ const POST_TYPES: { type: PostType; label: string; sub: string; icon: React.Reac
   { type: 'INTERNSHIP',  label: 'Internship',  sub: 'Paid & unpaid internship programmes',            icon: <Building2 size={26} />,     tone: 'bg-warning-600', chip: 'bg-warning-50 text-warning-700' },
 ]
 
-const FUNDING_TYPES = ['Fully funded', 'Partial', 'Tuition only', 'Stipend only', 'Other']
+const FUNDING_TYPES = ['Fully funded', 'Partial', 'Tuition only', 'Stipend only', 'Other', 'Not stated']
 const FIELDS = ['STEM', 'Non-STEM', 'Arts', 'Business', 'Law', 'Medicine', 'Social Sciences', 'Humanities', 'General']
 const LEVELS = ['Undergraduate', 'Masters', 'PhD', 'Postdoctoral', 'Professional', 'Any']
 const JOB_TYPES = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Volunteer']
@@ -343,6 +343,7 @@ export default function PosterPage() {
     const link = extracted.applicationLink?.trim() ?? ''
     if (link && !isHttpUrl(link) && !isEmail(link)) out.push({ level: 'block', msg: 'The application link must be a full web address (https://…) or an email address.' })
     if (!link) out.push({ level: 'warn', msg: 'No application link or email. Students will not know where to apply.' })
+    if (extracted.postType === 'SCHOLARSHIP' && (!extracted.fundingType || extracted.fundingType === 'Not stated')) out.push({ level: 'warn', msg: 'It does not say what is paid for. Choose the funding if you know it.' })
     if (!extracted.deadline) out.push({ level: 'warn', msg: 'No deadline set. It will show as rolling.' })
     else if (new Date(extracted.deadline).getTime() < Date.now() - 86_400_000) out.push({ level: 'warn', msg: 'The deadline is in the past.' })
     const words = (extracted.description ?? '').split(/\s+/).filter(Boolean).length
@@ -673,7 +674,7 @@ export default function PosterPage() {
                 {postType === 'SCHOLARSHIP' && (
                   <div>
                     <label className={label}>Funding type</label>
-                    <select value={e.fundingType} onChange={(ev) => setField('fundingType', ev.target.value)} className={input}>
+                    <select value={e.fundingType || 'Not stated'} onChange={(ev) => setField('fundingType', ev.target.value)} className={input}>
                       {FUNDING_TYPES.map((f) => <option key={f}>{f}</option>)}
                     </select>
                   </div>
@@ -684,6 +685,7 @@ export default function PosterPage() {
                     <div>
                       <label className={label}>{postType === 'JOB' ? 'Job type' : 'Internship type'}</label>
                       <select value={e.jobType ?? ''} onChange={(ev) => setField('jobType', ev.target.value)} className={input}>
+                        <option value="">Not stated</option>
                         {(postType === 'JOB' ? JOB_TYPES : INTERNSHIP_TYPES).map((f) => <option key={f}>{f}</option>)}
                       </select>
                     </div>
@@ -691,6 +693,7 @@ export default function PosterPage() {
                       <div>
                         <label className={label}>Experience level</label>
                         <select value={e.experienceLevel ?? ''} onChange={(ev) => setField('experienceLevel', ev.target.value)} className={input}>
+                          <option value="">Not stated</option>
                           {EXP_LEVELS.map((f) => <option key={f}>{f}</option>)}
                         </select>
                       </div>

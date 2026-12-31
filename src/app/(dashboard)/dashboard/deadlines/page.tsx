@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { Calendar, Clock, AlertTriangle, CheckCircle } from 'lucide-react'
 import { ApplicationWithOpportunity } from '@/types'
-import { formatDate, daysUntilDeadline } from '@/lib/utils'
+import { deadlineInfo, isClosed } from '@/lib/opportunity-display'
 import Link from 'next/link'
 import XcelLoader from '@/components/ui/XcelLoader'
 
@@ -17,10 +17,10 @@ export default function DeadlinesPage() {
   }, [])
 
   const upcoming = apps
-    .filter((a) => daysUntilDeadline(a.opportunity.deadline) > 0)
-    .sort((a, b) => new Date(a.opportunity.deadline ?? 0).getTime() - new Date(b.opportunity.deadline ?? 0).getTime())
+    .filter((a) => !isClosed(a.opportunity))
+    .sort((a, b) => (deadlineInfo(a.opportunity.deadline).days ?? 9999) - (deadlineInfo(b.opportunity.deadline).days ?? 9999))
 
-  const past = apps.filter((a) => daysUntilDeadline(a.opportunity.deadline) <= 0)
+  const past = apps.filter((a) => isClosed(a.opportunity))
 
   if (loading) {
     return <XcelLoader variant="page" label="Checking your deadlines" />
@@ -47,9 +47,9 @@ export default function DeadlinesPage() {
       ) : (
         <div className="space-y-4">
           {upcoming.map((app, i) => {
-            const days = daysUntilDeadline(app.opportunity.deadline)
-            const isUrgent = days <= 7
-            const isModerate = days <= 30
+            const { days, date } = deadlineInfo(app.opportunity.deadline)
+            const isUrgent = days !== null && days <= 7
+            const isModerate = days !== null && days <= 30
 
             return (
               <div key={app.id} className="flex gap-4">
@@ -86,14 +86,14 @@ export default function DeadlinesPage() {
                           isUrgent ? 'text-red-600' : isModerate ? 'text-brand-600' : 'text-green-600'
                         }`}
                       >
-                        {days}
+                        {days === null ? 'Open' : days === 0 ? 'Today' : days}
                       </div>
                       <div
                         className={`text-xs ${
                           isUrgent ? 'text-red-500' : isModerate ? 'text-brand-500' : 'text-green-500'
                         }`}
                       >
-                        days left
+                        {days === null ? 'no deadline' : days === 0 ? 'last day' : days === 1 ? 'day left' : 'days left'}
                       </div>
                     </div>
                   </div>
@@ -101,14 +101,14 @@ export default function DeadlinesPage() {
                   <div className="flex items-center gap-4 mt-3 text-xs text-ink-500">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      {formatDate(app.opportunity.deadline)}
+                      {date}
                     </span>
                     <span>{app.checklist.filter((c) => c.completed).length}/{app.checklist.length} docs ready</span>
                   </div>
 
                   {isUrgent && (
                     <div className="mt-3 px-3 py-2 bg-red-50 rounded-lg text-xs text-red-700 font-medium">
-                      ⚠️ Deadline in {days} days  -  make sure everything is ready!
+                      {days === 0 ? 'This closes today. Send it now.' : `This closes in ${days} ${days === 1 ? 'day' : 'days'}. Make sure everything is ready.`}
                     </div>
                   )}
                 </div>
@@ -126,7 +126,7 @@ export default function DeadlinesPage() {
                   </div>
                   <div className="flex-1 bg-white rounded-2xl border border-surface-200 p-5 mb-2 opacity-60">
                     <h3 className="font-medium text-ink-700">{app.opportunity.title}</h3>
-                    <p className="text-xs text-ink-400 mt-0.5">Deadline: {formatDate(app.opportunity.deadline)}</p>
+                    <p className="text-xs text-ink-400 mt-0.5">Deadline: {deadlineInfo(app.opportunity.deadline).date}</p>
                   </div>
                 </div>
               ))}

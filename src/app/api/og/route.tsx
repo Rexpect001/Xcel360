@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
+import { known } from '@/lib/opportunity-display'
 
 export const runtime = 'nodejs'
 
@@ -108,7 +109,7 @@ export async function GET(req: NextRequest) {
   let meta1Label = 'Country', meta1Value = 'Global'
   let meta2Label = 'Field',   meta2Value = 'General'
   let meta3Label = 'Deadline', meta3Value = 'Open'
-  let badgeText = 'Fully funded', badgeColor = '#4ade80', badgeBg = 'rgba(74,222,128,0.15)'
+  let badgeText = 'Scholarship', badgeColor = '#4ade80', badgeBg = 'rgba(74,222,128,0.15)'
 
   if (id) {
     try {
@@ -145,9 +146,9 @@ export async function GET(req: NextRequest) {
           if (type === 'job' || type === 'internship') {
             badgeText = opp.jobType ?? (type === 'internship' ? 'Internship' : 'Job')
             badgeColor = '#60a5fa'; badgeBg = 'rgba(96,165,250,0.15)'
-            meta2Label = 'Type'; meta2Value = opp.jobType ?? (type === 'internship' ? 'Internship' : 'Full-time')
+            meta2Label = 'Type'; meta2Value = opp.jobType ?? (type === 'internship' ? 'Internship' : 'Job')
           } else {
-            badgeText = opp.fundingType ?? 'Scholarship'
+            badgeText = known(opp.fundingType) || 'Scholarship'
             const isFull = opp.fundingType === 'Fully funded'
             const isPartial = opp.fundingType === 'Partial'
             badgeColor = isFull ? '#4ade80' : isPartial ? '#60a5fa' : '#bae6fd'

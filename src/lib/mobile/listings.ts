@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { memo } from '@/lib/memo'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
+import { uniqueListings } from '@/lib/listing-keys'
 import { eligibilitySnippet, matchesLevel, monogram } from '@/lib/opportunity-display'
 import { collapseVariants, getTopic } from '@/lib/scholarship-topics'
 
@@ -65,14 +66,7 @@ async function loadLiveListings(category?: Category): Promise<ListingRow[]> {
     orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],
     select: listingSelect,
   })
-  // Same de-duplication as the website listing page
-  const seen = new Set<string>()
-  return rows.filter((o) => {
-    const key = o.title.toLowerCase().trim()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  return uniqueListings(rows) // the same list as the website
 }
 
 export interface ListingFilters {

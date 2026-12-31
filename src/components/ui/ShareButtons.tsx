@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { applyEmail, applyHref } from '@/lib/apply-link'
 import { Twitter, Facebook, Linkedin, MessageCircle, Link2, Check } from 'lucide-react'
 
 interface ShareButtonsProps {
@@ -11,11 +12,8 @@ interface ShareButtonsProps {
 export default function ShareButtons({ title, url, applicationLink }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false)
 
-  const applyLine = applicationLink
-    ? applicationLink.startsWith('http')
-      ? `\n\nTo apply: ${applicationLink}`
-      : `\n\nTo apply, email: ${applicationLink}`
-    : ''
+  const email = applyEmail(applicationLink), web = applyHref(applicationLink)
+  const applyLine = email ? `\n\nTo apply, email: ${email}` : web ? `\n\nTo apply: ${web}` : ''
 
   const twitterText = encodeURIComponent(`Check out ${title}${applyLine}`)
   const whatsappText = encodeURIComponent(`Check out ${title}${applyLine}\n\nMore info: ${url}`)

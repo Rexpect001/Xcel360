@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
 import { fail, ok, preflight, readJson, withUser } from '@/lib/mobile/http'
 import { listingSelect, toCard } from '@/lib/mobile/listings'
+import { isClosed } from '@/lib/opportunity-display'
 import { trackActivity } from '@/lib/activity-logger'
 
 export const OPTIONS = preflight
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
       select: { savedAt: true, opportunity: { select: { ...listingSelect, status: true } } },
     })
     const items = rows
-      .map((r) => ({ ...toCard(r.opportunity), savedAt: r.savedAt.toISOString(), closed: r.opportunity.status !== 'OPEN' || (r.opportunity.deadline !== null && r.opportunity.deadline.getTime() < new Date().setHours(0, 0, 0, 0)) }))
+      .map((r) => ({ ...toCard(r.opportunity), savedAt: r.savedAt.toISOString(), closed: isClosed(r.opportunity) }))
       .sort((a, b) => Number(a.closed) - Number(b.closed) || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
     return ok(items)
   })

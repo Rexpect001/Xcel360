@@ -14,12 +14,13 @@ import prisma from '@/lib/prisma'
 // One query shared by generateMetadata and the page. A database error is thrown
 // (not turned into a 404) so the error page is never written to the ISR cache.
 const getOpportunity = cache((id: string) => prisma.opportunity.findUnique({ where: { id } }))
-import { formatDate, daysUntilDeadline } from '@/lib/utils'
+import { deadlineInfo, isClosed } from '@/lib/opportunity-display'
 import Badge from '@/components/ui/Badge'
 import ShareButtons from '@/components/ui/ShareButtons'
 import { Calendar, MapPin, BookOpen, FileText, CheckCircle, Briefcase, DollarSign, Wifi, Star } from 'lucide-react'
 import Link from 'next/link'
 import ApplyButton from '@/components/ui/ApplyButton'
+import ApplyByEmail from '@/components/opportunities/ApplyByEmail'
 import TrackView from '@/components/opportunities/TrackView'
 import CommentsSection from '@/components/opportunities/CommentsSection'
 import TailorApplication from '@/components/opportunities/TailorApplication'
@@ -65,7 +66,9 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
   const job = await getOpportunity(params.id)
   if (!job || job.category === 'SCHOLARSHIP') notFound()
 
-  const days = daysUntilDeadline(job.deadline)
+  const closed = isClosed(job)
+  const deadline = deadlineInfo(job.deadline)
+  const days = deadline.days ?? 999
   const pageUrl = `${BASE}/jobs/${job.id}`
   const posting = jobPostingLd(job, `/jobs/${job.id}`)
 
@@ -99,10 +102,10 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
             <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand-600" />{job.country}{job.region ? `, ${job.region}` : ''}</span>
             <span className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-brand-600" />
-              {job.deadline ? <>Apply by: <strong>{formatDate(job.deadline)}</strong></> : <strong>Deadline not stated</strong>}
-              {job.deadline && (
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-brand-100 text-brand-700' : 'bg-green-100 text-green-700'}`}>
-                  {days > 0 ? `${days} days left` : 'Closed'}
+              {job.deadline ? <>Apply by: <strong>{deadline.date}</strong></> : <strong>Deadline not stated</strong>}
+              {(job.deadline || closed) && (
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${closed || days <= 7 ? 'bg-red-100 text-red-700' : days <= 30 ? 'bg-brand-100 text-brand-700' : 'bg-green-100 text-green-700'}`}>
+                  {closed ? 'Closed' : deadline.label}
                 </span>
               )}
             </span>
@@ -110,11 +113,11 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
 
           <div className="flex flex-wrap gap-3 items-center">
             <TrackView opportunityId={job.id} />
-            <ApplyButton href={job.applicationLink} title={job.title} opportunityId={job.id} />
+            <ApplyButton href={job.applicationLink} title={job.title} opportunityId={job.id} closed={closed} />
             <SaveButton opportunityId={job.id} />
           </div>
 
-          {days > 0 && <TailorApplication opportunityId={job.id} category={job.category} className="mt-5" />}
+          {!closed && <TailorApplication opportunityId={job.id} category={job.category} className="mt-5" />}
 
           <div className="mt-5 pt-5 border-t border-gray-100">
             <ShareButtons title={job.title} url={pageUrl} />
@@ -125,6 +128,7 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
       <div className="max-w-4xl mx-auto px-4 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="md:col-span-2 space-y-8 min-w-0">
+            {!closed && <ApplyByEmail link={job.applicationLink} />}
             {job.description && (
               <section className="bg-white rounded-2xl border border-gray-100 p-6">
                 <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -179,7 +183,7 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
                 <div><dt className="text-gray-500 text-xs">Country</dt><dd className="font-medium text-gray-900">{job.country}</dd></div>
                 <div><dt className="text-gray-500 text-xs">Job Type</dt><dd className="font-medium text-gray-900">{job.jobType ?? ' - '}</dd></div>
                 {job.salary && <div><dt className="text-gray-500 text-xs">Salary</dt><dd className="font-medium text-emerald-700">{job.salary}</dd></div>}
-                <div><dt className="text-gray-500 text-xs">Apply by</dt><dd className="font-medium text-gray-900">{job.deadline ? formatDate(job.deadline) : 'Not stated. Apply early.'}</dd></div>
+                <div><dt className="text-gray-500 text-xs">Apply by</dt><dd className="font-medium text-gray-900">{job.deadline ? deadline.date : 'Not stated. Apply early.'}</dd></div>
                 <div><dt className="text-gray-500 text-xs">Experience</dt><dd className="font-medium text-gray-900">{job.experienceLevel ?? ' - '}</dd></div>
               </dl>
             </div>

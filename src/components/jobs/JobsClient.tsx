@@ -1,12 +1,14 @@
 'use client'
 import { Fragment, useState, useMemo, useEffect } from 'react'
-import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Briefcase, DollarSign, Wifi } from 'lucide-react'
+import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Mail, Briefcase, DollarSign, Wifi } from 'lucide-react'
 import { Calendar, MapPin } from 'lucide-react'
 import Link from 'next/link'
 import Badge from '@/components/ui/Badge'
 import Pagination from '@/components/ui/Pagination'
 import GoogleAd from '@/components/ads/GoogleAd'
-import { formatDate, daysUntilDeadline, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { applyHref } from '@/lib/apply-link'
+import { deadlineInfo } from '@/lib/opportunity-display'
 import { tokenizeQuery, searchScore } from '@/lib/opportunitySearch'
 import { FIELDS, COUNTRIES } from '@/types'
 import { useSession } from 'next-auth/react'
@@ -235,7 +237,8 @@ export default function JobsClient({ initialJobs, mode }: Props) {
         <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {paginated.map((job, i) => {
-            const days = daysUntilDeadline(job.deadline)
+            const deadline = deadlineInfo(job.deadline)
+            const apply = applyHref(job.applicationLink)
             const detailPath = job.category === 'INTERNSHIP' ? `/internships/${job.id}` : `/jobs/${job.id}`
             return (
               <Fragment key={job.id}>
@@ -282,10 +285,9 @@ export default function JobsClient({ initialJobs, mode }: Props) {
 
                     <div className="flex items-center gap-3 text-xs text-gray-500 mb-4">
                       <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{job.country}</span>
-                      <span className={`flex items-center gap-1 font-medium ${days <= 30 ? 'text-brand-500' : 'text-gray-500'}`}>
+                      <span className={`flex items-center gap-1 font-medium ${deadline.days !== null && deadline.days <= 30 ? 'text-brand-500' : 'text-gray-500'}`}>
                         <Calendar className="h-3.5 w-3.5" />
-                        {/* Only live postings reach this list: 0 days = closes today, 999 = no deadline */}
-                        {days >= 999 ? 'Rolling' : days > 0 ? `${days}d left` : 'Closes today'}
+                        {deadline.days === null ? 'Rolling' : deadline.label}
                       </span>
                     </div>
                   </Link>
@@ -305,15 +307,14 @@ export default function JobsClient({ initialJobs, mode }: Props) {
                     >
                       <Bookmark className="h-4 w-4" />
                     </button>
-                    {job.applicationLink && (
+                    {apply && (
                       <a
-                        href={job.applicationLink.startsWith('http') ? job.applicationLink : `https://${job.applicationLink}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={apply}
+                        {...(apply.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                         className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
-                        title="Apply"
+                        title={apply.startsWith('mailto:') ? 'Apply by email' : 'Apply'}
                       >
-                        <ExternalLink className="h-4 w-4" />
+                        {apply.startsWith('mailto:') ? <Mail className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
                       </a>
                     )}
                   </div>

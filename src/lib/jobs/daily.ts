@@ -11,6 +11,7 @@ import { sendWeeklyDigestBatch } from '@/lib/weekly-digest'
 import { runCampaignSend } from '@/lib/email-utils'
 import { cleanMail } from '@/lib/mail-worker'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
+import { startOfToday } from '@/lib/opportunity-filters'
 import { runDaily, type DailyOptions, type DailyResult } from './state'
 
 /**
@@ -38,9 +39,7 @@ export async function advanceCampaigns(provider?: 'resend') {
 }
 
 async function closeExpired() {
-  const cutoff = new Date()
-  cutoff.setHours(0, 0, 0, 0)
-  const closed = await prisma.opportunity.updateMany({ where: { status: 'OPEN', deadline: { lt: cutoff } }, data: { status: 'CLOSED' } })
+  const closed = await prisma.opportunity.updateMany({ where: { status: 'OPEN', deadline: { lt: startOfToday() } }, data: { status: 'CLOSED' } })
   if (closed.count > 0) revalidateOpportunityPages()
   return { closed: closed.count }
 }
@@ -62,7 +61,7 @@ async function playRefunds() {
 export async function runMorning(options: DailyOptions = {}): Promise<Record<string, DailyResult>> {
   // These read web pages and write with AI for several minutes, so nothing waits for them
   void runDaily('social', social, options).catch((e) => console.error('[jobs] social', e))
-  void runDaily('finder', runFinderDaily, { ...options, tries: 1 }).catch((e) => console.error('[jobs] finder', e))
+  void runDaily('finder', runFinderDaily, options).catch((e) => console.error('[jobs] finder', e))
 
   const out: Record<string, DailyResult> = {}
   const run = async (name: string, start: () => Promise<DailyResult>) => {

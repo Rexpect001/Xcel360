@@ -23,6 +23,17 @@ export function deadlineInfo(deadline: Date | string | null | undefined) {
   return { date, label: `${days} days left`, tone: 'text-emerald-700', days, closed: false }
 }
 
+/** Whether applying is over: closed by staff, or the last day has passed. A listing is open all through its last day. */
+export const isClosed = (o: { status?: string | null; deadline: Date | string | null | undefined }) =>
+  (o.status ?? 'OPEN') !== 'OPEN' || deadlineInfo(o.deadline).closed
+
+/** What a listing says when nobody knows. Never guess: "Fully funded" on a paid programme misleads people. */
+export const NOT_STATED = 'Not stated'
+/** The value, or '' when it is only a placeholder. For sentences and lists where "Not stated" makes no sense. */
+export const known = (v: string | null | undefined) => (/^\s*(not stated|not specified|unknown|n\/a|-)?\s*$/i.test(v ?? '') ? '' : v!)
+/** Funding on a badge, where nothing else says what the words are about. */
+export const fundingLabel = (v: string | null | undefined) => known(v) || 'Funding not stated'
+
 /** First meaningful line of the eligibility text, stripped of bullets/markdown. */
 export function eligibilitySnippet(text: string | null | undefined, max = 140): string {
   if (!text) return ''

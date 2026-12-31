@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import prisma from '@/lib/prisma'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
+import { uniqueListings } from '@/lib/listing-keys'
 import { MIN_TOPIC_LISTINGS, SCHOLARSHIP_TOPICS, collapseVariants, type ScholarshipTopic } from '@/lib/scholarship-topics'
 
 const DAY = 864e5
@@ -12,7 +13,7 @@ const listingSelect = {
 } as const
 
 /**
- * Every live scholarship, deduplicated by title (the listing page does the same),
+ * Every live scholarship, without repeats (the listing page does the same),
  * featured first, then soonest deadline, rolling deadlines last.
  * One query per render; topic matching happens in memory (a few hundred rows).
  * Database errors are thrown so an error page is never cached by ISR.
@@ -23,13 +24,7 @@ export const getLiveScholarships = cache(async () => {
     orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],
     select: listingSelect,
   })
-  const seen = new Set<string>()
-  return rows.filter((o) => {
-    const key = o.title.toLowerCase().trim()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  return uniqueListings(rows)
 })
 
 export type LiveScholarship = Awaited<ReturnType<typeof getLiveScholarships>>[number]

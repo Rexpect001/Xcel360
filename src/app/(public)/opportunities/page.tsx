@@ -14,6 +14,7 @@ import prisma from '@/lib/prisma'
 import { shortenCacheAfterDbFailure } from '@/lib/isr'
 import { opportunityListSelect } from '@/types/opportunity-list'
 import { liveOpportunityWhere } from '@/lib/opportunity-filters'
+import { uniqueListings } from '@/lib/listing-keys'
 import JsonLd from '@/components/seo/JsonLd'
 import PopularTopics from '@/components/opportunities/PopularTopics'
 
@@ -44,18 +45,10 @@ async function getOpportunities() {
   try {
     const all = await prisma.opportunity.findMany({
       where: liveOpportunityWhere(),
-      orderBy: [{ featured: 'desc' }, { deadline: 'asc' }],
-      take: 300,
+      orderBy: [{ featured: 'desc' }, { deadline: { sort: 'asc', nulls: 'last' } }],
       select: opportunityListSelect,
     })
-
-    const seen = new Set<string>()
-    return all.filter((o) => {
-      const key = o.title.toLowerCase().trim()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
+    return uniqueListings(all)
   } catch (error) {
     await shortenCacheAfterDbFailure('opportunities', error)
     return []

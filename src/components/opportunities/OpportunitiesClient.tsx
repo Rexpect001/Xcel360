@@ -5,14 +5,20 @@ import { Search, SlidersHorizontal, X, GraduationCap, Briefcase, Building2, Awar
 import Pagination from '@/components/ui/Pagination'
 import OpportunityCard from '@/components/opportunities/OpportunityCard'
 import GoogleAd from '@/components/ads/GoogleAd'
-import { daysUntilDeadline, cn } from '@/lib/utils'
-import { matchesLevel } from '@/lib/opportunity-display'
+import { cn } from '@/lib/utils'
+import { deadlineInfo, matchesLevel } from '@/lib/opportunity-display'
 import { tokenizeQuery, searchScore } from '@/lib/opportunitySearch'
 import { track } from '@/lib/track'
 import { PROGRAM_LEVELS, FIELDS, FUNDING_TYPES, COUNTRIES } from '@/types'
 import type { OpportunityListItem } from '@/types/opportunity-list'
 
 const PAGE_SIZE = 20
+
+/** Subjects like Engineering are in the field on some listings and in the tags on others. */
+const hasField = (o: OpportunityListItem, wanted: string) => {
+  const w = wanted.toLowerCase()
+  return o.field.toLowerCase() === w || o.fieldTags.some((t) => (` ${t.toLowerCase().replace(/[^a-z-]+/g, ' ')} `).includes(` ${w} `))
+}
 
 interface Props {
   initialOpportunities: OpportunityListItem[]
@@ -62,7 +68,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
       result = result.filter((o) => matchesLevel(o.programLevel, filters.programLevel))
     }
     if (filters.field) {
-      result = result.filter((o) => o.field === filters.field)
+      result = result.filter((o) => hasField(o, filters.field))
     }
     if (filters.country) {
       result = result.filter((o) => o.country === filters.country)
@@ -76,8 +82,8 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
       const within = parseInt(soonDays, 10)
       if (!Number.isNaN(within)) {
         result = result.filter((o) => {
-          const d = daysUntilDeadline(o.deadline)
-          return d !== null && d >= 0 && d <= within
+          const { days } = deadlineInfo(o.deadline)
+          return days !== null && days >= 0 && days <= within
         })
       }
     }
@@ -213,7 +219,7 @@ export default function OpportunitiesClient({ initialOpportunities }: Props) {
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">All fields</option>
-                {FIELDS.map((f) => <option key={f} value={f}>{f}</option>)}
+                {Array.from(new Set([...FIELDS, ...(filters.field ? [filters.field] : [])])).map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
             </div>
             <div>

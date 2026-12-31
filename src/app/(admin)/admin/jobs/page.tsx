@@ -13,10 +13,17 @@ import XcelLoader from '@/components/ui/XcelLoader'
 
 // xlsx is heavy (~400KB) - loaded on demand inside import/export handlers
 // instead of shipping with the page bundle.
+import ImportNotes from '@/components/admin/ImportNotes'
+import { jobRows, readSheet, type ImportResult } from '@/lib/import-rows'
+import { NOT_STATED } from '@/lib/opportunity-display'
+
 type XLSXModule = typeof import('xlsx')
 
 const JOB_TYPES = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Remote']
 const EXPERIENCE_LEVELS = ['Entry Level', 'Mid Level', 'Senior Level', 'Internship']
+
+/** Keeps a value that is not on the list, so opening a listing never shows the first choice as if it were saved. */
+const withCurrent = (list: string[], v: string) => (v && !list.includes(v) ? [v, ...list] : list)
 
 const emptyForm = {
   title: '',
@@ -24,8 +31,8 @@ const emptyForm = {
   hostOrg: '',
   country: '',
   field: 'STEM' as string,
-  jobType: 'Full-time',
-  experienceLevel: 'Entry Level',
+  jobType: '',
+  experienceLevel: '',
   salary: '',
   remote: false,
   deadline: '',
@@ -37,7 +44,7 @@ const emptyForm = {
   category: 'JOB',
   programLevel: [] as string[],
   fieldTags: [] as string[],
-  fundingType: 'Paid',
+  fundingType: NOT_STATED,
   status: 'OPEN',
   featured: false,
 }
@@ -60,7 +67,7 @@ export default function AdminJobsPage() {
   const [bulkLoading, setBulkLoading] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importProgress, setImportProgress] = useState('')
-  const [importPreview, setImportPreview] = useState<{ parsed: any[]; skipped: number; columns: string[]; samples: string[] } | null>(null)
+  const [importPreview, setImportPreview] = useState<ImportResult | null>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const xlsxInputRef = useRef<HTMLInputElement>(null)
 
@@ -105,7 +112,7 @@ export default function AdminJobsPage() {
     setAiPanel(false)
     setAiText('')
     setAiImage(null)
-    setForm({ ...emptyForm, category: cat, fundingType: cat === 'INTERNSHIP' ? 'Stipend' : 'Paid' })
+    setForm({ ...emptyForm, category: cat })
     setModalOpen(true)
   }
 
@@ -120,8 +127,8 @@ export default function AdminJobsPage() {
       hostOrg: job.hostOrg ?? '',
       country: job.country,
       field: job.field,
-      jobType: job.jobType ?? 'Full-time',
-      experienceLevel: job.experienceLevel ?? 'Entry Level',
+      jobType: job.jobType ?? '',
+      experienceLevel: job.experienceLevel ?? '',
       salary: job.salary ?? '',
       remote: job.remote ?? false,
       deadline: job.deadline ? new Date(job.deadline).toISOString().split('T')[0] : '',
@@ -148,6 +155,8 @@ export default function AdminJobsPage() {
       deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
       skills: form.skills ? form.skills.split(',').map((s) => s.trim()).filter(Boolean) : [],
       hostOrg: form.company || form.hostOrg || 'Unknown',
+      jobType: form.jobType || null,
+      experienceLevel: form.experienceLevel || null,
       programLevel: form.programLevel.length > 0 ? form.programLevel : [],
     }
     try {
@@ -312,100 +321,16 @@ export default function AdminJobsPage() {
     toast.success('Template downloaded!')
   }
 
-  // ── Parse Excel rows for jobs ──
-  const parseJobRows = (rows: any[]): { parsed: any[]; skipped: number; columns: string[] } => {
-    const columns = rows.length > 0 ? Object.keys(rows[0]) : []
-    const findCol = (row: any, ...keywords: string[]): string => {
-      const rowKeys = Object.keys(row)
-      for (const kw of keywords) {
-        const found = rowKeys.find(k => k.toLowerCase().trim() === kw.toLowerCase().trim())
-        if (found && String(row[found]).trim()) return String(row[found]).trim()
-      }
-      for (const kw of keywords) {
-        const kwl = kw.toLowerCase()
-        const found = rowKeys.find(k => { const kl = k.toLowerCase().trim(); return kl.includes(kwl) || kwl.includes(kl) })
-        if (found && String(row[found]).trim()) return String(row[found]).trim()
-      }
-      return ''
-    }
-    // No date, or one we can't read, stays empty: a made-up deadline misleads applicants
-    const parseDate = (val: any): string | null => {
-      if (!val) return null
-      if (val instanceof Date && !isNaN(val.getTime())) return val.toISOString()
-      const str = String(val).trim()
-      if (/^\d{4,5}$/.test(str)) {
-        const d = new Date(new Date(1899, 11, 30).getTime() + parseInt(str) * 86400000)
-        if (!isNaN(d.getTime())) return d.toISOString()
-      }
-      const dmy = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/)
-      if (dmy) return new Date(`${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`).toISOString()
-      const d = new Date(str)
-      return isNaN(d.getTime()) ? null : d.toISOString()
-    }
-    const parsed: any[] = []
-    let skipped = 0
-    for (const row of rows) {
-      const title = findCol(row, 'title', 'job title', 'position', 'role', 'name')
-      if (!title) { skipped++; continue }
-      const deadlineKey = Object.keys(row).find(k => /deadline|due|clos|end.?date|apply.?by/i.test(k))
-      const deadline = parseDate(deadlineKey ? row[deadlineKey] : null)
-      const catRaw = findCol(row, 'category', 'type', 'kind').toUpperCase()
-      const category = catRaw.includes('INTERN') ? 'INTERNSHIP' : 'JOB'
-      const company = findCol(row, 'company', 'organisation', 'organization', 'employer', 'host')
-      const country = findCol(row, 'country', 'location', 'nation')
-      const field = findCol(row, 'field', 'subject', 'discipline', 'area')
-      const jobType = findCol(row, 'job type', 'type', 'employment type', 'contract type')
-      const experienceLevel = findCol(row, 'experience level', 'experience', 'level', 'seniority')
-      const salary = findCol(row, 'salary', 'pay', 'compensation', 'stipend', 'remuneration')
-      const remoteRaw = findCol(row, 'remote', 'work from home', 'wfh')
-      const skills = findCol(row, 'skills', 'required skills', 'tech stack', 'technologies')
-      const eligibility = findCol(row, 'requirements', 'eligibility', 'qualifications', 'criteria')
-      const description = findCol(row, 'description', 'about', 'details', 'summary')
-      const appLink = findCol(row, 'application link', 'link', 'url', 'apply', 'apply link')
-      const featuredRaw = findCol(row, 'featured', 'highlight')
-      parsed.push({
-        title,
-        category,
-        company: company || 'Unknown',
-        hostOrg: company || 'Unknown',
-        country: country || 'International',
-        field: ['STEM', 'Non-STEM'].includes(field) ? field : 'STEM',
-        jobType: jobType || 'Full-time',
-        experienceLevel: experienceLevel || 'Entry Level',
-        salary: salary || null,
-        remote: ['yes', 'true', '1', 'remote'].includes(remoteRaw.toLowerCase()),
-        skills: skills ? skills.split(/[,;|]/).map((s: string) => s.trim()).filter(Boolean) : [],
-        eligibility: eligibility || '',
-        description: description || null,
-        applicationLink: appLink || '',
-        deadline,
-        programLevel: [],
-        fieldTags: [],
-        requiredDocs: ['CV', 'Cover Letter'],
-        fundingType: category === 'INTERNSHIP' ? 'Stipend' : 'Paid',
-        status: 'OPEN',
-        featured: ['yes', 'true', '1'].includes(featuredRaw.toLowerCase()),
-        views: 0,
-      })
-    }
-    return { parsed, skipped, columns }
-  }
-
   const handleExcelImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     setImporting(true)
     setImportProgress('Reading file...')
     try {
-      const XLSX: XLSXModule = await import('xlsx')
-      const buf = await file.arrayBuffer()
-      const wb = XLSX.read(buf, { type: 'array', cellDates: true })
-      const ws = wb.Sheets[wb.SheetNames[0]]
-      const rows: any[] = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false })
+      const { rows, raw } = await readSheet(await file.arrayBuffer())
       if (rows.length === 0) { toast.error('No rows found'); setImporting(false); return }
       setImportProgress(`Parsing ${rows.length} rows...`)
-      const { parsed, skipped, columns } = parseJobRows(rows)
-      setImportPreview({ parsed, skipped, columns, samples: parsed.slice(0, 5).map(p => p.title) })
+      setImportPreview(jobRows(rows, raw))
     } catch {
       toast.error('Failed to read Excel file')
     } finally {
@@ -616,10 +541,11 @@ export default function AdminJobsPage() {
             <div>
               <p className="text-xs font-medium text-gray-500 mb-1">Sample titles:</p>
               <ul className="text-sm text-gray-700 space-y-1">
-                {importPreview.samples.map((s, i) => <li key={i} className="truncate">• {s}</li>)}
+                {importPreview.parsed.slice(0, 5).map((p, i) => <li key={i} className="truncate">• {String(p.title)}</li>)}
                 {importPreview.parsed.length > 5 && <li className="text-gray-400 text-xs">…and {importPreview.parsed.length - 5} more</li>}
               </ul>
             </div>
+            <ImportNotes notes={importPreview.notes} />
             <div className="flex gap-3 pt-2 border-t border-gray-100">
               <button onClick={confirmImport} className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-xl text-sm font-semibold">
                 <Upload className="h-4 w-4" /> Confirm Import
@@ -679,7 +605,8 @@ export default function AdminJobsPage() {
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Job Type</label>
               <select value={form.jobType} onChange={(e) => setForm((f) => ({ ...f, jobType: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-                {JOB_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                <option value="">Not stated</option>
+                {withCurrent(JOB_TYPES, form.jobType).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
           </div>
@@ -701,7 +628,7 @@ export default function AdminJobsPage() {
               <select required value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
                 <option value="">Select country</option>
-                {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {withCurrent(COUNTRIES, form.country).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
           </div>
@@ -711,14 +638,15 @@ export default function AdminJobsPage() {
               <label className="block text-xs font-medium text-gray-600 mb-1">Field</label>
               <select value={form.field} onChange={(e) => setForm((f) => ({ ...f, field: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-                {FIELDS.map((f) => <option key={f} value={f}>{f}</option>)}
+                {withCurrent(FIELDS, form.field).map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Experience Level</label>
               <select value={form.experienceLevel} onChange={(e) => setForm((f) => ({ ...f, experienceLevel: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-                {EXPERIENCE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                <option value="">Not stated</option>
+                {withCurrent(EXPERIENCE_LEVELS, form.experienceLevel).map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
           </div>

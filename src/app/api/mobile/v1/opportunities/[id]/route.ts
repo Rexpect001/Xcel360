@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic'
 import prisma from '@/lib/prisma'
 import { fail, ok, optionalUser, preflight } from '@/lib/mobile/http'
-import { monogram } from '@/lib/opportunity-display'
+import { applyHref } from '@/lib/apply-link'
+import { isClosed, monogram } from '@/lib/opportunity-display'
 import { topicsForListing } from '@/lib/scholarship-topics'
 import { SITE_URL } from '@/lib/seo/structured-data'
 import { liveListings, toCard } from '@/lib/mobile/listings'
@@ -37,7 +38,6 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
   const similar = await similarListings(o, live, { limit: 6, profile }).catch(() => [])
 
   const org = o.company || o.hostOrg
-  const closed = o.status !== 'OPEN' || (o.deadline !== null && o.deadline.getTime() < new Date().setHours(0, 0, 0, 0))
   return ok({
     ...o,
     org,
@@ -45,7 +45,9 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
     deadline: o.deadline?.toISOString() ?? null,
     createdAt: o.createdAt.toISOString(),
     imageUrl: o.imageUrl?.includes('/api/og') ? null : o.imageUrl,
-    closed,
+    closed: isClosed(o),
+    // Installed apps open this as it is, so an email address goes out as mailto:
+    applicationLink: applyHref(o.applicationLink) ?? '',
     saved,
     webUrl: `${SITE_URL}/${WEB_PATH[o.category]}/${o.id}`,
     similar: similar.map(toCard),

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { logActivity } from '@/lib/activity-logger'
-import { approve, Listing, readFinder } from '@/lib/finder/review'
+import { afterRound, approve, Listing, readFinder } from '@/lib/finder/review'
 import { saveSettings, SCHEDULES, startFinder } from '@/lib/finder/run'
 
 async function staff() {
@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
       break
     }
     case 'reject': {
-      const r = await prisma.finderItem.updateMany({ where: { id: a.id, status: 'PENDING' }, data: { status: 'REJECTED', reason: a.reason || 'Rejected', reviewedBy: by, reviewedAt: new Date(), recheckAt: null } })
+      const found = await prisma.finderItem.findUnique({ where: { id: a.id }, select: { data: true } })
+      const r = await prisma.finderItem.updateMany({ where: { id: a.id, status: 'PENDING' }, data: { status: 'REJECTED', reason: a.reason || 'Rejected', reviewedBy: by, reviewedAt: new Date(), recheckAt: afterRound((found?.data as { deadline?: string | null } | null)?.deadline) } })
       if (!r.count) return fail('Someone else has already dealt with this one.', 409)
       break
     }
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
     case 'again': {
       const item = await prisma.finderItem.findUnique({ where: { id: a.id }, select: { status: true, data: true } })
       if (!item || !['SKIPPED', 'REJECTED'].includes(item.status)) return fail('This one has already moved.', 409)
-      await prisma.finderItem.update({ where: { id: a.id }, data: item.status === 'REJECTED' && item.data ? { status: 'PENDING', reason: null } : { status: 'FOUND', reason: null, contentHash: null, recheckAt: null } })
+      await prisma.finderItem.update({ where: { id: a.id }, data: item.status === 'REJECTED' && item.data ? { status: 'PENDING', reason: null, recheckAt: null } : { status: 'FOUND', reason: null, contentHash: null, recheckAt: null } })
       break
     }
     case 'add-source': {

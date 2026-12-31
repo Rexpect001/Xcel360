@@ -2,6 +2,8 @@ import { ApplicationStatus, type Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { listingSelect, toCard } from '@/lib/mobile/listings'
 import { DEFAULT_CHECKLIST_ITEMS } from '@/types'
+import { applyEmail, applyHref } from '@/lib/apply-link'
+import { isClosed } from '@/lib/opportunity-display'
 
 /**
  * Application tracker, shared by the app (and usable by the website): the saved list and
@@ -15,10 +17,6 @@ export const OUTCOMES = ['Accepted', 'Waitlisted', 'Not selected', 'Withdrawn'] 
 export const MAX_CHECKLIST = 30
 
 const oppSelect = { ...listingSelect, status: true, requiredDocs: true } as const
-
-function isClosed(o: { status: string; deadline: Date | null }) {
-  return o.status !== 'OPEN' || (o.deadline !== null && o.deadline.getTime() < new Date().setHours(0, 0, 0, 0))
-}
 
 /** Outcome stored by the website and the app as a line "Outcome: Accepted - note". */
 export function outcomeOf(notes: string | null): string | null {
@@ -63,7 +61,9 @@ function toItem(o: OppRow, a: AppRow | null, saved: boolean, since: Date) {
   const done = a?.checklist.filter((c) => c.completed).length ?? 0
   return {
     ...toCard(o),
-    applicationLink: o.applicationLink?.startsWith('https://') ? o.applicationLink : null,
+    // Apps up to 15.4 can only open web pages from here, so email has its own field
+    applicationLink: applyEmail(o.applicationLink) ? null : applyHref(o.applicationLink),
+    applicationEmail: applyEmail(o.applicationLink),
     closed: isClosed(o),
     saved,
     since: since.toISOString(),

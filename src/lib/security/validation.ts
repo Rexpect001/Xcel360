@@ -82,7 +82,7 @@ export const opportunitySchema = z.object({
   country: z.string().min(2).max(100),
   region: z.string().max(100).nullable().optional(),
   hostOrg: z.string().min(2).max(200),
-  fundingType: z.string().max(100).default('Fully funded'),
+  fundingType: z.string().max(100).default('Not stated'),
   deadline: z.string().nullable().optional().transform((val) => {
     if (!val) return null
     // Accept YYYY-MM-DD or full ISO datetime

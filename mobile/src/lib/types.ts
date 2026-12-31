@@ -209,6 +209,8 @@ export interface ChecklistItem { id: string; item: string; completed: boolean }
 
 export interface TrackerItem extends ListingCard {
   applicationLink: string | null
+  /** Set when people apply by email. Missing from servers before January 2027. */
+  applicationEmail?: string | null
   closed: boolean
   saved: boolean
   since: string

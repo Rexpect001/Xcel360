@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { startOfToday } from '@/lib/opportunity-filters'
 import prisma from '@/lib/prisma'
 import { ok, preflight, withUser } from '@/lib/mobile/http'
 import { profileCompleteness, scoreOpportunity } from '@/lib/matching'
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
       prisma.profile.findUnique({ where: { userId: user.id } }),
       liveListings('SCHOLARSHIP'),
       prisma.savedOpportunity.findMany({
-        where: { userId: user.id, opportunity: { status: 'OPEN', deadline: { gte: new Date(new Date().setHours(0, 0, 0, 0)), lte: in30 } } },
+        where: { userId: user.id, opportunity: { status: 'OPEN', deadline: { gte: startOfToday(), lte: in30 } } },
         orderBy: { opportunity: { deadline: 'asc' } },
         take: 5,
         select: { opportunity: { select: { id: true, title: true, hostOrg: true, company: true, deadline: true } } },

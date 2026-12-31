@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { generateAndStoreOpImage } from '@/lib/generateOpImage'
 import { parseDeadline } from '@/lib/utils'
+import { NOT_STATED } from '@/lib/opportunity-display'
 import { revalidateOpportunityPages } from '@/lib/revalidate-opportunities'
 
 // Shared by the in-app poster page (/post) and the external tools API
@@ -101,8 +102,8 @@ export async function createOpportunityFromPoster(body: Record<string, unknown>)
         title,
         category,
         hostOrg:         hostOrg || company || '',
-        country:         country  || 'Global',
-        fundingType:     fundingType || (category === 'SCHOLARSHIP' ? 'Fully funded' : 'Other'),
+        country:         country  || NOT_STATED,
+        fundingType:     fundingType || NOT_STATED,
         field:           field    || 'General',
         programLevel,
         deadline,

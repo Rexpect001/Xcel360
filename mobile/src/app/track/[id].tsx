@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { Alert } from '@/components/app-alert'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -61,7 +61,13 @@ export default function TrackScreen() {
     if (!v) return
     act.mutate({ kind: 'addDoc', item: v }, { onSuccess: () => setNewDoc('') })
   }
+  const email = item.applicationEmail
   const apply = () => {
+    if (email) {
+      track({ type: 'APPLY_CLICK', opportunityId: item.id })
+      Linking.openURL(`mailto:${email}`).catch(() => Alert.alert("Couldn't open your email app", `Send your application to ${email}.`))
+      return
+    }
     if (!item.applicationLink) return
     track({ type: 'APPLY_CLICK', opportunityId: item.id })
     void WebBrowser.openBrowserAsync(item.applicationLink)
@@ -228,8 +234,8 @@ export default function TrackScreen() {
 
         {act.error ? <Text variant="small" color={c.bad}>{act.error.message}</Text> : null}
 
-        {item.applicationLink && !item.closed && (
-          <Button label="Apply on official site" icon="open-outline" onPress={apply} />
+        {(item.applicationLink || email) && !item.closed && (
+          <Button label={email ? 'Apply by email' : 'Apply on official site'} icon={email ? 'mail-outline' : 'open-outline'} onPress={apply} />
         )}
       </ScrollView>
     </KeyboardAvoidingView>
