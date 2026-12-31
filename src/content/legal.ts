@@ -143,7 +143,7 @@ export const TERMS: LegalDoc = {
 export const PRIVACY: LegalDoc = {
   title: 'Privacy Policy',
   intro: 'Your trust matters to us. This policy explains - in plain language - what data Xcel360 collects, why, and the control you have over it.',
-  lastUpdated: 'November 2026',
+  lastUpdated: 'December 2026',
   sections: [
     {
       id: 'who-we-are',
@@ -162,6 +162,7 @@ export const PRIVACY: LegalDoc = {
           '**Account data:** your name, email address, password (stored only as a secure hash), and profile photo if you sign in with Google.',
           '**Profile data:** your study level, course of study, degree or qualification, school/university, department, target countries, fields of interest, short bio, and optionally your WhatsApp number.',
           '**Activity data:** opportunities you save, applications you track, and notification preferences.',
+          '**Giveaways:** your name, email and phone number when you join a giveaway. We use them only to run it and to reach winners. If you win, your name and prize are shown on the giveaway page.',
           '**Event registrations:** your name, email, phone number, and answers to event-specific questions when you register for our events.',
           '**Communications:** messages you send through our contact form and your email subscription preferences.',
           '**Payment data:** if you pay for a premium service, our payment processor (Paystack) collects your payment details on its own secure checkout. We never see or store your card number - we only receive the payment confirmation, your plan, and a transaction reference.'

@@ -91,6 +91,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin/blog',          section: '/blog',          group: 'Content',   label: 'News & Guides',      icon: 'bookOpen' },
   { href: '/admin/resources',     section: '/resources',     group: 'Content',   label: 'Resources',          icon: 'folder' },
   { href: '/admin/events',        section: '/events',        group: 'Community', label: 'Events',             icon: 'calendarDays' },
+  { href: '/admin/giveaway',      section: '/giveaway',      group: 'Community', label: 'Giveaways',          icon: 'gift' },
   { href: '/admin/programs',      section: '/programs',      group: 'Community', label: 'Programs',           icon: 'award' },
   { href: '/admin/mentorship',    section: '/mentorship',    group: 'Community', label: 'Mentorship',         icon: 'userCheck' },
   { href: '/admin/comments',      section: '/comments',      group: 'Community', label: 'Comments',           icon: 'message' },

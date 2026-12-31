@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { logActivity, type LogSource } from '@/lib/activity-logger'
+import { emailKey } from '@/lib/giveaway/core'
 import { deleteBlobByUrl } from '@/lib/blob-storage'
 
 /** Staff accounts are removed by another admin, never self-deleted (so the site can't lose its last admin). */
@@ -48,6 +49,7 @@ export async function deleteOwnAccount(userId: string, source: LogSource, _req?:
   }
   await prisma.$transaction([
     ...accountDeletes([user.id], user.email),
+    prisma.giveawayEntry.deleteMany({ where: { emailKey: emailKey(user.email) } }),
     prisma.mailJob.deleteMany({ where: { to: { equals: user.email, mode: 'insensitive' } } }),
     prisma.emailSubscriber.deleteMany({ where: { email: { equals: user.email, mode: 'insensitive' } } }),
     prisma.user.delete({ where: { id: user.id } }),

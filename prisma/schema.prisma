@@ -995,3 +995,56 @@ model FinderDay {
   queued    Int      @default(0) // sent to staff
   note      String? // why it stopped early
 }
+
+/// Public giveaway: people register, answer questions, then spin once. See src/lib/giveaway.
+model Giveaway {
+  id        String          @id @default(cuid())
+  title     String
+  intro     String          @db.Text
+  startsAt  DateTime        @db.Timestamptz(3)
+  endsAt    DateTime        @db.Timestamptz(3)
+  published Boolean         @default(false)
+  questions Json // [{ q, options: string[], answer: index }]; answers never leave the server
+  passMark  Int
+  winChance Float // percent of spins that win while prizes are left
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  prizes    GiveawayPrize[]
+  entries   GiveawayEntry[]
+}
+
+model GiveawayPrize {
+  id         String          @id @default(cuid())
+  giveawayId String
+  label      String
+  quantity   Int
+  won        Int             @default(0) // never passes quantity: every win is claimed with a conditional update
+  position   Int             @default(0)
+  giveaway   Giveaway        @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+  entries    GiveawayEntry[]
+
+  @@index([giveawayId])
+}
+
+model GiveawayEntry {
+  id         String         @id @default(cuid())
+  giveawayId String
+  fullName   String
+  email      String
+  phone      String
+  emailKey   String // normalised, so a.b+x@gmail.com and ab@gmail.com are one person
+  phoneKey   String
+  tokenHash  String         @unique // the cookie that lets this browser carry on
+  tries      Int            @default(0)
+  score      Int?
+  passed     Boolean        @default(false)
+  spunAt     DateTime?      @db.Timestamptz(3)
+  prizeId    String?
+  status     String         @default("OPEN") // OPEN | SENT (gift card sent) | REMOVED (not a fair entry; the prize went back)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  giveaway   Giveaway       @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+  prize      GiveawayPrize? @relation(fields: [prizeId], references: [id])
+
+  @@unique([giveawayId, emailKey])
+  @@unique([giveawayId, phoneKey])
+  @@index([giveawayId, prizeId])
+}

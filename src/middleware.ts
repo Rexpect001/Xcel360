@@ -56,6 +56,7 @@ export const config = {
   // (non-sensitive) site settings for anonymous visitors.
   // track is excluded because signed-out visitors' views and searches are recorded too
   // (the route reads the session itself when there is one).
+  // giveaway is excluded because people play without an account.
   // cron/ is excluded because the Azure scheduler has no login session; every
   // cron route checks the CRON_SECRET bearer token itself (src/lib/cron-auth.ts).
   // comments are excluded so signed-out visitors can read them; posting, deleting
@@ -65,5 +66,5 @@ export const config = {
   // resources/<id>/download is excluded because the free templates and guides can be
   // downloaded without an account; the route only serves published resources.
   // health is the deploy health check, called with no session.
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|track$|og|events/|certificate/|verify/|cron/|mobile/|comments$|comments/|resources/[^/]+/download$|health$).*)'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/api/((?!auth/|billing/paystack/webhook|tools/|settings/|unsubscribe$|subscribe$|contact$|giveaway$|track$|og|events/|certificate/|verify/|cron/|mobile/|comments$|comments/|resources/[^/]+/download$|health$).*)'],
 }
