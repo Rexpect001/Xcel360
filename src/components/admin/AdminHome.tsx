@@ -6,7 +6,9 @@ import { formatNaira } from '@/lib/billing'
 export interface AdminHomeProps {
   /** Admin sections this role may open; anything else is left out. */
   sections: string[]
-  todo: { closing: number; noHost: number; badDates: number; emailDrafts: number; emailsWaiting: number }
+  todo: { closing: number; noHost: number; badDates: number; emailDrafts: number; emailsWaiting: number; mailFailed: number; mailExpired: number }
+  /** Why today's automatic social posts are stuck, if they are. */
+  social: string | null
   listings: { scholarships: number; jobs: number; internships: number }
   totals: { users: number; newUsers: number; drafts: number; salesNaira: number }
   lastDay: { label: string; value: number }[]
@@ -16,18 +18,21 @@ const textLink = 'inline-block py-1.5 text-sm font-bold text-brand-700 hover:und
 const h2 = 'font-display text-xl font-bold text-ink-900'
 
 /** Admin overview: what needs doing, key numbers, listings, and the last 24 hours. */
-export default function AdminHome({ sections, todo, listings, totals, lastDay }: AdminHomeProps) {
+export default function AdminHome({ sections, todo, social, listings, totals, lastDay }: AdminHomeProps) {
   const can = (s: string) => sections.includes(s)
   const live = listings.scholarships + listings.jobs + listings.internships
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
   const tasks = [
+    { n: social ? '!' : 0, section: '/social', query: '', title: 'Social posts are stuck', text: social ?? '', cta: 'Open' },
+    { n: todo.mailFailed, section: '/email', query: '', title: plural(todo.mailFailed, 'Email could not be delivered', 'Emails could not be delivered'), text: 'In the last 3 days, after several tries', cta: 'Open' },
+    { n: todo.mailExpired, section: '/email', query: '', title: plural(todo.mailExpired, 'Email was not sent in time', 'Emails were not sent in time'), text: 'Your daily email limit was used up. A bigger Resend plan fixes this.', cta: 'Open' },
     { n: todo.closing, section: '/opportunities', query: '?show=closing', title: plural(todo.closing, 'Scholarship closes this week', 'Scholarships close this week'), text: 'Check they are still correct', cta: 'Review' },
     { n: todo.noHost, section: '/opportunities', query: '?show=nohost', title: plural(todo.noHost, 'Scholarship has no host name', 'Scholarships have no host name'), text: 'Add who is offering them', cta: 'Fix' },
     { n: todo.badDates, section: '/opportunities', query: '?show=baddate', title: plural(todo.badDates, 'Scholarship has a wrong date', 'Scholarships have a wrong date'), text: 'The deadline is before 2025', cta: 'Fix' },
     { n: todo.emailsWaiting, section: '/email', query: '?tab=outbox', title: plural(todo.emailsWaiting, 'Email still sending', 'Emails still sending'), text: 'See how many are left', cta: 'Open' },
     { n: todo.emailDrafts, section: '/email', query: '?tab=drafts', title: plural(todo.emailDrafts, 'Email draft not sent', 'Email drafts not sent'), text: 'Finish or delete them', cta: 'Open' },
-  ].filter((t) => t.n > 0 && can(t.section))
+  ].filter((t) => t.n !== 0 && can(t.section))
 
   const numbers = [
     { label: 'Users', value: totals.users.toLocaleString('en'), hint: `${totals.newUsers.toLocaleString('en')} joined in 30 days`, good: totals.newUsers > 0, section: '/users' },

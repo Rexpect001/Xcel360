@@ -65,7 +65,8 @@ resource cronWorkflows 'Microsoft.Logic/workflows@2019-05-01' = [for job in jobs
               Authorization: 'Bearer ${cronSecret}'
             }
             // No retries: the jobs keep working after the Logic App stops waiting
-            // (~2 minutes), and a retry would send deadline reminders twice.
+            // (~2 minutes), and the site starts anything unfinished again by itself
+            // (src/lib/jobs/ticker.ts).
             retryPolicy: {
               type: 'none'
             }

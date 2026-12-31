@@ -48,6 +48,7 @@ export async function deleteOwnAccount(userId: string, source: LogSource, _req?:
   }
   await prisma.$transaction([
     ...accountDeletes([user.id], user.email),
+    prisma.mailJob.deleteMany({ where: { to: { equals: user.email, mode: 'insensitive' } } }),
     prisma.emailSubscriber.deleteMany({ where: { email: { equals: user.email, mode: 'insensitive' } } }),
     prisma.user.delete({ where: { id: user.id } }),
   ])

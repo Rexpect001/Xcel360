@@ -134,6 +134,7 @@ model Opportunity {
   title                   String
   category                OpportunityCategory @default(SCHOLARSHIP)
   fellowship              Boolean             @default(false) // a scholarship shown to visitors as a fellowship
+  emailAlert              Boolean             @default(false) // waiting for the next morning's \"new matches\" email
   programLevel            String[]
   field                   String
   fieldTags               String[]
@@ -439,6 +440,40 @@ model EmailLog {
   sentAt     DateTime @default(now())
 
   @@index([campaignId])
+  @@index([sentAt])
+}
+
+/// Emails waiting to go out, and the ones sent lately (for the daily count). See src/lib/mail-queue.ts.
+model MailJob {
+  id        String    @id @default(cuid())
+  to        String
+  subject   String
+  html      String    @db.Text // emptied as soon as the email is sent or given up
+  bulk      Boolean   @default(false) // gets the unsubscribe footer and respects the email switches
+  priority  Int       @default(0) // 0 account mail, 1 reminders and certificates, 2 new matches, 3 weekly digest
+  dedupeKey String?   @unique // the same email is never queued twice
+  status    String    @default("WAITING") // WAITING | SENDING | SENT | FAILED | EXPIRED | SKIPPED
+  attempts  Int       @default(0)
+  nextTryAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3) // too late to be useful after this
+  sentAt    DateTime? @db.Timestamptz(3)
+  error     String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([status, priority, nextTryAt])
+  @@index([sentAt])
+}
+
+/// When each background job last finished and when it may run next. See src/lib/jobs/state.ts.
+model JobState {
+  name        String    @id
+  day         String? // last day finished (UTC date)
+  tryDay      String?
+  tries       Int       @default(0) // on tryDay
+  lockedUntil DateTime? @db.Timestamptz(3)
+  nextAt      DateTime? @db.Timestamptz(3)
+  error       String?
 }
 
 model EmailTemplate {
@@ -902,6 +937,7 @@ model SocialPost {
   postedBy      String?
   scheduledFor  DateTime? // when Buffer publishes it; set while the post is scheduled
   buffer        Json      @default("[]") // [{ channelId, service, name, postId, status, error }] one per Buffer channel
+  autoTries     Int       @default(0) // times automatic posting has tried it; 99 = a person decided, leave it alone
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   dayRow        SocialDay @relation(fields: [day], references: [day], onDelete: Cascade)

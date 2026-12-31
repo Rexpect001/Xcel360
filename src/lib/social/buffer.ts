@@ -21,10 +21,14 @@ export type BufferChannel = { id: string; name: string; service: Network; type: 
 export type Sent = {
   channelId: string; service: Network; name: string; postId: string | null
   status: 'scheduled' | 'sent' | 'error'; error: string | null
+  /** Buffer may have taken it without telling us, so only a person may try again. */
+  unsure?: boolean
 }
 
 /** A problem worth showing to staff as it is written. */
 export class BufferError extends Error {}
+/** We don't know whether Buffer did what we asked. */
+export class NoAnswer extends BufferError {}
 class NotInBuffer extends BufferError {}
 
 export const bufferConnected = () => !!process.env.BUFFER_API_KEY
@@ -36,7 +40,7 @@ async function call(url: string, init: RequestInit): Promise<Response> {
   try {
     res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
-    throw new BufferError('Buffer did not answer. Look in Buffer before you try again, in case the post went through.')
+    throw new NoAnswer('Buffer did not answer. Look in Buffer before you try again, in case the post went through.')
   }
   if (res.status === 401) throw new BufferError('Buffer did not accept the API key. Create a new one in Buffer.')
   if (res.status === 403) throw new BufferError('The Buffer API key is missing a permission. Create a new one with access to posts, account and assets.')
@@ -52,7 +56,8 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}): P
     const code = body?.errors?.[0]?.extensions?.code
     if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN') throw new BufferError('Buffer did not accept the API key. Create a new one with access to posts, account and assets.')
     if (code === 'NOT_FOUND') throw new NotInBuffer('Buffer could not find this post')
-    throw new BufferError(body?.errors?.[0]?.message ?? 'Buffer had a problem. Try again later.')
+    if (!body?.errors?.length) throw new NoAnswer('Buffer had a problem. Look in Buffer before you try again, in case the post went through.')
+    throw new BufferError(body.errors[0].message)
   }
   return body.data
 }

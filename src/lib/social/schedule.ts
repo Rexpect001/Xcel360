@@ -1,7 +1,7 @@
 import prisma from '@/lib/prisma'
-import { lagosDay, writeToday } from './day'
+import { STAFF_DECIDED, lagosDay, writeToday } from './day'
 import {
-  BufferError, NETWORKS, bufferConnected, createPost, deletePost, listChannels, postInput, postStatuses, uploadPicture,
+  BufferError, NETWORKS, NoAnswer, bufferConnected, createPost, deletePost, listChannels, postInput, postStatuses, uploadPicture,
   type BufferChannel, type Sent,
 } from './buffer'
 import { postPicture } from './picture'
@@ -13,6 +13,9 @@ export const HOURS = [8, 10, 12, 13, 15, 17, 18, 20] // Lagos time, one per slot
 const SOON_MS = 10 * 60_000 // a post whose time has passed goes out this long from now
 const GAP_MS = 60 * 60_000 // late posts go out an hour apart
 const X_MAX = 280
+const LAST_HOUR = 22 // automatic posts are not published later than this (Lagos)
+const MAX_AUTO_TRIES = 4
+const AUTO_WAIT_MS = 10 * 60_000 // before the second try, then twice as long each time
 
 /** X counts a link as 23 characters. */
 const xLength = (t: string) => Array.from(t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))).length
@@ -44,6 +47,10 @@ export type BufferState = Awaited<ReturnType<typeof bufferState>>
 
 export async function saveSettings(ids: string[], auto: boolean) {
   const value = JSON.stringify({ ids, auto })
+  // Switching it on starts with tomorrow's posts, as the page says; today's wait for the button
+  if (auto && !(await settings()).auto) {
+    await prisma.socialPost.updateMany({ where: { day: lagosDay(), scheduledFor: null, postedAt: null }, data: { autoTries: STAFF_DECIDED } })
+  }
   await prisma.siteSetting.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } })
 }
 
@@ -69,8 +76,12 @@ export function plannedTimes(day: string, slots: number[], taken: Date[], now = 
   return out
 }
 
-/** Schedule posts on every chosen channel. Channels that already have the post are left alone, so trying again never posts twice. */
-export async function schedulePosts(ids: string[]): Promise<{ scheduled: number; failed: number }> {
+/**
+ * Schedule posts on every chosen channel. Channels that already have the post are left alone, so trying
+ * again never posts twice. `auto`: nobody is watching, so channels that may have it are left alone too,
+ * and nothing goes out late at night.
+ */
+export async function schedulePosts(ids: string[], auto = false): Promise<{ scheduled: number; failed: number }> {
   const { ids: chosen } = await settings()
   const channels = (await listChannels()).filter((c) => chosen.includes(c.id))
   if (!channels.length) throw new BufferError('Choose your Buffer channels first')
@@ -87,8 +98,11 @@ export async function schedulePosts(ids: string[]): Promise<{ scheduled: number;
   const taken = posts.flatMap((p) => (p.scheduledFor ? [p.scheduledFor] : []))
   const fresh = plannedTimes(day, todo.filter((p) => !p.scheduledFor || p.scheduledFor.getTime() < Date.now() + SOON_MS).map((p) => p.slot), taken)
   let scheduled = 0, failed = 0
+  const latest = Date.parse(`${day}T00:00:00Z`) + (LAST_HOUR - 1) * 36e5
   for (const post of todo) {
-    const r = await scheduleOne(post, channels, fresh.get(post.slot) ?? post.scheduledFor!)
+    const dueAt = fresh.get(post.slot) ?? post.scheduledFor!
+    if (auto && dueAt.getTime() > latest) continue
+    const r = await scheduleOne(post, channels, dueAt, auto)
     scheduled += r.scheduled
     failed += r.failed
   }
@@ -109,23 +123,27 @@ async function makePicture(post: Post) {
   }
 }
 
-async function scheduleOne(post: Post, channels: BufferChannel[], dueAt: Date) {
+async function scheduleOne(post: Post, channels: BufferChannel[], dueAt: Date, auto: boolean) {
   const before = post.buffer as Sent[]
-  const kept = before.filter((s) => s.postId)
+  const kept = before.filter((s) => s.postId || (auto && s.unsure))
+  const todo = channels.filter((c) => !kept.some((s) => s.channelId === c.id))
+  // Every channel is on record from the start, so if the site restarts half way the rest can still be sent
+  const results: Sent[] = [...kept, ...todo.map((c): Sent => ({ channelId: c.id, service: c.service, name: c.name, postId: null, status: 'error', error: 'Not sent yet' }))]
+  const row = (id: string) => results.findIndex((s) => s.channelId === id)
+  const save = async () => (await prisma.socialPost.updateMany({ where: { id: post.id, scheduledFor: { not: null } }, data: { buffer: results } })).count > 0
   // The first person to press the button gets the job. updatedAt changes with every save, so a second press finds nothing.
   const claim = await prisma.socialPost.updateMany({
     where: { id: post.id, updatedAt: post.updatedAt, postedAt: null },
-    data: { scheduledFor: dueAt, buffer: kept },
+    data: { scheduledFor: dueAt, buffer: results, ...(auto ? { autoTries: { increment: 1 } } : {}) },
   })
   if (!claim.count) return { scheduled: 0, failed: 0 }
 
-  const results = [...kept]
   const pictures = new Map<string, Promise<string>>() // one upload per Buffer organization
   let picture: Awaited<ReturnType<typeof makePicture>> | null = null
   let scheduled = 0, failed = 0
-  for (const c of channels) {
-    if (kept.some((s) => s.channelId === c.id)) continue
-    const row: Sent = { channelId: c.id, service: c.service, name: c.name, postId: null, status: 'error', error: null }
+  for (const c of todo) {
+    const base: Sent = { channelId: c.id, service: c.service, name: c.name, postId: null, status: 'error', error: null }
+    let sent: Sent, asked = false
     try {
       if (!c.ready) throw new BufferError('This channel is disconnected or locked in Buffer. Reconnect it there.')
       const text = post[NETWORKS[c.service].text]
@@ -134,18 +152,21 @@ async function scheduleOne(post: Post, channels: BufferChannel[], dueAt: Date) {
       const file = picture
       if (!pictures.has(c.organizationId)) pictures.set(c.organizationId, uploadPicture(file.bytes, `xcel360-${post.day}-${post.slot + 1}.${file.ext}`, c.organizationId))
       const asset = await pictures.get(c.organizationId)!
-      row.postId = await createPost(postInput(c, text, asset, `${post.kicker}: ${post.headline}. ${post.line}`, post.headline, dueAt))
-      row.status = 'scheduled'
+      // Saved first: if the site restarts during the call, nobody knows whether Buffer took the post
+      results[row(c.id)] = { ...base, unsure: true, error: 'This was cut off. Look in Buffer before you try again, in case the post went through.' }
+      if (!(await save())) return { scheduled: 0, failed: 0 } // someone cancelled while this was running
+      asked = true
+      const postId = await createPost(postInput(c, text, asset, `${post.kicker}: ${post.headline}. ${post.line}`, post.headline, dueAt))
+      sent = { ...base, postId, status: 'scheduled' }
       scheduled++
     } catch (e) {
       if (!(e instanceof BufferError)) console.error('[buffer] schedule', post.id, e)
-      row.error = reason(e)
+      sent = { ...base, error: reason(e), ...(asked && (e instanceof NoAnswer || !(e instanceof BufferError)) ? { unsure: true } : {}) }
       failed++
     }
-    results.push(row)
-    const saved = await prisma.socialPost.updateMany({ where: { id: post.id, scheduledFor: { not: null } }, data: { buffer: results } })
-    if (!saved.count) { // someone cancelled while this was running
-      if (row.postId) await deletePost(row.postId).catch((e) => console.error('[buffer] could not take back', row.postId, e))
+    results[row(c.id)] = sent
+    if (!(await save())) { // someone cancelled while this was running
+      if (sent.postId) await deletePost(sent.postId).catch((e) => console.error('[buffer] could not take back', sent.postId, e))
       return { scheduled: 0, failed: 0 }
     }
   }
@@ -172,7 +193,7 @@ export async function cancelPost(id: string): Promise<void> {
     if (!s.postId || !now.has(s.postId)) continue // never taken, or already deleted in Buffer
     try { await deletePost(s.postId) } catch (e) { left.push({ ...s, error: reason(e) }) }
   }
-  await prisma.socialPost.update({ where: { id }, data: left.length ? { buffer: left } : { scheduledFor: null, buffer: [] } })
+  await prisma.socialPost.update({ where: { id }, data: { autoTries: STAFF_DECIDED, ...(left.length ? { buffer: left } : { scheduledFor: null, buffer: [] }) } })
   if (left.length) throw new BufferError(`Still scheduled on ${left.map((s) => NETWORKS[s.service].label).join(', ')}. Try again, or delete it in Buffer.`)
 }
 
@@ -207,26 +228,47 @@ export async function followUp(): Promise<void> {
   }
 }
 
-const RETRY_MS = 60_000
+/** Write today's posts, then send them to Buffer when automatic posting is on. */
+export async function runDay(): Promise<void> {
+  await writeToday()
+  await sendAutomatic()
+}
+
+type Row = Pick<Post, 'confirmed' | 'postedAt' | 'scheduledFor' | 'autoTries' | 'buffer' | 'updatedAt'>
 /**
- * Write today's posts and, when automatic posting is on, send them to Buffer. Only the run that wrote the
- * posts sends them, so a post staff cancelled never comes back by itself. Posts whose deadline was not seen
- * on the official page wait for a person.
+ * Whether automatic posting should send this post now: one it has not sent yet, or one a channel
+ * clearly refused. Never one a person cancelled, and never one Buffer may already have. Posts whose
+ * deadline was not seen on the official page wait for a person.
  */
-export async function runDay(retryMs = RETRY_MS): Promise<void> {
-  const { started, posts } = await writeToday()
-  if (!started || !posts || !bufferConnected() || !(await settings()).auto) return
-  const ready = await prisma.socialPost.findMany({ where: { day: lagosDay(), confirmed: true, scheduledFor: null, postedAt: null }, select: { id: true } })
-  if (!ready.length) return
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const r = await schedulePosts(ready.map((p) => p.id))
-      console.log('[buffer] automatic:', r.scheduled, 'scheduled,', r.failed, 'failed')
-      return
-    } catch (e) { // thrown only before anything is sent, so trying again can't post twice
-      console.error('[buffer] automatic posting, attempt', attempt, reason(e))
-      if (attempt === 3) return
-      await new Promise((r) => setTimeout(r, retryMs))
-    }
+export function autoDue(p: Row, now = Date.now()): boolean {
+  if (!p.confirmed || p.postedAt || p.autoTries >= MAX_AUTO_TRIES) return false
+  const rows = p.buffer as Sent[]
+  if (p.autoTries === 0) return !p.scheduledFor && !rows.length
+  return rows.some((s) => !s.postId && !s.unsure) && now - p.updatedAt.getTime() >= AUTO_WAIT_MS * 2 ** (p.autoTries - 1)
+}
+
+/** Send what automatic posting still owes today. Safe to call again and again: the background jobs do, all day. */
+export async function sendAutomatic(): Promise<void> {
+  if (!bufferConnected() || !(await settings()).auto) return
+  const posts = await prisma.socialPost.findMany({ where: { day: lagosDay(), dayRow: { status: 'READY' } } })
+  const due = posts.filter((p) => autoDue(p))
+  if (!due.length) return
+  try {
+    const r = await schedulePosts(due.map((p) => p.id), true)
+    if (r.scheduled || r.failed) console.log('[buffer] automatic:', r.scheduled, 'scheduled,', r.failed, 'failed')
+  } catch (e) { // thrown only before anything is sent
+    console.error('[buffer] automatic posting:', reason(e))
   }
+}
+
+/** What staff should know when automatic posting did not do its work today, or null. */
+export async function socialProblem(): Promise<string | null> {
+  if (!bufferConnected() || !(await settings()).auto) return null
+  const day = await prisma.socialDay.findUnique({ where: { day: lagosDay() }, include: { posts: true } })
+  if (!day || day.status !== 'READY') return 'Today’s social posts have not been written'
+  const waiting = day.posts.filter((p) => p.confirmed && !p.postedAt && p.autoTries < STAFF_DECIDED &&
+    (!p.scheduledFor || (p.buffer as Sent[]).some((s) => s.status === 'error')))
+  if (!waiting.length) return null
+  const why = waiting.flatMap((p) => p.buffer as Sent[]).find((s) => s.error)?.error
+  return `${waiting.length} social ${waiting.length === 1 ? 'post' : 'posts'} did not go to every channel${why ? `. ${why}` : ''}`
 }

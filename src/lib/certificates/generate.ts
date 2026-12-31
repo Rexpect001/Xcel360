@@ -142,6 +142,7 @@ export async function issueCertificate(opts: {
           certificateType: cert.certificateType,
           // Proxy URL, not the raw Blob URL, so storage links aren't exposed.
           downloadUrl: `${APP_URL}/api/certificate/download/${certificateId}`,
+          dedupeKey: `certificate:${cert.id}:${Date.now()}`, // staff may send it again on purpose
         })
         await db.certificate.update({ where: { id: cert.id }, data: { emailSentAt: new Date() } })
       } catch (e) {

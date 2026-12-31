@@ -89,7 +89,7 @@ export async function sendPasswordResetEmail(email: string, token: string): Prom
     </div>
   </div>
 </body></html>`,
-  })
+  }, { keepHours: 1 }) // the link stops working after that
 }
 
 // ─── Email verification tokens ───────────────────────────────────────────────

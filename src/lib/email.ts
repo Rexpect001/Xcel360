@@ -1,4 +1,4 @@
-import { sendMail } from '@/lib/mailer'
+import { PRIORITY, sendMail } from '@/lib/mailer'
 import { escapeHtml } from '@/lib/security/escape-html'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
@@ -68,10 +68,11 @@ export async function sendRegistrationConfirmation({
     </div>
   </div>
 </body></html>`,
-  })
+  }, { priority: PRIORITY.notice, keepHours: 72 })
 }
 
-export async function sendDeadlineReminderEmail({
+/** Queued by the daily reminders. */
+export function deadlineReminderMail({
   to,
   name,
   opportunityTitle,
@@ -87,9 +88,8 @@ export async function sendDeadlineReminderEmail({
   const urgency = daysLeft <= 7 ? '#dc2626' : '#2266b1'
   const label = daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`
 
-  await sendMail({
+  return {
     to,
-    bulk: true,
     subject: `Deadline ${label}: ${opportunityTitle}`,
     html: `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
@@ -102,7 +102,7 @@ export async function sendDeadlineReminderEmail({
       <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">Deadline Reminder</p>
       <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, don't miss this!</h2>
       <div style="background:#fef2f2;border-left:4px solid ${urgency};border-radius:8px;padding:16px 20px;margin-bottom:24px;">
-        <p style="margin:0;font-size:15px;font-weight:600;color:#111827;">${opportunityTitle}</p>
+        <p style="margin:0;font-size:15px;font-weight:600;color:#111827;">${escapeHtml(opportunityTitle)}</p>
         <p style="margin:6px 0 0 0;font-size:14px;font-weight:700;color:${urgency};">Deadline closes ${label}</p>
       </div>
       <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 28px 0;">You saved this opportunity  -  make sure you submit before it closes.</p>
@@ -113,37 +113,24 @@ export async function sendDeadlineReminderEmail({
     </div>
   </div>
 </body></html>`,
-  })
+  }
 }
 
-export async function sendNewOpportunityEmail({
-  to,
-  name,
-  opportunityTitle,
-  opportunityId,
-  hostOrg,
-  country,
-  matchScore,
-  matchReasons,
-}: {
-  to: string
-  name: string
-  opportunityTitle: string
-  opportunityId: string
-  hostOrg: string
-  country: string
-  matchScore?: number
-  matchReasons?: string[]
-}) {
-  const matchBlock =
-    matchScore !== undefined
-      ? `<p style="margin:12px 0 0 0;font-size:13px;color:#047857;"><strong>${matchScore}% match</strong>${matchReasons && matchReasons.length > 0 ? ` · ${matchReasons.join(', ')}` : ''}</p>`
-      : ''
+export interface MatchItem { id: string; title: string; hostOrg: string; country: string; score: number; reasons: string[] }
 
-  await sendMail({
+/** One email a morning with everything new that fits the student, however many listings were posted. */
+export function newMatchesMail({ to, name, items, more }: { to: string; name: string; items: MatchItem[]; more: number }) {
+  const one = items.length === 1 && !more
+  const total = items.length + more
+  const cards = items.map((o) => `
+      <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:14px;">
+        <a href="${APP_URL}/opportunities/${o.id}" style="font-size:15px;font-weight:600;color:#004ca3;text-decoration:none;">${escapeHtml(o.title)}</a>
+        <p style="margin:4px 0 0 0;font-size:13px;color:#4b5563;">${escapeHtml(o.hostOrg)} · ${escapeHtml(o.country)}</p>
+        <p style="margin:8px 0 0 0;font-size:13px;color:#047857;"><strong>${o.score}% match</strong>${o.reasons.length ? ` · ${escapeHtml(o.reasons.join(', '))}` : ''}</p>
+      </div>`).join('')
+  return {
     to,
-    bulk: true,
-    subject: `${matchScore !== undefined ? `${matchScore}% match - ` : ''}New opportunity matches your profile: ${opportunityTitle}`,
+    subject: one ? `${items[0].score}% match: ${items[0].title}` : `${total} new opportunities match your profile`,
     html: `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
 <body style="margin:0;padding:0;background:#f8fafc;font-family:'Segoe UI',Arial,sans-serif;">
@@ -152,23 +139,17 @@ export async function sendNewOpportunityEmail({
       <h1 style="color:#fff;margin:0;font-size:22px;font-weight:700;">Xcel360</h1>
     </div>
     <div style="padding:40px;">
-      <p style="color:#6b7280;font-size:14px;margin:0 0 8px 0;">New Match</p>
-      <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, this one's for you</h2>
-      <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
-        <p style="margin:0;font-size:15px;font-weight:600;color:#004ca3;">${opportunityTitle}</p>
-        <p style="margin:4px 0 0 0;font-size:13px;color:#6b7280;">${hostOrg} · ${country}</p>${matchBlock}
-      </div>
-      <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 28px 0;">A new opportunity matching your profile just posted. Check the details and apply before the deadline.</p>
-      <a href="${APP_URL}/opportunities/${opportunityId}" style="display:inline-block;background:linear-gradient(135deg,#004ca3,#005fc9);color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">View Opportunity</a>
+      <h2 style="color:#111827;margin:0 0 12px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, ${one ? "this one's for you" : 'these are for you'}</h2>
+      <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 24px 0;">${one ? 'A new opportunity that fits your profile was just posted.' : `${total} new opportunities that fit your profile were just posted.`} Check the details and apply before the deadline.</p>${cards}
+      <a href="${APP_URL}${one ? `/opportunities/${items[0].id}` : '/dashboard'}" style="display:inline-block;margin-top:14px;background:linear-gradient(135deg,#004ca3,#005fc9);color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">${one ? 'View opportunity' : more ? `See all ${total}` : 'Open my dashboard'}</a>
     </div>
     <div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #f1f5f9;">
-      <p style="color:#9ca3af;font-size:12px;margin:0;">The Xcel360 Team · <a href="${APP_URL}/dashboard/notifications" style="color:#9ca3af;">Manage notifications</a></p>
+      <p style="color:#6b7280;font-size:12px;margin:0;">The Xcel360 Team · <a href="${APP_URL}/dashboard/profile" style="color:#6b7280;">Change what we email you</a></p>
     </div>
   </div>
 </body></html>`,
-  })
+  }
 }
-
 
 /** Sent whenever credits land in a user's balance (admin gift, referral reward). */
 export async function sendCreditsReceivedEmail({

@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma'
 import { isAdminRole, ROLE_ACCESS, type UserRole } from '@/lib/permissions'
 import { PLAY_TEST_CHANNEL } from '@/lib/monetization'
 import { listingCheckWhere } from '@/lib/listing-checks'
+import { socialProblem } from '@/lib/social/schedule'
 import AdminHome from '@/components/admin/AdminHome'
 
 const DAY = 864e5
@@ -20,7 +21,7 @@ export default async function AdminPage() {
   const ago = (days: number) => new Date(now - days * DAY)
   const live = { status: 'OPEN' as const, OR: [{ deadline: null }, { deadline: { gte: today } }] }
 
-  const [byType, closing, noHost, badDates, emailDrafts, emailsWaiting, users, newUsers, drafts, sales, actions] = await Promise.all([
+  const [byType, closing, noHost, badDates, emailDrafts, emailsWaiting, users, newUsers, drafts, sales, actions, mailLost, social] = await Promise.all([
     prisma.opportunity.groupBy({ by: ['category'], where: live, _count: { _all: true } }),
     prisma.opportunity.count({ where: listingCheckWhere('closing')! }),
     prisma.opportunity.count({ where: listingCheckWhere('nohost')! }),
@@ -36,7 +37,11 @@ export default async function AdminPage() {
       _sum: { amount: true },
     }),
     prisma.activityLog.groupBy({ by: ['action'], where: { createdAt: { gte: ago(1) } }, _count: { _all: true } }),
+    prisma.mailJob.groupBy({ by: ['status'], where: { status: { in: ['FAILED', 'EXPIRED'] }, updatedAt: { gte: ago(3) } }, _count: { _all: true } }),
+    // The morning run has until 10 am in Lagos before anyone is told
+    new Date().getUTCHours() >= 9 && sections.includes('/social') ? socialProblem().catch(() => null) : null,
   ])
+  const lost = (s: string) => mailLost.find((m) => m.status === s)?._count._all ?? 0
 
   const type = (c: string) => byType.find((t) => t.category === c)?._count._all ?? 0
   const action = (a: string) => actions.find((x) => x.action === a)?._count._all ?? 0
@@ -44,7 +49,8 @@ export default async function AdminPage() {
   return (
     <AdminHome
       sections={sections}
-      todo={{ closing, noHost, badDates, emailDrafts, emailsWaiting }}
+      todo={{ closing, noHost, badDates, emailDrafts, emailsWaiting, mailFailed: lost('FAILED'), mailExpired: lost('EXPIRED') }}
+      social={social}
       listings={{ scholarships: type('SCHOLARSHIP'), jobs: type('JOB'), internships: type('INTERNSHIP') }}
       totals={{ users, newUsers, drafts, salesNaira: (sales._sum.amount ?? 0) / 100 }}
       lastDay={[

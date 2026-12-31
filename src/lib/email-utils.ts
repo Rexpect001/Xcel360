@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { Resend } from 'resend'
 import prisma from '@/lib/prisma'
+import { mailDayStart, mailRoom, resendDailyLimit } from '@/lib/mail-room'
 import { sendchampOne, parseFromString } from '@/lib/sendchamp'
 import { feedbackLinkFiller } from '@/lib/event-feedback-key'
 import { loadGraphAttachments, isPersonal, microsoftProblem, microsoftSender, sendFromMailbox, MICROSOFT_DAILY_LIMIT, MICROSOFT_GAP_MS } from '@/lib/graph-mail'
@@ -118,18 +119,6 @@ export function textToHtml(text: string): string {
   return text.trim().split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`).join('\n')
 }
 
-// ── Unsubscribe check ────────────────────────────────────────────────────────
-
-export async function filterUnsubscribed(emails: string[]): Promise<string[]> {
-  const db = prisma as any
-  const unsubs = await db.emailUnsubscribe.findMany({
-    where: { email: { in: emails.map(e => e.toLowerCase()) } },
-    select: { email: true },
-  })
-  const set = new Set(unsubs.map((u: any) => u.email))
-  return emails.filter(e => !set.has(e.toLowerCase()))
-}
-
 // ── Attachment fetching ──────────────────────────────────────────────────────
 
 export type AttachmentMeta = { filename: string; url: string; contentType: string; size: number }
@@ -173,11 +162,7 @@ const RESEND_CHUNK = 100
 /** Errors that mean "not now" rather than "bad email": nothing was sent, so these people are tried again later. */
 const RESEND_TRY_LATER = ['daily_quota_exceeded', 'monthly_quota_exceeded', 'rate_limit_exceeded']
 
-/** Emails a day through Resend. 100 on the free plan; set RESEND_DAILY_LIMIT after upgrading. */
-export function resendDailyLimit(): number {
-  const n = Math.floor(Number(process.env.RESEND_DAILY_LIMIT))
-  return n > 0 ? n : 100
-}
+export { resendDailyLimit }
 const SENDCHAMP_CHUNK = 10
 /** About 50 seconds of sending at Microsoft's pace. Bigger sends repeat this in the background (mailbox-worker.ts). */
 const MICROSOFT_PER_RUN = 24
@@ -224,7 +209,7 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
     await db.emailCampaign.update({ where: { id: campaignId }, data: { status: 'SENDING' } })
   }
 
-  // Resend free plan is limited per day; SendChamp processes as far as the time
+  // Resend is limited per day; SendChamp processes as far as the time
   // budget allows this run (the loop also bails on the budget below).
   let paused: string | undefined
   let dayLeft = Infinity
@@ -236,7 +221,15 @@ export async function runCampaignSend(campaignId: string, opts: { restart?: bool
       return { sent: 0, failed: 0, cursor: start, total, completed: false, status: 'SENDING', paused: `The mailbox has sent ${MICROSOFT_DAILY_LIMIT.toLocaleString('en')} emails in 24 hours` }
     }
   }
-  const cap = provider === 'microsoft' ? Math.min(MICROSOFT_PER_RUN, dayLeft) : provider === 'resend' ? Math.min(campaign.dailyLimit ?? 100, resendDailyLimit()) : total - start
+  if (provider === 'resend') {
+    // Its own daily setting, and what the site may still send today after the reminders that are waiting
+    const mine = await db.emailLog.count({ where: { campaignId, status: 'SENT', sentAt: { gte: mailDayStart() } } })
+    dayLeft = Math.min((campaign.dailyLimit ?? 100) - mine, await mailRoom(2))
+    if (dayLeft <= 0 && start < total) {
+      return { sent: 0, failed: 0, cursor: start, total, completed: false, status: 'SENDING', paused: 'Today’s email limit is used up. It carries on by itself when there is room.' }
+    }
+  }
+  const cap = provider === 'microsoft' ? Math.min(MICROSOFT_PER_RUN, dayLeft) : provider === 'resend' ? dayLeft : total - start
   const end = Math.min(start + cap, total)
   const slice = recipients.slice(start, end)
 

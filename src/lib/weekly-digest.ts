@@ -1,11 +1,11 @@
 import prisma from '@/lib/prisma'
-import { sendMail, sendPaced } from '@/lib/mailer'
-import { filterUnsubscribed } from '@/lib/email-utils'
+import { PRIORITY, queueMail } from '@/lib/mailer'
+import { mailRoom } from '@/lib/mail-room'
 import { rankOpportunities, profileCompleteness } from '@/lib/matching'
 import { formatDate } from '@/lib/utils'
 import { escapeHtml } from '@/lib/security/escape-html'
 
-// People per daily run (sent ~0.6 s apart in the background, so ~5 minutes)
+// People per daily run at most. The day's email limit is usually lower, and then decides.
 const DAILY_LIMIT = 500
 const STATE_KEY = 'weekly_digest_state'
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
@@ -80,7 +80,7 @@ function digestHtml(name: string, matches: DigestMatch[], completeness: number):
   }).join('')
 
   const profileNote = completeness < 100
-    ? `<p style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:12px 14px;border-radius:10px;font-size:13px;">Your profile is ${completeness}% complete. Add your study level, countries, and fields to improve next week's matches.</p>`
+    ? `<p style="background:#eef5fc;border:1px solid #b9d4fd;color:#163b67;padding:12px 14px;border-radius:10px;font-size:13px;">Your profile is ${completeness}% complete. Add your study level, countries, and fields to improve next week's matches.</p>`
     : ''
 
   return `<!DOCTYPE html>
@@ -104,23 +104,24 @@ function digestHtml(name: string, matches: DigestMatch[], completeness: number):
 }
 
 /**
- * One daily slice of the weekly digest. Claims the next slice of people (saving progress once,
- * before sending, so an overlapping run can't email the same people), then sends in the
- * background so the cron request returns at once.
+ * One daily slice of the weekly digest: as many people as the day's email limit leaves room for
+ * after everything already waiting. The rest get their turn on the following days.
  */
-export async function sendWeeklyDigestBatch(limit = DAILY_LIMIT) {
+export async function sendWeeklyDigestBatch(max = DAILY_LIMIT) {
   if (!process.env.RESEND_API_KEY) {
-    return { ok: false, reason: 'RESEND_API_KEY is not configured', sent: 0, processed: 0 }
+    return { ok: false, reason: 'RESEND_API_KEY is not configured', processed: 0 }
   }
 
   const state = await readState()
-  if (state.completed) return { ok: true, week: state.week, sent: 0, processed: 0, completed: true }
+  if (state.completed) return { ok: true, week: state.week, processed: 0, completed: true }
+  const limit = Math.min(max, DAILY_LIMIT, await mailRoom(PRIORITY.digest))
+  if (limit <= 0) return { ok: true, week: state.week, processed: 0, completed: false, waiting: 'no room in today’s email limit' }
 
   const where = { status: 'ACTIVE' as const, profile: { notifyEmail: true }, ...(state.lastId && { id: { gt: state.lastId } }) }
   const users = await prisma.user.findMany({
     where,
     orderBy: { id: 'asc' },
-    take: Math.min(limit, DAILY_LIMIT),
+    take: limit,
     select: {
       id: true,
       email: true,
@@ -136,10 +137,12 @@ export async function sendWeeklyDigestBatch(limit = DAILY_LIMIT) {
     },
   })
 
-  // Claim the slice before sending
-  const completed = users.length < Math.min(limit, DAILY_LIMIT)
-  await writeState({ week: state.week, lastId: users.at(-1)?.id ?? state.lastId, completed })
-  if (!users.length) return { ok: true, week: state.week, sent: 0, processed: 0, completed }
+  const completed = users.length < limit
+  const save = () => writeState({ week: state.week, lastId: users.at(-1)?.id ?? state.lastId, completed })
+  if (!users.length) {
+    await save()
+    return { ok: true, week: state.week, processed: 0, completed }
+  }
 
   const opportunities = await prisma.opportunity.findMany({
     where: { status: 'OPEN', deadline: { gt: new Date() }, category: 'SCHOLARSHIP' },
@@ -147,20 +150,17 @@ export async function sendWeeklyDigestBatch(limit = DAILY_LIMIT) {
     take: 80,
   })
 
-  const allowed = new Set(await filterUnsubscribed(users.map((u) => u.email)))
   const mails = users
-    .filter((u) => allowed.has(u.email))
     .map((u) => ({ user: u, matches: rankOpportunities(opportunities, u.profile, 6) }))
     .filter((m) => m.matches.length > 0)
-
-  void sendPaced(mails, ({ user, matches }) =>
-    sendMail({
+    .map(({ user, matches }) => ({
       to: user.email,
-      bulk: true,
       subject: 'Your weekly Xcel360 scholarship matches',
       html: digestHtml(user.name ?? '', matches, profileCompleteness(user.profile)),
-    }),
-  ).then((sent) => console.log(`[weekly-digest] ${state.week}: sent ${sent} of ${mails.length}`))
-
-  return { ok: true, week: state.week, processed: users.length, sending: mails.length, completed }
+      dedupeKey: `digest:${state.week}:${user.id}`,
+    }))
+  // Saved before the progress: a run cut off here is repeated, and the keys stop anyone getting two
+  const queued = await queueMail(mails, { priority: PRIORITY.digest, keepHours: 72, bulk: true })
+  await save()
+  return { ok: true, week: state.week, processed: users.length, queued, completed }
 }

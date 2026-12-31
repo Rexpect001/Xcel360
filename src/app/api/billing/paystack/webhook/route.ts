@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
     try {
       const result = await fulfilPayment(event.data.reference)
       console.log('[paystack webhook]', event.data.reference, result)
+      // Paystack says it was paid but could not confirm it just now: a 500 makes it call again later
+      if (result === 'pending') return NextResponse.json({ error: 'Retry' }, { status: 500 })
     } catch (error) {
       console.error('[paystack webhook] fulfil failed', error)
       // A 500 makes Paystack retry later

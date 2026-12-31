@@ -1,6 +1,5 @@
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { sendPush } from '@/lib/push'
 import { categoryMeta } from '@/lib/opportunity-display'
 import {
   COMMENTS_PER_10_MIN, COMMENTS_PER_DAY, COMMENT_MODERATOR_ROLES, HIDE_AFTER_REPORTS,
@@ -193,11 +192,10 @@ async function notifyReply(toUserId: string, fromName: string, body: string, opp
     if (profile?.notifyInApp === false) return
     const link = `${categoryMeta(opp.category).href(opp.id)}#comments`
     const snippet = body.length > 90 ? `${body.slice(0, 87)}...` : body
-    const n = await prisma.notification.create({
+    // The hook in lib/prisma.ts also sends it to their phone
+    await prisma.notification.create({
       data: { userId: toUserId, type: 'GENERAL', title: `${fromName} replied to your comment`, message: `On "${opp.title}": ${snippet}`, link, opportunityId: opp.id },
-      select: { id: true, title: true, message: true },
     })
-    await sendPush([{ userId: toUserId, title: n.title, body: n.message, link, notificationId: n.id, opportunityId: opp.id }])
   } catch (e) {
     console.error('[comments] reply notification failed', e)
   }

@@ -1,10 +1,10 @@
 import { escapeHtml } from '@/lib/security/escape-html'
-import { sendMail } from '@/lib/mailer'
+import { PRIORITY, queueMail, sendMail } from '@/lib/mailer'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
 /**
- * Notify a participant that their certificate is ready.
+ * Notify a participant that their certificate is ready. Queued, because an event can have hundreds.
  * Non-throwing flows should wrap this in .catch().
  */
 export async function sendCertificateReadyEmail({
@@ -13,14 +13,17 @@ export async function sendCertificateReadyEmail({
   eventName,
   certificateType,
   downloadUrl,
+  dedupeKey,
 }: {
   to: string
   fullName: string
   eventName: string
   certificateType: string
   downloadUrl: string
+  dedupeKey: string
 }) {
-  await sendMail({
+  await queueMail([{
+    dedupeKey,
     to,
     subject: 'Your Xcel360 Certificate Is Ready',
     html: `<!DOCTYPE html>
@@ -50,7 +53,7 @@ export async function sendCertificateReadyEmail({
     </div>
   </div>
 </body></html>`,
-  })
+  }], { priority: PRIORITY.notice, keepHours: 14 * 24, bulk: false })
 }
 
 export async function sendCertificateOtpEmail({
@@ -84,5 +87,5 @@ export async function sendCertificateOtpEmail({
     </div>
   </div>
 </body></html>`,
-  })
+  }, { keepHours: 1 / 6 }) // the code works for 10 minutes
 }

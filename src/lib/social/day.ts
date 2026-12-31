@@ -21,6 +21,8 @@ const MIN_DAYS_LEFT = 7
 const MIN_JOB_DAYS_LEFT = 3
 const STALE_MS = 6 * 60_000 // a run older than this was cut off by a restart
 const DAY = 864e5
+/** SocialPost.autoTries when a person cancelled, reopened or swapped the post: it never goes out by itself. */
+export const STAFF_DECIDED = 99
 
 export type Skipped = { id: string; title: string; reason: string }
 
@@ -238,7 +240,7 @@ export async function swapPost(id: string): Promise<'ok' | 'none' | 'limit'> {
   })
   if (!ready.length) return 'none'
   // Someone may have posted or swapped it while the new one was being written
-  const done = await prisma.socialPost.updateMany({ where: { id, opportunityId: post.opportunityId, postedAt: null, scheduledFor: null }, data: toRow(ready[0]) })
+  const done = await prisma.socialPost.updateMany({ where: { id, opportunityId: post.opportunityId, postedAt: null, scheduledFor: null }, data: { ...toRow(ready[0]), autoTries: STAFF_DECIDED } })
   return done.count ? 'ok' : 'none'
 }
 

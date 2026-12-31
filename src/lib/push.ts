@@ -70,7 +70,7 @@ export async function sendPush(messages: PushMessage[]): Promise<void> {
     const dead: string[] = []
     for (let i = 0; i < payloads.length; i += BATCH) {
       const chunk = payloads.slice(i, i + BATCH)
-      const res = await fetch(EXPO_PUSH_URL, {
+      const send = () => fetch(EXPO_PUSH_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -78,8 +78,15 @@ export async function sendPush(messages: PushMessage[]): Promise<void> {
           ...(process.env.EXPO_ACCESS_TOKEN && { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` }),
         },
         body: JSON.stringify(chunk),
+        signal: AbortSignal.timeout(20_000),
       }).catch(() => null)
-      if (!res?.ok) continue
+      let res = await send()
+      // Busy or faulty means nothing was sent, so try once more. No answer at all may mean it was, so leave it.
+      if (res && (res.status === 429 || res.status >= 500)) {
+        await new Promise((r) => setTimeout(r, 2000))
+        res = await send()
+      }
+      if (!res?.ok) { console.error('[push] not delivered', chunk.length, res?.status ?? 'no answer'); continue }
       const json = (await res.json().catch(() => null)) as { data?: { status: string; details?: { error?: string } }[] } | null
       // Forget phones that uninstalled the app or revoked permission
       json?.data?.forEach((ticket, idx) => {

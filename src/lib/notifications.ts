@@ -3,8 +3,9 @@ import { NotificationType } from '@prisma/client'
 import { daysUntilDeadline } from './utils'
 import { scoreOpportunity } from './matching'
 import { hasJobPreferences, scoreJob, wantedJobCategories } from './job-matching'
-import { filterUnsubscribed } from './email-utils'
-import { sendNewOpportunityEmail } from './email'
+import { newMatchesMail } from './email'
+import { PRIORITY, queueMail } from './mailer'
+import type { Opportunity } from '@prisma/client'
 
 export async function createNotification({
   userId,
@@ -53,9 +54,9 @@ export async function scheduleDeadlineReminders(userId: string, opportunityId: s
  * match-based deadline reminders (90%+ and 50%+ tiers), profile nudges and
  * "remind me later" follow-ups. See src/lib/reminders.ts.
  */
-export async function sendDeadlineReminders() {
+export async function sendDeadlineReminders(missedDays = 0) {
   const { runSmartReminders } = await import('./reminders')
-  return runSmartReminders()
+  return runSmartReminders(new Date(), missedDays)
 }
 
 // Everything both scorers read, plus the notification switches
@@ -67,75 +68,68 @@ const MATCH_PROFILE_SELECT = {
 } as const
 
 const NOTIFY_CHUNK = 500
-// Resend allows about 2 requests a second on our plan
-const EMAIL_GAP_MS = 600
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// Only genuinely strong matches get alerted
+const MATCH_THRESHOLD = 50
+const MATCHES_PER_EMAIL = 6
+
+type MatchProfile = Parameters<typeof scoreOpportunity>[1] & Parameters<typeof scoreJob>[1]
+
+/** How well a new listing fits, or null when this person should not hear about it. */
+function newMatch(o: Opportunity, profile: MatchProfile) {
+  const isJob = o.category !== 'SCHOLARSHIP'
+  // Jobs and internships only for people who told us the work they want
+  if (isJob && !(hasJobPreferences(profile) && (wantedJobCategories(profile) as string[]).includes(o.category))) return null
+  const { score, reasons } = isJob ? scoreJob(o, profile) : scoreOpportunity(o, profile)
+  return score >= MATCH_THRESHOLD ? { score, reasons } : null
+}
+
+const matchUsers = () => prisma.user.findMany({
+  where: { status: 'ACTIVE', profile: { isNot: null } },
+  select: { id: true, email: true, name: true, profile: { select: MATCH_PROFILE_SELECT } },
+})
 
 /**
- * Tell strong matches about a newly posted listing. Runs in the background after an
- * admin posts. Scores in memory, writes notifications in chunks (each chunk is one
- * insert and one push batch via the prisma hook), then sends emails one at a time.
- * Before Dec 2026 this inserted one row per user (~650 ms each) and fired every email
- * at once, and scored jobs with the scholarship scorer.
+ * Tell strong matches about a newly posted listing, in the app and on their phone. Runs in the
+ * background after staff post. The email waits for the next morning, when everything new goes
+ * out as one email per person (queueMatchEmails).
  */
 export async function notifyMatchingUsers(opportunityId: string) {
-  const opportunity = await prisma.opportunity.findUnique({
-    where: { id: opportunityId },
-  })
+  const opportunity = await prisma.opportunity.update({ where: { id: opportunityId }, data: { emailAlert: true } }).catch(() => null)
   if (!opportunity) return
 
-  // Only genuinely strong matches (score >= threshold) get alerted
-  const MATCH_THRESHOLD = 50
-  const isJob = opportunity.category !== 'SCHOLARSHIP'
-
-  const users = await prisma.user.findMany({
-    where: { status: 'ACTIVE', profile: { isNot: null } },
-    select: { id: true, email: true, name: true, profile: { select: MATCH_PROFILE_SELECT } },
-  })
-
-  const link = `/opportunities/${opportunityId}`
-  const matches: { user: (typeof users)[number]; score: number; reasons: string[] }[] = []
-  for (const user of users) {
-    const profile = user.profile
-    if (!profile) continue
-    if (isJob) {
-      // Jobs and internships only for people who told us the work they want
-      if (!hasJobPreferences(profile)) continue
-      if (!(wantedJobCategories(profile) as string[]).includes(opportunity.category)) continue
-    }
-    const { score, reasons } = isJob ? scoreJob(opportunity, profile) : scoreOpportunity(opportunity, profile)
-    if (score >= MATCH_THRESHOLD) matches.push({ user, score, reasons })
-  }
-  if (!matches.length) return
-
-  const rows = matches
-    .filter((m) => m.user.profile?.notifyInApp !== false)
-    .map((m) => ({
-      userId: m.user.id,
+  const rows = (await matchUsers()).flatMap((user) => {
+    const m = user.profile && user.profile.notifyInApp !== false ? newMatch(opportunity, user.profile) : null
+    return m ? [{
+      userId: user.id,
       type: 'NEW_OPPORTUNITY' as NotificationType,
       title: `New ${m.score}% match for you`,
       message: `"${opportunity.title}" just posted - ${m.reasons.join(', ')}.`,
-      link,
+      link: `/opportunities/${opportunityId}`,
       opportunityId,
-    }))
+    }] : []
+  })
   for (let i = 0; i < rows.length; i += NOTIFY_CHUNK) {
     await prisma.notification.createMany({ data: rows.slice(i, i + NOTIFY_CHUNK) })
   }
+}
 
-  const wantEmail = matches.filter((m) => m.user.profile?.notifyEmail !== false && m.user.email)
-  const allowed = new Set(await filterUnsubscribed(wantEmail.map((m) => m.user.email as string)))
-  for (const m of wantEmail) {
-    if (!allowed.has(m.user.email as string)) continue
-    await sendNewOpportunityEmail({
-      to: m.user.email as string,
-      name: m.user.name ?? 'there',
-      opportunityTitle: opportunity.title,
-      opportunityId,
-      hostOrg: opportunity.hostOrg,
-      country: opportunity.country,
-      matchScore: m.score,
-      matchReasons: m.reasons,
-    }).catch(console.error)
-    await sleep(EMAIL_GAP_MS)
-  }
+/** Every morning: one email per person with the new listings that fit them, best first. */
+export async function queueMatchEmails(now = new Date()) {
+  const waiting = await prisma.opportunity.findMany({ where: { emailAlert: true } })
+  if (!waiting.length) return { listings: 0, emails: 0 }
+  const fresh = waiting.filter((o) => o.status === 'OPEN' && (!o.deadline || o.deadline > now))
+  const day = now.toISOString().slice(0, 10)
+  const mails = fresh.length ? (await matchUsers()).flatMap((user) => {
+    const profile = user.profile
+    if (!profile || profile.notifyEmail === false || !user.email) return []
+    const found = fresh
+      .flatMap((o) => { const m = newMatch(o, profile); return m ? [{ id: o.id, title: o.title, hostOrg: o.hostOrg, country: o.country, ...m }] : [] })
+      .sort((a, b) => b.score - a.score)
+    if (!found.length) return []
+    const items = found.slice(0, MATCHES_PER_EMAIL)
+    return [{ ...newMatchesMail({ to: user.email, name: user.name ?? 'there', items, more: found.length - items.length }), dedupeKey: `matches:${user.id}:${day}` }]
+  }) : []
+  const emails = await queueMail(mails, { priority: PRIORITY.matches, keepHours: 72, bulk: true })
+  await prisma.opportunity.updateMany({ where: { id: { in: waiting.map((o) => o.id) } }, data: { emailAlert: false } })
+  return { listings: fresh.length, emails }
 }

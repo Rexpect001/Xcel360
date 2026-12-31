@@ -1,11 +1,12 @@
-/** Runs once when the server starts: carry on any mailbox campaign a restart interrupted. */
+/** Runs once when the server starts: begin the background work, and carry on any mailbox campaign a restart interrupted. */
 export async function register() {
-  // The import must sit inside this exact check, so the edge bundle (middleware) leaves it out
+  // The imports must sit inside this exact check, so the edge bundle (middleware) leaves them out
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    // Only the live server has the mailbox key, so nothing is sent from a developer's computer
-    if (process.env.NEXT_PHASE === 'phase-production-build' || !process.env.MICROSOFT_MAIL_CLIENT_SECRET) return
-    const { startMailboxWorker } = await import('@/lib/mailbox-worker')
+    if (process.env.NEXT_PHASE === 'phase-production-build') return
+    // Azure sets CONTAINER_APP_NAME, so nothing is sent from a developer's computer. RUN_JOBS=1 turns it on for a test.
+    if (!process.env.CONTAINER_APP_NAME && process.env.RUN_JOBS !== '1') return
+    const [{ startMailboxWorker }, { startTicker }] = await Promise.all([import('@/lib/mailbox-worker'), import('@/lib/jobs/ticker')])
     // Give the old version time to shut down during a deploy
-    setTimeout(startMailboxWorker, 60_000)
+    setTimeout(() => { startMailboxWorker(); startTicker() }, process.env.RUN_JOBS === '1' ? 1000 : 60_000)
   }
 }

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { logActivity } from '@/lib/activity-logger'
-import { readToday, swapPost } from '@/lib/social/day'
+import { STAFF_DECIDED, readToday, swapPost } from '@/lib/social/day'
 import { followUp, runDay } from '@/lib/social/schedule'
 
 async function staff() {
@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest) {
   const locked = copy.instagram !== undefined || copy.x !== undefined || copy.linkedin !== undefined
   const post = await prisma.socialPost.update({
     where: { id, ...(locked ? { scheduledFor: null } : {}) },
-    data: { ...copy, ...(posted === undefined ? {} : { postedAt: posted ? new Date() : null, postedBy: posted ? name : null }) },
+    data: { ...copy, ...(posted === undefined ? {} : { postedAt: posted ? new Date() : null, postedBy: posted ? name : null, ...(posted ? {} : { autoTries: STAFF_DECIDED }) }) },
   }).catch(() => null)
   if (!post) return NextResponse.json({ error: locked ? 'This post is scheduled. Cancel it before you change the text.' : 'Post not found' }, { status: 404 })
   if (posted !== undefined) {
