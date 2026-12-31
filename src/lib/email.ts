@@ -1,5 +1,6 @@
 import { PRIORITY, sendMail } from '@/lib/mailer'
 import { escapeHtml } from '@/lib/security/escape-html'
+import { categoryMeta, deadlineInfo } from '@/lib/opportunity-display'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://thexcel360.com'
 
@@ -116,37 +117,77 @@ export function deadlineReminderMail({
   }
 }
 
-export interface MatchItem { id: string; title: string; hostOrg: string; country: string; score: number; reasons: string[] }
+export interface MatchItem {
+  id: string; title: string; hostOrg: string; country: string; category: string; fellowship: boolean
+  fundingType: string; salary: string | null; deadline: Date | null; score: number; reasons: string[]
+}
+
+const FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+
+/** One listing. The best match gets the solid button, so there is one clear first step. */
+function matchCard(o: MatchItem, best: boolean): string {
+  const kind = categoryMeta(o.category, o.fellowship)
+  const url = `${APP_URL}${kind.href(o.id)}`
+  // Imported jobs carry a made-up deadline with milliseconds; real ones are whole dates
+  const real = o.deadline && o.deadline.getTime() % 1000 === 0 ? deadlineInfo(o.deadline) : null
+  const facts: [string, string, string][] = [['Where', o.country, '#131c2b']]
+  if (kind.key === 'SCHOLARSHIP') facts.push(['Funding', o.fundingType, '#131c2b'])
+  else if (o.salary) facts.push(['Pay', o.salary, '#131c2b'])
+  // No "5 days left": the email may wait a day or two for the daily limit
+  const soon = !!real && real.days !== null && real.days <= 7
+  if (real) facts.push(['Closes', real.date + (soon ? ', closing soon' : ''), soon ? '#b91c1c' : '#131c2b'])
+  const rows = facts.filter(([, v]) => v).map(([k, v, colour]) => `
+          <tr>
+            <td width="76" valign="top" style="${FONT}padding:3px 0;font-size:14px;line-height:21px;color:#526279;">${k}</td>
+            <td valign="top" style="${FONT}padding:3px 0;font-size:14px;line-height:21px;font-weight:600;color:${colour};">${escapeHtml(v)}</td>
+          </tr>`).join('')
+  const button = best ? 'background:#2266b1;border:1px solid #2266b1;color:#ffffff;' : 'background:#ffffff;border:1px solid #8ab7e6;color:#1d579a;'
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;border:1px solid ${best ? '#8ab7e6' : '#d8e0ea'};border-radius:14px;border-collapse:separate;">
+      <tr><td style="padding:22px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+          <td style="${FONT}font-size:13px;font-weight:600;color:#526279;">${kind.label}</td>
+          <td align="right"><span style="${FONT}display:inline-block;padding:4px 11px;border-radius:20px;background:#e6f6ee;font-size:13px;font-weight:700;color:#04633f;white-space:nowrap;">${o.score}% match</span></td>
+        </tr></table>
+        <a href="${url}" style="${FONT}display:block;margin:10px 0 3px;font-size:19px;line-height:26px;font-weight:700;color:#163b67;text-decoration:none;">${escapeHtml(o.title)}</a>
+        <p style="${FONT}margin:0 0 12px;font-size:15px;line-height:22px;color:#3f4d63;">${escapeHtml(o.hostOrg)}</p>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0">${rows}</table>${o.reasons.length ? `
+        <p style="${FONT}margin:12px 0 0;font-size:14px;line-height:21px;color:#04633f;">&#10003;&nbsp; ${o.reasons.map(escapeHtml).join(' &nbsp;&#10003;&nbsp; ')}</p>` : ''}
+        <a href="${url}" style="${FONT}display:inline-block;margin-top:18px;padding:12px 22px;border-radius:10px;font-size:15px;font-weight:700;text-decoration:none;${button}">See details and apply</a>
+      </td></tr>
+    </table>`
+}
 
 /** One email a morning with everything new that fits the student, however many listings were posted. */
 export function newMatchesMail({ to, name, items, more }: { to: string; name: string; items: MatchItem[]; more: number }) {
   const one = items.length === 1 && !more
   const total = items.length + more
-  const cards = items.map((o) => `
-      <div style="background:#eff6ff;border-left:4px solid #004ca3;border-radius:8px;padding:16px 20px;margin-bottom:14px;">
-        <a href="${APP_URL}/opportunities/${o.id}" style="font-size:15px;font-weight:600;color:#004ca3;text-decoration:none;">${escapeHtml(o.title)}</a>
-        <p style="margin:4px 0 0 0;font-size:13px;color:#4b5563;">${escapeHtml(o.hostOrg)} · ${escapeHtml(o.country)}</p>
-        <p style="margin:8px 0 0 0;font-size:13px;color:#047857;"><strong>${o.score}% match</strong>${o.reasons.length ? ` · ${escapeHtml(o.reasons.join(', '))}` : ''}</p>
-      </div>`).join('')
+  const first = name.trim().split(/\s+/)[0] || 'there'
+  const heading = one ? `${first}, this one fits you` : `${first}, ${total} new matches for you`
+  // Shown next to the subject in the inbox
+  const preview = one ? `${items[0].hostOrg}, ${items[0].country}` : items.map((o) => o.title).join(' · ').slice(0, 140)
   return {
     to,
     subject: one ? `${items[0].score}% match: ${items[0].title}` : `${total} new opportunities match your profile`,
     html: `<!DOCTYPE html>
-<html><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#f8fafc;font-family:'Segoe UI',Arial,sans-serif;">
-  <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-    <div style="background:linear-gradient(135deg,#004ca3,#005fc9);padding:32px 40px;">
-      <h1 style="color:#fff;margin:0;font-size:22px;font-weight:700;">Xcel360</h1>
-    </div>
-    <div style="padding:40px;">
-      <h2 style="color:#111827;margin:0 0 12px 0;font-size:22px;font-weight:700;">Hi ${escapeHtml(name)}, ${one ? "this one's for you" : 'these are for you'}</h2>
-      <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 24px 0;">${one ? 'A new opportunity that fits your profile was just posted.' : `${total} new opportunities that fit your profile were just posted.`} Check the details and apply before the deadline.</p>${cards}
-      <a href="${APP_URL}${one ? `/opportunities/${items[0].id}` : '/dashboard'}" style="display:inline-block;margin-top:14px;background:linear-gradient(135deg,#004ca3,#005fc9);color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">${one ? 'View opportunity' : more ? `See all ${total}` : 'Open my dashboard'}</a>
-    </div>
-    <div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #f1f5f9;">
-      <p style="color:#6b7280;font-size:12px;margin:0;">The Xcel360 Team · <a href="${APP_URL}/dashboard/profile" style="color:#6b7280;">Change what we email you</a></p>
-    </div>
-  </div>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#eef5fc;">
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preview)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef5fc;"><tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;">
+    <tr><td style="background:#163b67;padding:26px 24px 28px;">
+      <img src="https://thexcel360.com/brand/xcel-white.png" alt="Xcel360" height="26" style="display:block;height:26px;width:auto;border:0;${FONT}font-size:20px;font-weight:700;color:#ffffff;">
+      <h1 style="${FONT}margin:24px 0 6px;font-size:26px;line-height:33px;font-weight:700;color:#ffffff;">${escapeHtml(heading)}</h1>
+      <p style="${FONT}margin:0;font-size:16px;line-height:24px;color:#dbeaf8;">Just posted, and chosen from what you told us in your profile.</p>
+    </td></tr>
+    <tr><td style="padding:24px 24px 8px;">${items.map((o, i) => matchCard(o, i === 0)).join('')}${one ? '' : `
+      <p style="${FONT}margin:4px 0 20px;text-align:center;font-size:15px;"><a href="${APP_URL}/dashboard" style="font-weight:700;color:#1d579a;">${more ? `See all ${total} on your dashboard` : 'Open my dashboard'}</a></p>`}
+    </td></tr>
+    <tr><td style="padding:18px 24px 24px;border-top:1px solid #edf1f6;">
+      <p style="${FONT}margin:0;font-size:14px;line-height:21px;color:#526279;">Not quite right? <a href="${APP_URL}/dashboard/profile" style="font-weight:600;color:#1d579a;">Update your profile</a> for better matches, or change what we email you.</p>
+    </td></tr>
+  </table>
+</td></tr></table>
 </body></html>`,
   }
 }

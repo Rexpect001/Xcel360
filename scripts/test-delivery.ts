@@ -32,7 +32,7 @@ ok('never when Buffer may have it', !autoDue(post({ autoTries: 1, buffer: [taken
 ok('gives up after 4 tries', !autoDue(post({ autoTries: 4, buffer: [refused] }), now))
 
 ok('a fifth is kept for account mail', accountReserve(100) === 20 && accountReserve(5000) === 200)
-const item = { id: 'a', title: '<b>X</b>', hostOrg: 'H', country: 'C', score: 90, reasons: ['r'] }
+const item = { id: 'a', title: '<b>X</b>', hostOrg: 'H', country: 'C', category: 'SCHOLARSHIP', fellowship: false, fundingType: 'Full', salary: null, deadline: null, score: 90, reasons: ['r'] }
 const one = newMatchesMail({ to: 'a@b.c', name: 'N', items: [item], more: 0 }), many = newMatchesMail({ to: 'a@b.c', name: 'N', items: [item, item], more: 3 })
 ok('titles are escaped', !one.html.includes('<b>X') && one.html.includes('&lt;b&gt;X'))
 ok('counts everything', many.subject.startsWith('5 new') && many.html.includes('See all 5'))

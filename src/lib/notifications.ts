@@ -123,7 +123,7 @@ export async function queueMatchEmails(now = new Date()) {
     const profile = user.profile
     if (!profile || profile.notifyEmail === false || !user.email) return []
     const found = fresh
-      .flatMap((o) => { const m = newMatch(o, profile); return m ? [{ id: o.id, title: o.title, hostOrg: o.hostOrg, country: o.country, ...m }] : [] })
+      .flatMap((o) => { const m = newMatch(o, profile); return m ? [{ ...o, ...m }] : [] })
       .sort((a, b) => b.score - a.score)
     if (!found.length) return []
     const items = found.slice(0, MATCHES_PER_EMAIL)
